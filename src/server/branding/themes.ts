@@ -129,12 +129,25 @@ export class ThemeLibrary {
   use(slug: string): LibraryResult<ThemeList> {
     const read = this.read(slug);
     if (!read.ok) return read;
+    return this.switchTo(read.value);
+  }
+
+  /**
+   * Goes back to Lock-In's own look (Cas, 2026-11-29): the built-in theme, always listed, never
+   * edited or deleted. theme.json becomes the default theme (no label), so Branding then starts
+   * from Lock-In's look; switching away from it needs no name while nothing has been changed.
+   */
+  useDefault(): LibraryResult<ThemeList> {
+    return this.switchTo(defaultTheme());
+  }
+
+  private switchTo(theme: ThemeFile): LibraryResult<ThemeList> {
     const active = this.store.theme();
     if (!active.label && !isDefault(active)) {
       return fail(409, "unsaved_theme", "Give the theme in use a name first, so it is kept when you switch.");
     }
     this.keepCopy(active);
-    const saved = this.store.saveTheme(read.value);
+    const saved = this.store.saveTheme(theme);
     if (!saved.ok) return fail(400, "invalid", saved.problems[0]?.message ?? "That theme could not be used.", saved.problems);
     return { ok: true, value: this.list() };
   }

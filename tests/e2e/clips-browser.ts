@@ -12,7 +12,9 @@
 //  - Pause holds it, Restart starts it again, the lock takes it off the screen;
 //  - a sound clip plays without asking again (the press lasts for the page), with its bars;
 //  - the console shows the clip's length;
-//  - the builder previews a clip, and a video picked in "Add a video clip" is uploaded and shown.
+//  - the builder previews a clip, and a video picked in "Add a video clip" is uploaded and shown;
+//  - H-28: a 3-point question shows its bonus on the display, the phone and in the builder;
+//  - clip replay at reveal: Play again on the console plays the clip beside the answer.
 
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -32,7 +34,7 @@ const quiz: QuizFile = {
   format: QUIZ_FORMAT, id: "clips", title: "Clip Quiz", updatedAt: "2026-11-29T10:00:00.000Z",
   settings: { ...DEFAULT_QUIZ_SETTINGS, timerSeconds: 120 },
   rounds: [{ id: "r-clip0000", title: "Sights and sounds", questions: [
-    { id: "q-clipvid0", text: "What is this test pattern called?", media: { kind: "video", file: "q-clipvid0-aaaa.webm" }, answer: { type: "text", accepted: ["Test card"] } },
+    { id: "q-clipvid0", text: "What is this test pattern called?", points: 3, media: { kind: "video", file: "q-clipvid0-aaaa.webm" }, answer: { type: "text", accepted: ["Test card"] } },
     { id: "q-clipaud0", text: "What note is this?", media: { kind: "audio", file: "q-clipaud0-bbbb.mp3", alt: "A single tone" }, answer: { type: "text", accepted: ["E"] } },
   ] }],
   suddenDeath: [],
@@ -100,6 +102,11 @@ async function main() {
     await host.waitForSelector(".clip-box:not([hidden]) [data-cmd='clip.play']:not([hidden])", { timeout: 5000 });
     const lengthShown = await host.waitForFunction(() => /0:10/.test(document.querySelector(".clip-box:not([hidden]) .clip-state")?.textContent ?? ""), null, { timeout: 5000 }).then(() => true, () => false);
     check(lengthShown, `the console shows the clip's length: "${await host.textContent(".clip-box:not([hidden]) .clip-state")}"`);
+    // H-28: the bonus shows on the display and the phone.
+    const tvBonus = (await tv.textContent(".q-points:not([hidden])").catch(() => ""))?.trim() ?? "";
+    check(tvBonus === "Bonus · 3 points", `the display shows the bonus: "${tvBonus}"`);
+    const phoneBonus = await phone.waitForSelector(".qpoints", { timeout: 5000 }).then((e) => e.textContent(), () => "");
+    check(phoneBonus === "Bonus: 3 points", `the phone shows the bonus: "${phoneBonus}"`);
     await phone.waitForSelector(".qclip.video", { timeout: 5000 });
     const phoneLine = (await phone.textContent(".qclip.video"))?.trim() ?? "";
     const phoneMedia = await phone.evaluate(() => document.querySelectorAll("video, audio").length);
@@ -161,6 +168,23 @@ async function main() {
     await host.screenshot({ path: join(OUT, "08-console-audio-playing.png") });
     await night.cmd("lock");
     await night.cmd("round.finish");
+
+    // Clip replay at reveal (Cas, 2026-11-29): the answer first, then Play again puts the clip beside it.
+    await night.cmd("reveal.start");
+    await tv.waitForSelector(".reveal-main", { timeout: 5000 });
+    check(await tv.evaluate(() => document.querySelector(".reveal-clip")?.hasAttribute("hidden") ?? false), "the reveal starts with no clip on the display");
+    const again = await host.waitForSelector(".clip-box:not([hidden]) [data-cmd='clip.play']:not([hidden])", { timeout: 5000 }).then(() => true, () => false);
+    check(again && /Play again/.test((await host.textContent(".clip-box:not([hidden]) [data-cmd='clip.play']")) ?? ""), "the console offers Play again on the reveal");
+    await host.screenshot({ path: join(OUT, "11-console-reveal-replay.png") });
+    await host.click(".clip-box:not([hidden]) [data-cmd='clip.play']");
+    await tv.waitForTimeout(1500);
+    const rv = await tv.evaluate(() => { const el = document.querySelector(".reveal-clip:not([hidden]) video") as HTMLVideoElement | null; return el ? { t: el.currentTime, paused: el.paused } : null; });
+    const answerShown = await tv.evaluate(() => (document.querySelector(".reveal-main .answer-text")?.textContent ?? "").trim());
+    await tv.screenshot({ path: join(OUT, "12-display-reveal-replay.png") });
+    check(!!rv && rv.t > 0.5 && !rv.paused && answerShown === "Test card", `the clip plays again beside the answer (${JSON.stringify(rv)}, "${answerShown}")`);
+    await night.cmd("reveal.next");
+    await tv.waitForTimeout(400);
+    check(await tv.evaluate(() => document.querySelectorAll("video").length === 0), "the next reveal takes the video off the display");
     await night.cmd("quiz.end", { early: true });
     await night.cmd("night.close");
 
@@ -173,6 +197,8 @@ async function main() {
     const preview = await build.waitForSelector(".picture.clip video", { timeout: 5000 }).then(() => true, () => false);
     await build.screenshot({ path: join(OUT, "09-builder-video-clip.png") });
     check(preview, "the builder shows the video clip with a player");
+    const pts = await build.inputValue("#q-points").catch(() => "");
+    check(pts === "3", `the builder shows the question's points (${pts})`);
     await build.click('text=Remove video');
     await build.waitForSelector("text=Add a video clip", { timeout: 5000 });
     await build.screenshot({ path: join(OUT, "10-builder-add-media.png") });

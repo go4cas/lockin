@@ -525,3 +525,11 @@ export function pickOpenQuiz(quizzes, asked, today) {
   const pick = ready.find((q) => q.id === asked) || ready.find((q) => q.date === today) || ready[0];
   return pick ? pick.id : "";
 }
+
+/**
+ * H-28: " · 3 points" after a bonus question's place or tally; "" for a 1-point question.
+ * @param {number | undefined} points
+ */
+export function pointsNote(points) {
+  return points && points > 1 ? ` · ${points} points` : "";
+}

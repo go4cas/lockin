@@ -466,6 +466,19 @@ Done when:
 - The host plays a paper team's joker from its team tools. A paper team has no phone: no rejoin, no move to a new phone, never "offline".
 - The lobby prints answer sheets (Cas, 2026-11-29): one page per paper team with its name filled in, plus blank sheets; each lists the rounds with a numbered line per question, a joker box when the quiz has the joker, and three tie-breaker lines.
 
+#### H-28 Bonus points (MVP · N7, C)
+
+Built for the pilot at Cas's request on 2026-11-29 (moved from Later).
+
+As a QM, I want some questions to be worth more than 1 point, so that a hard question or a picture round finale counts for more.
+
+Done when:
+- In the builder each round question has Points (1 to 10, default 1). Sudden-death questions have none: they are never scored.
+- A right answer scores the question's points. The joker keeps doubling everything a team scores in its joker round, bonus points included: a right 3-point question in the joker round scores 6 (Cas, 2026-11-29).
+- Closest questions give their points to every team marked right; paper teams score them like phone teams; round wins, the tie breaker, the hall of fame and the leaderboard commentary all go by these points.
+- The display shows "Bonus · 3 points" on a bonus question and "3 points each" at its reveal; the phone shows "Bonus: 3 points" (", 6 with your joker" when the team's joker is on the round); the console shows the points beside the question, and printed answer sheets mark bonus lines.
+- A quiz file without points plays exactly as before.
+
 #### H-22 Themes: switcher, export and import (MVP · N9)
 
 Moved from Launch to MVP by Cas on 2026-11-29, with a theme switcher. Anyone with the console login can use it (Cas, 2026-11-29): one server is one venue.
@@ -475,6 +488,7 @@ As a venue, I want to keep more than one look (say "Regular" and "Christmas") an
 Done when:
 - Venue settings has a Themes tab listing the saved themes, each with its name, colour and logo, and which one is in use.
 - The host can name the theme in use (which saves it), save a copy of it under a new name, rename and delete saved themes (not the one in use), and use another one. Branding edits the theme in use, and its saved copy follows every save, so switching never loses a change. A theme in use with no name (an install from before themes) must be named before switching away.
+- A built-in "Lock-In default" theme is always in the list and can be switched to at any time; it can't be renamed, exported or deleted (Cas, 2026-11-29).
 - Using a theme changes the display, phones and console from the next screen they show, like a Branding save.
 - Export downloads one file with the theme and the pictures it names. It holds no password, display tokens, venue settings, prizes, quizzes or teams.
 - Import adds the file as a saved theme (a taken name gets " (2)"), without using it. The file is checked like an upload: the theme by the theme rules, each picture by its first bytes, type and size, and the whole file is at most 12 MB. A plain `theme.json` with no pictures imports too.
@@ -499,11 +513,11 @@ Done when:
 | H-21 | Hall of fame (moved to MVP 2026-11-29, see above) | MVP | B, N5 |
 | H-22 | Theme export and import, with a theme switcher (moved to MVP 2026-11-29, see above) | MVP | N9 |
 | H-23 | Edit copy pools in Venue settings. Moved from Launch to a later release (Cas, 2026-11-29) | Later | N9, R, C |
-| H-24 | Sound clips in questions (music rounds), with a "this round needs sound in the room" message in the builder | MVP (moved from Launch by Cas, 2026-11-29: built before 1.0; plays on the display only, host starts it) | B, N3, C |
+| H-24 | Sound clips in questions (music rounds), with a "this round needs sound in the room" message in the builder | MVP (moved from Launch by Cas, 2026-11-29: built before 1.0; plays on the display only, host starts it; the host can play it again beside the answer at the reveal, Cas 2026-11-29) | B, N3, C |
 | H-25 | Video clips in questions, with the same sound message | MVP (moved from Launch by Cas, 2026-11-29) | N3, C |
 | H-26 | Picture revealed bit by bit | Later | B |
 | H-27 | Wager rounds | Later | B |
-| H-28 | Bonus questions worth more than 1 point | Later | N7 |
+| H-28 | Bonus questions worth more than 1 point (moved to MVP 2026-11-29, see below) | MVP | N7, C |
 | H-29 | Paper mode: teams answer on paper sheets, the host adds them and marks them in the console (moved to MVP 2026-11-29, see below) | MVP | B, C |
 | H-30 | Import questions from the Open Trivia DB or other formats | Later | B, N6 |
 | H-31 | Grammar check in the builder | Later | N6, R |

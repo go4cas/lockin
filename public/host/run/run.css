@@ -6,7 +6,6 @@ body.host.run { font-size: var(--host-text-body); }
 .run-app { min-height: calc(100vh - 64px); display: flex; flex-direction: column; }
 body.night-open .host-nav { display: none; }
 body.night-open .run-app { min-height: 100vh; }
-body.run .host-credit { display: none; }
 
 .empty { margin: 8px 0; }
 .label-s { display: block; font-size: var(--host-text-small); color: var(--ash); margin-bottom: 4px; }
@@ -288,5 +287,6 @@ td.move.up { color: var(--venue); }
   .print-sheets .sheet-lines li { display: flex; align-items: flex-end; gap: 6px; height: 8mm; font-size: 10pt; }
   .print-sheets .sheet-lines .n { width: 1.6em; text-align: right; }
   .print-sheets .sheet-lines .line { flex: 1; border-bottom: 1px solid #999; }
+  .print-sheets .sheet-lines .pts { flex: none; font-size: 8pt; color: #555; }
   .print-sheets .sheet-tie h2 { font-weight: 400; font-style: italic; }
 }

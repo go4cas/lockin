@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   acceptedList, agoText, answerValueText, can, displayStatus, pairedDisplayLine, cleanPrizes, clockText, displayNow, endAction, ordinal, pickMarkingQuestion,
-  HIDE_ANSWERS_KEY, moveMark, plannedFromInput, primaryAction, sortGroups, steps, timerLeft, topTitle, pickOpenQuiz } from "../../public/host/run/logic.js";
+  HIDE_ANSWERS_KEY, moveMark, plannedFromInput, pointsNote, primaryAction, sortGroups, steps, timerLeft, topTitle, pickOpenQuiz,
+} from "../../public/host/run/logic.js";
 import { COMMAND_NAMES, PHASES, type CommandName, type HostView } from "../../src/shared/protocol.ts";
 import { NOW, textGroups, timer } from "../fixtures/views/_data.ts";
 import { loadFixtures } from "../fixtures/views/index.ts";
@@ -294,5 +295,13 @@ describe("pickOpenQuiz (quiz dates, Cas 2026-11-29)", () => {
     expect(pickOpenQuiz(qs, "b", "2026-11-29")).toBe("c");
     expect(pickOpenQuiz(qs, null, "2026-11-30")).toBe("a");
     expect(pickOpenQuiz([{ id: "x", ready: false }], null, "2026-11-29")).toBe("");
+  });
+});
+
+describe("pointsNote (H-28 bonus points)", () => {
+  test("only bonus questions get a note", () => {
+    expect(pointsNote(1)).toBe("");
+    expect(pointsNote(undefined)).toBe("");
+    expect(pointsNote(3)).toBe(" · 3 points");
   });
 });

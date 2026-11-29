@@ -52,6 +52,11 @@ function blankAnswer(type) {
 
 /** @param {Event} e */
 const val = (e) => /** @type {HTMLInputElement} */ (e.target).value;
+/**
+ * H-28: what the Points box says under a question's points. A joker doubles bonus points too.
+ * @param {number} n @param {boolean} joker the quiz has the joker on
+ */
+const pointsHint = (n, joker) => (n > 1 ? `A right answer scores ${n}${joker ? `, or ${n * 2} with a joker` : ""}.` : "1 point for a right answer. Make it a bonus question with more.");
 /** "" -> null, else a number (or null if it isn't one). @param {string} s */
 const num = (s) => (s.trim() === "" || !Number.isFinite(Number(s)) ? null : Number(s));
 /** @param {string} s @param {number} n */
@@ -518,7 +523,8 @@ export function mountBuilder(root, quizId) {
         <p class="muted s">Shown on the display when the round starts. ${() => count([...r.title].length, 60)}</p>
       </div>
       <h2>Questions</h2>
-      <ol class="q-list">${() => r.questions.map((q) => html`<li><a href="#" @click="${(/** @type {Event} */ e) => { e.preventDefault(); select("question", q.id); }}">${() => q.text.trim() || "No question text yet"}</a></li>`.key(q.id))}</ol>
+      <ol class="q-list">${() => r.questions.map((q) => html`<li><a href="#" @click="${(/** @type {Event} */ e) => { e.preventDefault(); select("question", q.id); }}">${() => q.text.trim() || "No question text yet"}</a><span class="muted s">${() => ((q.points ?? 1) > 1 ? ` · ${q.points} points` : "")}</span></li>`.key(q.id))}</ol>
+      <p class="muted s" hidden="${() => !r.questions.some((q) => (q.points ?? 1) > 1)}">${() => `This round is worth ${r.questions.reduce((n, q) => n + (q.points ?? 1), 0)} points.`}</p>
       ${() => (r.questions.length < 30
         ? html`<button type="button" class="btn ghost" @click="${() => addQuestion(r.questions, 30, false)}">+ Add question</button>`
         : html`<p class="muted s">A round can have at most 30 questions.</p>`)}</div>`;
@@ -734,6 +740,10 @@ export function mountBuilder(root, quizId) {
             ${() => (q.timerSeconds === undefined ? "" : html`<input class="input tiny" type="number" min="10" max="300" step="5" aria-label="Seconds for this question"
               value="${() => q.timerSeconds ?? ""}" @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) q.timerSeconds = n; }}"> <span class="muted s">s</span>`)}
           </div></div>
+        ${f.sd ? "" : html`<div class="field"><label class="l" for="q-points">Points</label>
+          <div class="row"><input id="q-points" class="input tiny" type="number" min="1" max="10" step="1" inputmode="numeric"
+            value="${() => q.points ?? 1}" @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) q.points = n === 1 ? undefined : n; }}">
+            <span class="muted s">${() => pointsHint(q.points ?? 1, d().settings.joker)}</span></div></div>`}
       </div>
       ${mediaEditor(q)}
       ${() => answerEditor(q)}

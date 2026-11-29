@@ -531,8 +531,9 @@ Chalkboard look on all three clients. Decisions and evidence:
   upload reads up to 50 MB. Cloudflare's free plan caps uploads at 100 MB, so this fits.
 - **Clips are served in byte ranges** (`serveRanged` in `static.ts`, from disk, not read into
   memory), on `/media/q/:id` and the builder's `/media/quiz/:quiz/:file`.
-- **Not in this change:** replaying a clip at the reveal, a clip on a phone, trimming or start
-  times, and the display telling the console it is waiting for OK. Each can follow if wanted.
+- **Not in this change:** a clip on a phone, trimming or start times, and the display telling the
+  console it is waiting for OK. Each can follow if wanted. (Replay at the reveal followed the same
+  day: see "Bonus points and clip replay".)
 - Browser check: `tests/e2e/clips-browser.ts` (in `tools/browser/checks.ts`). Headless Chromium
   ignores `--autoplay-policy`, so the check puts the strict rule in the page.
 
@@ -608,6 +609,7 @@ Chalkboard look on all three clients. Decisions and evidence:
 - **Export format:** one JSON file (theme plus its pictures in base64), not a zip as TECH-SPEC once said: Bun has no zip writer and the rules allow no runtime deps. A logo (2 MB) and a TV picture (5 MB) make at most about 10 MB, so imports are capped at 12 MB.
 - **Import checks:** the theme by `validateTheme`, each picture by `checkAsset` (first bytes, type, size) and stored under a new content name, so a file can never name a path or overwrite a file. Prizes and the poster are venue settings, not theme, and are not exported.
 - **Venue data:** test themes for a real venue (like the pilot pub) are made as export files outside the repo, never committed.
+- **Lock-In default (Cas, 2026-11-29, found on 0.3.7):** there was no way back to Lock-In's own look once custom themes were in use. A built-in "Lock-In default" row now sits first in the Themes tab (`POST /api/theme/default/use`); it is not a file in `saved/`, so it can't be renamed, exported or deleted. Switching to it drops the venue name and logo from the screens until another theme is used.
 - **Checks:** `tests/branding/themes.test.ts`.
 
 ## Console password and display controls (2026-11-29)
@@ -632,3 +634,39 @@ Cas asked for "Last used" in the Quizzes list, plus a date on each quiz so the l
 - **Library:** a "Date" filter (Any date / Upcoming / Past) beside All / Ready / Needs work, and Date and Last run columns ("Today", "Sun 6 Dec"; "Nov 26 · 2 nights", "Running now", "Never"). Below 768 px the two columns fold into a line under the title. Rows are reordered for Upcoming and Past (keyed rows, no Arrow errors in Chromium).
 - **Run night, Open a night (Cas asked, 2026-11-29):** the planned start there is a time of day for tonight, so a quiz's date can't fill it. Instead the picker selects the ready quiz planned for today first (after the Library's `?quiz=`; `pickOpenQuiz` in `public/host/run/logic.js`), shows each quiz's date ("Today", "Sun, Dec 6"), and says so when the picked quiz is planned for another day (it can still be run).
 - **Checks:** `tests/quizzes/api.test.ts` (save, clear, field order, bad dates, hand-edited date, duplicate, last run and run count, in use), `tests/quizzes/page-helpers.test.ts` (`whenGroup`, labels) and `tests/e2e/quiz-dates-browser.ts` in `tools/browser/checks.ts` (builder sets and clears a date, library columns, filters and order, phone width, Open a night picks today's quiz and notes another day's), `pickOpenQuiz` in `tests/host-run/logic.test.ts`.
+
+## Bonus points and clip replay (2026-11-29)
+
+- **Decisions (Cas, 2026-11-29):** H-28 bonus points moved from Later to MVP. The joker keeps
+  doubling everything a team scores in its joker round, bonus points included (a right 3-point
+  question scores 6). Clips can be replayed at the reveal: host-started, display only.
+- **Schema:** quiz files gain an optional `Question.points` (whole number 1 to 10; missing = 1),
+  still `lockin.quiz/1`. An older Lock-In ignores the field and scores the question 1. The
+  builder writes `points` only when it is above 1. No SQLite change: the night's quiz snapshot
+  carries the points, and `results.round_scores` already stores points, not answer counts.
+  Contract changes (agreed as part of the feature): `ScoreInput.points` (optional map, rules
+  8.3), `QuestionPublic.points`, `HistoryDetail` round questions gain `points`. TECH-SPEC 5.2,
+  7.2 (`clip.*`), 8, 8.3, 9.2 and 10.3 and REQUIREMENTS H-24 and H-28 are updated.
+- **Sudden-death questions** have no points field in the builder and are scored 1 in views (they
+  never add to totals). A file that sets `points` on one is valid; it is ignored.
+- **What else reads points:** round wins, the tie breaker, the hall of fame (wins) and the T-23
+  commentary all read standings, so they follow bonus points with no change. Commentary
+  thresholds (a runaway leader is 5+ points clear, a three-way fight is within 2) stay as they
+  are; with big bonuses they fire a little less often.
+- **Closest** questions give their points to every team marked right; with a paper team typed in,
+  the closest marking runs again for everyone as before.
+- **Where points show:** display "Bonus · 3 points" pill over the question and "· 3 points each"
+  on the reveal's tally; phone "Bonus: 3 points" (", 6 with your joker" when the team's joker is
+  on this round); console after the question's place ("· 3 points") and on the reveal; builder
+  round page lists bonus questions and the round's total; printed answer sheets mark bonus lines
+  ("3 pts").
+- **Clip replay at reveal:** `clipQuestionOnScreen` also returns the question being revealed when
+  it has a clip, so `clip.play`, `clip.pause` and `clip.restart` work there. The reveal starts
+  with the clip stopped (a clip from asking is always dropped at the lock), and moving to the next
+  answer drops it. The display shows the clip slot beside the answer only once the host has played
+  it, so reveals without a replay look as before. The console's clip box on the reveal says "Play
+  again on display".
+- Tests: `tests/night/bonus-points.test.ts` (real rules: joker x bonus, closest bonus, paper team),
+  `tests/rules/standings.test.ts`, `tests/quizzes/draft-ready.test.ts`, the replay test in
+  `tests/night/clips.test.ts`, and `tests/e2e/clips-browser.ts` (bonus pill on display and phone,
+  builder Points, Play again at the reveal plays beside the answer and stops on the next answer).
