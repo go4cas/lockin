@@ -597,6 +597,7 @@ Chalkboard look on all three clients. Decisions and evidence:
 - **Schema:** `teams.paper` (migration 003, TECH-SPEC 6.2b). No new table.
 - **Answer sheets (Cas chose "Yes, a simple sheet", 2026-11-29):** printed from the lobby with the browser's print dialog; no PDF library. The sheet has no questions (they stay on the display), only round titles and numbered lines, the joker box when the quiz has the joker, and three tie-breaker lines.
 - **Details decided while building:** a paper team's joker is played by the host from its team tools. A paper team never counts as offline, and the "answered" counts and the "everyone's in" line count phones only (a night with no phones never says everyone's in). A phone whose team key or name belongs to a paper team tonight is told the team is on paper and to ask the host.
+- **Marking layout:** paper teams show only in the "On paper" list, not in the answer groups with the phones, so a typed closest value doesn't list the team twice.
 - **Not built:** switching a team between phone and paper mid-night (a phone that dies can still move to a new phone).
 - **Checks:** `tests/night/paper.test.ts` (engine), `tests/server/db.test.ts` (migration), `tests/night/command-matrix.test.ts` (guards, fixtures rewritten), `tests/e2e/paper-browser.ts` (real browser, in `tools/browser/checks.ts`).
 

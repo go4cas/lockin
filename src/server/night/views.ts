@@ -137,7 +137,8 @@ function markingQuestion(e: Engine, qid: string): MarkingQuestion {
   const rules = e.rules;
   const spec = e.qIndex.get(qid)!.q.answer;
   const teamIds = e.participants(qid);
-  const answered = teamIds.map((t) => e.answer(t, qid)).filter((a) => !!a?.value)
+  // Paper teams (H-29) have their own rows ("On paper"), so the answer groups are phones only.
+  const answered = teamIds.filter((t) => !e.isPaper(t)).map((t) => e.answer(t, qid)).filter((a) => !!a?.value)
     .sort((a, b) => (a!.receivedAt ?? 0) - (b!.receivedAt ?? 0));
   let groups: AnswerGroup[];
   if (spec.type === "text") {

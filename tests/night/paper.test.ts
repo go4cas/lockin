@@ -110,7 +110,9 @@ describe("paper teams (H-29)", () => {
     expect(mark(paper, 0)).toBe("correct");
     host(r, "answer.paper", { questionId: qid(r, 0, 0), teamId: paper, value: { type: "text", text: "Fleetwod" } });
     expect(mark(paper, 0)).toBe("pending");
-    expect(hostView(r.engine).marking!.questions[0]!.groups.some((g) => g.teamIds.includes(paper))).toBe(true);
+    // Paper teams have their own rows, never a place in the answer groups.
+    expect(hostView(r.engine).marking!.questions[0]!.groups.some((g) => g.teamIds.includes(paper))).toBe(false);
+    expect(hostView(r.engine).marking!.questions[0]!.paper[0]).toMatchObject({ display: "Fleetwod", mark: "pending" });
     // Choice: right or wrong at once.
     host(r, "answer.paper", { questionId: qid(r, 0, 1), teamId: paper, value: { type: "choice", index: 2 } });
     expect(mark(paper, 1)).toBe("wrong");
