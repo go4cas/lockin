@@ -9,7 +9,7 @@ import type { CommandResult } from "../ws.ts";
 import { leaderboardMoments } from "./commentary.ts";
 import { halftimeRound, joinNames, timerSecondsOf } from "./quiz.ts";
 import { idleTimer, initialState } from "./state.ts";
-import { JOIN_KEY_LENGTH, linkUnlinked, randomId, roomCode } from "./teams.ts";
+import { declineWaiting, JOIN_KEY_LENGTH, linkUnlinked, randomId, roomCode } from "./teams.ts";
 import { Roster } from "../roster/store.ts";
 import { lockOpen } from "./timer.ts";
 import { fail, isInt, isObj, len, OK, type NightReader, type Vars, type Work } from "./work.ts";
@@ -110,12 +110,13 @@ export function nightClose(w: Work): CommandResult {
     w.dirty.roster.push((db) => Roster.dropUnplayed(db, nightId));
   }
   w.dirty.night = true;
-  for (const t of w.read.teams()) w.bye({ teamId: t.id, reason: "night_closed" });
+  for (const t of [...w.read.teams(), ...w.read.waitingTeams()]) w.bye({ teamId: t.id, reason: "night_closed" });
   w.closeNight();
   return OK;
 }
 
 export function quizStart(w: Work): CommandResult {
+  declineWaiting(w);   // H-37: teams the host never let in don't play
   w.m.night.startedAt = w.now();
   w.dirty.night = true;
   enterRoundIntro(w, 0);

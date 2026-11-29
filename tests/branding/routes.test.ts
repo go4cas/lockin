@@ -213,7 +213,7 @@ describe("venue settings (5.4)", () => {
       const c = await t.signIn();
       expect(await (await t.fetch("/api/venue", { cookie: c })).json()).toEqual({
         format: "lockin.venue/1", prizes: [], holding: { minutesBefore: 30, panels: ["countdown", "teams", "join", "install", "poster", "prizes", "fame"], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 },
-        quizDefaults: { rounds: 6, questionsPerRound: 5, settings: DEFAULT_QUIZ_SETTINGS },
+        quizDefaults: { rounds: 6, questionsPerRound: 5, settings: DEFAULT_QUIZ_SETTINGS }, joinApproval: false,
       });
     } finally { await t.stop(); }
   });
@@ -224,7 +224,7 @@ describe("venue settings (5.4)", () => {
       body: JSON.stringify({ format: "lockin.venue/1", prizes: [{ place: 2, text: "A round of shots" }, { place: 1, text: "R300 bar tab" }], holding: { minutesBefore: 45, panels: ["join", "prizes", "fireworks"] } }),
     });
     expect(res.status).toBe(200);
-    const saved = { format: "lockin.venue/1", prizes: [{ place: 1, text: "R300 bar tab" }, { place: 2, text: "A round of shots" }], holding: { minutesBefore: 45, panels: ["join", "prizes"], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: { rounds: 6, questionsPerRound: 5, settings: DEFAULT_QUIZ_SETTINGS } };
+    const saved = { format: "lockin.venue/1", prizes: [{ place: 1, text: "R300 bar tab" }, { place: 2, text: "A round of shots" }], holding: { minutesBefore: 45, panels: ["join", "prizes"], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: { rounds: 6, questionsPerRound: 5, settings: DEFAULT_QUIZ_SETTINGS }, joinApproval: false };
     expect(await res.json()).toEqual(saved);
     expect(JSON.parse(readFileSync(join(s.dataDir, "venue.json"), "utf8"))).toEqual(saved);
     expect(await (await s.fetch("/api/venue", { cookie })).json()).toEqual(saved);

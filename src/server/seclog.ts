@@ -11,7 +11,8 @@ export type SecurityEvent =
   | "password_changed" | "password_change_failed"
   | "limiter_tripped" | "connection_refused"
   | "display_paired" | "display_unpaired" | "displays_unpaired_all"
-  | "team_joined" | "team_rejoined" | "team_moved" | "team_removed";
+  | "team_joined" | "team_rejoined" | "team_moved" | "team_removed"
+  | "team_waiting" | "team_accepted" | "team_declined";   // H-37: host approval
 
 /** One line per event type and IP in this window. */
 export const SECURITY_LOG_WINDOW_MS = 10_000;

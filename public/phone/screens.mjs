@@ -300,6 +300,18 @@ const roundIntroScreen = () => html`
     </main>
   </div>`;
 
+/** H-37: the venue asks the host before a new team is in. The team's own name only, no menu (no rejoin code yet). */
+const letInScreen = () => html`
+  <div class="ph">
+    ${top(() => "", false)}
+    <main class="ph-center">
+      ${mark(64)}
+      <h1 class="title">Waiting for the host to let you in</h1>
+      <p class="muted small">${() => `The quizmaster checks each new team before it's in. Hang on, ${self()?.name ?? "your team"} will be in the lobby as soon as they say yes.`}</p>
+    </main>
+    ${credit()}
+  </div>`;
+
 const waitingScreen = () => html`
   <div class="ph">
     ${top()}
@@ -630,6 +642,8 @@ return {
   moving: movingScreen,
   moved: plainScreen("Your team is on another phone now", "Someone used your team's rejoin code, or the quizmaster moved your team. If that wasn't you, tell the quizmaster.", "Back to the start"),
   removed: plainScreen("Your team was removed", "The quizmaster removed your team from tonight's quiz. Ask them if you think it's a mistake.", "Back to the start"),
+  declined: plainScreen("The host didn't let your team in", "Your team isn't in tonight's quiz. Ask the quizmaster if you think it's a mistake.", "Back to the start"),
+  "let-in": letInScreen,
   "no-night": noNightScreen,
   join: joinScreen,
   rejoin: rejoinScreen,

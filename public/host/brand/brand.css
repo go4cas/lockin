@@ -177,3 +177,6 @@
   .theme-row { flex-wrap: wrap; }
   .theme-row .row-actions { flex-basis: 100%; justify-content: flex-start; }
 }
+
+/* H-37: Teams tab, Letting teams in */
+.joining { margin-bottom: 28px; }

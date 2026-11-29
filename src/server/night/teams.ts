@@ -117,6 +117,11 @@ export type MoveCodes = Map<string, { teamId: string; expires: number }>;
 
 // --- joining (11.1, 11.2a) -------------------------------------------------------------------
 
+/** Tonight's teams plus the ones waiting to be let in (H-37): every team holding a name and a place. */
+export function lobbyTeams(r: NightReader): TeamRec[] {
+  return [...r.teams(), ...r.waitingTeams()];
+}
+
 function rightRoomCode(r: NightReader, a: Record<string, unknown>): boolean {
   return typeof a.roomCode === "string" && a.roomCode.trim().toUpperCase() === r.m!.night.roomCode;
 }
@@ -138,7 +143,7 @@ function joinCheck(r: NightReader, actor: TeamActor, a: Record<string, unknown>)
     venue = typeof a.teamKey === "string" ? r.roster.byKey(a.teamKey) : null;
     if (!venue) return fail("unknown_team");
     const id = venue.id;
-    const tonight = r.teams().find((t) => t.venueTeamId === id);
+    const tonight = lobbyTeams(r).find((t) => t.venueTeamId === id);
     if (tonight) return fail("team_has_phone", tonight.paper ? "Your team is playing on paper tonight. Ask the host." : undefined);
     name = cleanName(venue.name);
   } else {
@@ -147,9 +152,10 @@ function joinCheck(r: NightReader, actor: TeamActor, a: Record<string, unknown>)
   if (!name) return fail("bad_args", "Team names are 1 to 30 characters.");
   if (actor.teamId && r.m!.teams.get(actor.teamId)?.removedAt === null) return fail("bad_args", "This phone is already in a team.");
   const nameKey = teamNameKey(name);
-  const same = r.teams().find((t) => t.nameKey === nameKey);
+  const same = lobbyTeams(r).find((t) => t.nameKey === nameKey);
   if (same) return fail("team_has_phone", same.paper ? "A team with that name is playing on paper tonight. Pick another name, or ask the host." : undefined);
-  if (r.teams().length >= r.quiz.settings.maxTeams) return fail("night_full");
+  // Waiting teams count too (H-37), so the host is never asked to let in more teams than fit.
+  if (lobbyTeams(r).length >= r.quiz.settings.maxTeams) return fail("night_full");
   return { ok: true, name, venue };
 }
 
@@ -207,15 +213,56 @@ export function teamJoin(w: Work, actor: TeamActor, a: Record<string, unknown>):
     const rec = { id: vid, name, nameKey, key, createdAt: w.now() };
     w.dirty.roster.push((db) => Roster.insert(db, rec));
   }
+  // H-37: with host approval on, a new team waits until the host lets it in. A team that joins
+  // with its phone's team key has played here before, so it comes straight in.
+  const waiting = w.venue().venue.joinApproval && !check.venue;
   const team: TeamRec = {
     id: `t-${randomId(8)}`, name, nameKey, colour, tokenHash: sha256(token), rejoinCode: newRejoinCode(w),
-    jokerRound: null, joinedAt: w.now(), removedAt: null, venueTeamId: vid, paper: false,
+    jokerRound: null, joinedAt: w.now(), removedAt: null, venueTeamId: vid, paper: false, waiting,
   };
   w.m.teams.set(team.id, team);
   w.dirty.teams.add(team.id);
-  w.s.flash = w.flash("team_joined", team.id, { team: name });
+  if (!waiting) letIn(w, team);
+  return { ok: true, result: { teamId: team.id, token, nightId: n.id, team: name, ...(teamKey ? { teamKey } : {}), ...(waiting ? { waiting: true as const } : {}) } };
+}
+
+/** A team is in tonight: the display says hello and the lobby line counts it. */
+function letIn(w: Work, team: TeamRec): void {
+  w.s.flash = w.flash("team_joined", team.id, { team: team.name });
   w.setLine("lobby", "lobby", { n: w.read.teams().length });
-  return { ok: true, result: { teamId: team.id, token, nightId: n.id, team: name, ...(teamKey ? { teamKey } : {}) } };
+}
+
+/** A team waiting to be let in (H-37), by id, or null. */
+function waitingTeam(r: NightReader, id: unknown): TeamRec | null {
+  if (typeof id !== "string") return null;
+  const t = r.m!.teams.get(id);
+  return t && t.removedAt === null && t.waiting ? t : null;
+}
+
+/** H-37: the host lets a waiting team in. It becomes one of tonight's teams. */
+export function teamAccept(w: Work, a: Record<string, unknown>): CommandResult {
+  const team = waitingTeam(w.read, a.teamId);
+  if (!team) return fail("not_found", "That team isn't waiting any more.");
+  if (w.read.teams().length >= w.read.quiz.settings.maxTeams) return fail("night_full", "The quiz is full. Remove a team first.");
+  team.waiting = false;
+  // Tonight's colours were picked among the teams in; pick again now it is in.
+  team.colour = nextColour(w);
+  w.dirty.teams.add(team.id);
+  letIn(w, team);
+  return OK;
+}
+
+/** H-37: the host turns a waiting team away. Removed like team.remove; its phone is told it wasn't let in. */
+export function teamDecline(w: Work, a: Record<string, unknown>): CommandResult {
+  const team = waitingTeam(w.read, a.teamId);
+  if (!team) return fail("not_found", "That team isn't waiting any more.");
+  dropTeam(w, team, "declined");
+  return OK;
+}
+
+/** Quiz Start: teams still waiting are turned away (H-37); the quiz has started without them. */
+export function declineWaiting(w: Work): void {
+  for (const t of w.read.waitingTeams()) dropTeam(w, t, "declined");
 }
 
 /** The least used team colour tonight (the lowest one on a tie). */
@@ -242,13 +289,13 @@ export function teamAddPaper(w: Work, a: Record<string, unknown>): CommandResult
     venue = typeof a.venueTeamId === "string" ? r.roster.get(a.venueTeamId) : null;
     if (!venue || venue.mergedInto) return fail("not_found", "That earlier team could not be found.");
     const vid = venue.id;
-    if (r.teams().some((t) => t.venueTeamId === vid)) return fail("bad_args", `${venue.name} is already playing tonight.`);
+    if (lobbyTeams(r).some((t) => t.venueTeamId === vid)) return fail("bad_args", `${venue.name} is already playing tonight.`);
   }
   const name = cleanName(a.name === undefined || a.name === "" ? venue?.name : a.name);
   if (!name) return fail("bad_args", "Team names are 1 to 30 characters.");
   const nameKey = teamNameKey(name);
-  if (r.teams().some((t) => t.nameKey === nameKey)) return fail("name_taken");
-  if (r.teams().length >= r.quiz.settings.maxTeams) return fail("night_full");
+  if (lobbyTeams(r).some((t) => t.nameKey === nameKey)) return fail("name_taken");
+  if (lobbyTeams(r).length >= r.quiz.settings.maxTeams) return fail("night_full");
   let vid: string;
   if (venue) {
     vid = venue.id;
@@ -264,7 +311,7 @@ export function teamAddPaper(w: Work, a: Record<string, unknown>): CommandResult
   }
   const team: TeamRec = {
     id: `t-${randomId(8)}`, name, nameKey, colour: nextColour(w), tokenHash: null, rejoinCode: newRejoinCode(w),
-    jokerRound: null, joinedAt: w.now(), removedAt: null, venueTeamId: vid, paper: true,
+    jokerRound: null, joinedAt: w.now(), removedAt: null, venueTeamId: vid, paper: true, waiting: false,
   };
   w.m.teams.set(team.id, team);
   w.dirty.teams.add(team.id);
@@ -319,20 +366,27 @@ export function teamRejoin(w: Work, actor: TeamActor, a: Record<string, unknown>
 
 // --- host team commands (H-06, 11.3, D1) ------------------------------------------------------
 
-/** An active (not removed) team by id, or null. */
+/** One of tonight's teams (not removed, not waiting to be let in) by id, or null. */
 export function activeTeam(r: NightReader, id: unknown): TeamRec | null {
+  if (typeof id !== "string") return null;
+  const t = r.m!.teams.get(id);
+  return t && t.removedAt === null && !t.waiting ? t : null;
+}
+
+/** A team in the lobby by id, waiting to be let in (H-37) or not, or null: rename and remove work on both. */
+function lobbyTeam(r: NightReader, id: unknown): TeamRec | null {
   if (typeof id !== "string") return null;
   const t = r.m!.teams.get(id);
   return t && t.removedAt === null ? t : null;
 }
 
 export function teamRename(w: Work, a: Record<string, unknown>): CommandResult {
-  const team = activeTeam(w.read, a.teamId);
+  const team = lobbyTeam(w.read, a.teamId);
   if (!team) return fail("not_found", "That team could not be found.");
   const name = cleanName(a.name);
   if (!name) return fail("bad_args", "Team names are 1 to 30 characters.");
   const key = teamNameKey(name);
-  if (w.read.teams().some((t) => t.id !== team.id && t.nameKey === key)) return fail("name_taken");
+  if (lobbyTeams(w.read).some((t) => t.id !== team.id && t.nameKey === key)) return fail("name_taken");
   team.name = name;
   team.nameKey = key;
   w.dirty.teams.add(team.id);
@@ -343,8 +397,14 @@ export function teamRename(w: Work, a: Record<string, unknown>): CommandResult {
 }
 
 export function teamRemove(w: Work, a: Record<string, unknown>): CommandResult {
-  const team = activeTeam(w.read, a.teamId);
+  const team = lobbyTeam(w.read, a.teamId);
   if (!team) return fail("not_found", "That team could not be found.");
+  dropTeam(w, team, "removed");
+  return OK;
+}
+
+function dropTeam(w: Work, team: TeamRec, reason: "removed" | "declined"): void {
+  const wasIn = !team.waiting;
   team.removedAt = w.now();
   team.tokenHash = null;
   // Free the name for a new team: name_key is unique per night (6.2), so a removed team's key gets its id appended.
@@ -357,9 +417,8 @@ export function teamRemove(w: Work, a: Record<string, unknown>): CommandResult {
     w.dirty.roster.push((db) => Roster.dropIfNew(db, vid, nightId));
   }
   w.dirty.teams.add(team.id);
-  w.bye({ teamId: team.id, reason: "removed" });
-  w.setLine("lobby", "lobby", { n: w.read.teams().length });
-  return OK;
+  w.bye({ teamId: team.id, reason });
+  if (wasIn) w.setLine("lobby", "lobby", { n: w.read.teams().length });
 }
 
 /**
@@ -373,7 +432,7 @@ export function teamLink(w: Work, a: Record<string, unknown>): CommandResult {
   const target = typeof a.venueTeamId === "string" ? w.read.roster.get(a.venueTeamId) : null;
   if (!target || target.mergedInto) return fail("not_found", "That earlier team could not be found.");
   if (team.venueTeamId === target.id) return OK;
-  if (w.read.teams().some((t) => t.venueTeamId === target.id)) return fail("bad_args", `${target.name} is already playing tonight.`);
+  if (lobbyTeams(w.read).some((t) => t.venueTeamId === target.id)) return fail("bad_args", `${target.name} is already playing tonight.`);
   const from = team.venueTeamId;
   const nightId = w.m.night.id;
   if (from && w.read.roster.playedBefore(from, nightId)) {

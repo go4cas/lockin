@@ -15,7 +15,7 @@ function dbPath() {
 const EXPECTED: Record<string, string[]> = {
   meta: ["key", "value"],
   nights: ["id", "quiz_id", "quiz_title", "quiz_snapshot", "room_code", "status", "opened_at", "planned_start", "started_at", "ended_at", "end_reason", "prizes", "state"],
-  teams: ["id", "night_id", "name", "name_key", "colour", "token_hash", "rejoin_code", "joker_round", "joined_at", "removed_at", "venue_team_id", "paper"],
+  teams: ["id", "night_id", "name", "name_key", "colour", "token_hash", "rejoin_code", "joker_round", "joined_at", "removed_at", "venue_team_id", "paper", "waiting"],
   venue_teams: ["id", "name", "name_key", "key_hash", "created_at", "retired_at", "merged_into"],
   answers: ["night_id", "team_id", "question_id", "value", "received_at", "changes", "mark", "marked_by", "marked_at"],
   mark_changes: ["id", "night_id", "team_id", "question_id", "from_mark", "to_mark", "at"],

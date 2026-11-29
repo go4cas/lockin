@@ -4,7 +4,7 @@ import { html, reactive } from "/vendor/arrow/index.mjs";
 import { loading, spinner } from "../loading.js";
 import { cleanPrizes, hhmm, ordinal, plannedFromInput, plural, prizeRowsFrom } from "./logic.js";
 import { closeDialog, enabled, getJson, openDialog, page, send, serverNow, ui } from "./state.js";
-import { lobbyTeams } from "./teams.js";
+import { lobbyTeams, waitingCard } from "./teams.js";
 import { dialogFrame, pool } from "./ui.js";
 import { pairCard } from "./pairing.js";
 import { paperEnter } from "./paper.js";
@@ -202,6 +202,7 @@ export function lobbyScreen() {
     if ((await send("night.update", { plannedStart })).ok) ui.plannedDirty = false;
   };
   return html`<div class="stage">
+    ${waitingCard()}
     <div class="two lobby-top">
       <section class="card join-card">
         <img class="qr" src="${() => "/qr/join.svg?r=" + (page.view?.night?.roomCode || "")}" alt="${() => `QR code for ${page.view?.night?.joinUrl || "the join page"}`}" width="132" height="132">

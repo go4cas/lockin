@@ -120,6 +120,7 @@ export function saveRegular(storage, regular) {
 export function screenOf(view, local) {
   if (local.bye === "moved") return "moved";
   if (local.bye === "removed") return "removed";
+  if (local.bye === "declined") return "declined";
   if (local.moving) return "moving";
   if (!view) return "connecting";
   if (!view.self) {
@@ -128,6 +129,7 @@ export function screenOf(view, local) {
     if (view.phase === "lobby" && !view.night.started) return "join";
     return "join-closed";
   }
+  if (view.self.waiting) return "let-in";   // H-37: joined, waiting for the host
   switch (view.phase) {
     case "idle": return "no-night";
     case "lobby": return "lobby";

@@ -279,6 +279,12 @@ export function teamView(e: Engine, teamId: string | null): TeamView {
   // No room code, join key, quiz title, prizes, team names, standings or flashes, so the socket
   // can't be used to read the code or follow the night from outside the pub.
   if (!bound) return unboundTeamView(base, e.m ? lines(e).lobby : null);
+  // H-37: a team waiting to be let in sees no more than a phone outside a team, plus its own name.
+  if (team.waiting) {
+    return { ...unboundTeamView(base, lines(e).lobby), self: {
+      id: team.id, name: team.name, colour: team.colour, rejoinCode: "", jokerRound: null, jokerAvailable: false, inSuddenDeath: false, waiting: true,
+    } };
+  }
   if (!e.m) {
     return { ...base, flash: null, self: null, teams: [], questions: [], answers: [], standings: null, suddenDeath: null, lines: lines(e) };
   }
@@ -365,7 +371,7 @@ function teamHints(e: Engine): Map<string, Hint> {
   const played = e.roster.played();
   const tonight = e.tonightVenueTeams();
   const hints = new Map<string, Hint>();
-  for (const t of e.teams()) {
+  for (const t of [...e.teams(), ...e.waitingTeams()]) {
     const vid = t.venueTeamId;
     const p = vid ? played.get(vid) : undefined;
     // Counts are nights that reached Quiz End, so tonight joins them only after its own Quiz End.
@@ -388,7 +394,7 @@ export function hostView(e: Engine): HostView {
   const base = { ...common(e), role: "host" as const };
   if (!e.m) {
     return {
-      ...base, flash: null, teams: [], round: null, current: null, marking: null, reveal: null, standings: null,
+      ...base, flash: null, teams: [], waiting: [], joinApproval: e.venue().venue.joinApproval, round: null, current: null, marking: null, reveal: null, standings: null,
       suddenDeath: null, suddenDeathNeeded: null, finalStandingsAt: null, can: e.can(), lines: lines(e),
     };
   }
@@ -407,6 +413,14 @@ export function hostView(e: Engine): HostView {
       regular: h?.regular ?? null, likely: h?.likely ?? null,
     };
   });
+  const waiting: HostTeam[] = e.waitingTeams().map((t) => {
+    const p = e.presence(t.id);
+    const h = hints.get(t.id);
+    return {
+      ...chip(e, t.id), paper: false, connected: p.connected, lastSeenAt: p.lastSeenAt, jokerRound: null,
+      answeredCurrent: false, total: 0, regular: h?.regular ?? null, likely: h?.likely ?? null,
+    };
+  });
   const inRound = s.phase !== "lobby" && s.phase !== "ended" && s.phase !== "sudden_death";
   const roundQs = inRound ? e.roundQuestions().map((q) => questionHost(e, q.id)) : null;
   let marking: HostView["marking"] = null;
@@ -423,6 +437,8 @@ export function hostView(e: Engine): HostView {
     ...base,
     flash: flash && flash.key !== "no_answer" ? flash : null,
     teams,
+    waiting,
+    joinApproval: e.venue().venue.joinApproval,
     round: roundQs ? { questions: roundQs, shown: s.shown } : null,
     current: s.phase === "asking" && cur ? questionHost(e, cur) : null,
     marking,

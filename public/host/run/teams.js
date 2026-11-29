@@ -33,6 +33,43 @@ export function teamMenuButton(id) {
 /** @returns {HostTeam[]} */
 const allTeams = () => (page.view ? page.view.teams : []);
 
+/** @returns {HostTeam[]} H-37: teams waiting for the host to let them in. */
+const waitingTeams = () => (page.view && page.view.waiting ? page.view.waiting : []);
+const approvalOn = () => !!(page.view && page.view.joinApproval);
+
+/**
+ * H-37: teams that joined while the venue asks the host first. Let in or turn away, one by one.
+ * Shown while the setting is on, or while a team still waits after it was turned off.
+ */
+export function waitingCard() {
+  return html`<section class="${() => `card waiting-card${waitingTeams().length ? " has-waiting" : ""}`}" aria-live="polite" hidden="${() => !approvalOn() && waitingTeams().length === 0}">
+    <div class="row between"><h3 class="label">${() => `Waiting to join (${waitingTeams().length})`}</h3>
+      <a class="link s" href="/host/brand#teams">${() => (approvalOn() ? "You let each new team in" : "Letting teams in is off")}</a></div>
+    <p class="muted empty" hidden="${() => waitingTeams().length > 0}">No one waiting. A new team's phone waits here until you let it in. Paper teams and teams whose phone played here before come straight in.</p>
+    <table class="team-table" hidden="${() => waitingTeams().length === 0}">
+      <thead><tr><th>Team</th><th>Phone</th><th class="right"><span class="visually-hidden">Let in or turn away</span></th></tr></thead>
+      <tbody>${pool(waitingTeams, waitingRow)}</tbody>
+    </table>
+    <p class="muted s" hidden="${() => waitingTeams().length === 0}">Teams still waiting when you start the quiz are turned away.</p>
+  </section>`;
+}
+
+/** @param {() => HostTeam | undefined} team */
+function waitingRow(team) {
+  const id = () => team()?.id || "";
+  return html`<tr class="${() => (team() && !team()?.connected ? "offline" : "")}" hidden="${() => !team()}">
+    <td><span class="tname">${dot(() => team()?.colour || 1, () => team()?.name || "")}<b>${() => team()?.name || ""}</b></span>
+      <div class="s muted team-hint" hidden="${() => !team()?.likely}">${() => likelyText(team())}</div></td>
+    <td>${phonePill(team)}</td>
+    <td class="right"><span class="row end">
+      <button type="button" class="btn ghost small" aria-label="${() => `Turn ${team()?.name || "this team"} away`}" disabled="${() => !enabled("team.decline")}"
+        @click="${() => send("team.decline", { teamId: id() })}">Turn away</button>
+      <button type="button" class="btn primary small" aria-label="${() => `Let ${team()?.name || "this team"} in`}" disabled="${() => !enabled("team.accept")}"
+        @click="${() => send("team.accept", { teamId: id() })}">Let in</button>
+    </span></td>
+  </tr>`;
+}
+
 /** The lobby's team table: name, colour, phone status and tools. */
 export function lobbyTeams() {
   return html`<section class="card teams-card">

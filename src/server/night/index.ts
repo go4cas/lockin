@@ -110,7 +110,9 @@ export function register(app: App): void {
     }
     const id = (result.result as { teamId?: string; id?: string } | undefined);
     switch (name) {
-      case "team.join": app.security.event("team_joined", ip, teamName(id?.teamId)); break;
+      case "team.join": app.security.event((result.result as { waiting?: true }).waiting ? "team_waiting" : "team_joined", ip, teamName(id?.teamId)); break;
+      case "team.accept": app.security.event("team_accepted", ip, teamName(args.teamId)); break;
+      case "team.decline": app.security.event("team_declined", ip, teamBefore ?? ""); break;
       case "team.rejoin": {
         // Move codes are 8 characters (from the host), rejoin codes 6.
         const viaMove = typeof args.code === "string" && args.code.trim().length === 8;
@@ -125,7 +127,7 @@ export function register(app: App): void {
   };
 
   hub.setCommandHandler((conn, name, args) => {
-    const teamBefore = name === "team.remove" && typeof args.teamId === "string" ? engine.m?.teams.get(args.teamId)?.name ?? null : null;
+    const teamBefore = (name === "team.remove" || name === "team.decline") && typeof args.teamId === "string" ? engine.m?.teams.get(args.teamId)?.name ?? null : null;
     const result = runCommand(conn, name, args);
     logCommand(conn, name, args, result, teamBefore);
     return result;

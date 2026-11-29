@@ -115,7 +115,11 @@ export function start() {
     },
     onStatus(/** @type {string} */ s) { page.status = s; },
     onBye(/** @type {string} */ reason) {
-      if (reason === "moved" || reason === "removed") {
+      if (reason === "moved" || reason === "removed" || reason === "declined") {
+        // H-37: a team the host didn't let in is forgotten, key and all, so the phone starts afresh.
+        const reg = L.loadRegular(storage());
+        const id = page.view && page.view.self ? page.view.self.id : null;
+        if (reason === "declined" && reg && reg.teamId === id) { L.saveRegular(storage(), null); ui.regular = null; }
         L.saveTeam(storage(), null);
         page.bye = reason;
         reroute();

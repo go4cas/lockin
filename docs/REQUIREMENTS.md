@@ -511,6 +511,7 @@ Done when:
 | H-34 | Editing questions during a night | Won't | N6 |
 | H-35 | Name approval or a rude-word filter | Won't | N8 |
 | H-36 | Awarding or tracking prizes | Won't | N5 |
+| H-37 | Host approval: with a venue setting on (off by default), a new team's phone waits until the host lets it in or turns it away in the lobby (Cas asked for it 2026-11-29; TECH-SPEC 11.2b) | MVP | N8, C |
 
 ---
 
