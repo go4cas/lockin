@@ -133,6 +133,12 @@ Method: `tests/e2e/ui-audit.ts` opens 22 screens on a real server (home, Quizzes
 | UI-62 | Builder, Sudden death | Sudden-death questions had fewer settings than round questions. | Answer types stay text, choice and closest (H-14: a tie-breaker needs one decisive answer); Cas agreed. A sudden-death question can now have a picture, shown on the display's Deadlock screen and the tied teams' phones. The quiz format already allowed it; REQUIREMENTS H-14 and TECH-SPEC say so now. |
 | UI-63 | Builder | Found while testing: clicking a round in the outline (or any in-page link) while a change was still being saved asked "Leave without saving?", though nothing was being left. | Fixed: links within the page are not guarded. |
 
+## Host console review on v0.3.5 (Cas, 2026-11-29)
+
+| # | Where | Finding | Status |
+|---|---|---|---|
+| UI-64 | Builder, left nav | Still only the round numbers, no titles (screenshot). Only on wide screens: the outline was a fixed 300 px column with the page gutter as its left padding, and since UI-38 the gutter grows with the screen (about 200 px at 1,600 px wide), so titles got 6 px at 1,600 and none at 1,920. My checks ran at 1,280, where it fitted. | Fixed: the outline column is the gutter plus 252 px (210 px under 1,024), and the editor ends at the page column like the head. Checked at 1,280, 1,600, 1,920 and 2,560. |
+
 Kept as they are, on purpose:
 
 - Page titles are 44 px (title-l), not the design system's 64 px title-xl for Library and Marking: one title size for every console page was agreed in UI-36.
