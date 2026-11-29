@@ -5,5 +5,5 @@ export default {
   phase: "leaderboard", venue: VENUE, night: night({ round: roundInfo(2), started: true }), flash: null,
   ...teamBase(), self: { id: "t-team0002", name: "Les Quizerables", colour: 2, rejoinCode: "K7PX3M", jokerRound: 2, jokerAvailable: false, inSuddenDeath: false },
   standings: standings(6),
-  lines: lines({ leaderboard: "Quizteama Aguilera take the lead." }),
+  lines: lines(), // leaderboard commentary is display-only (T-23)
 } satisfies TeamView;

@@ -361,6 +361,34 @@ describe("leaderboard lines (UI-09)", () => {
     host(r, "round.finish");
     host(r, "leaderboard.show");
     expect(displayView(r.engine).lines.leaderboard).toMatch(/^lead_change_shared#\d Alpha, Bravo and Charlie$/);
+    expect(r.engine.state.leaderboardMoment).toEqual({ key: "lead_change_shared", teamIds: [a!.teamId, b!.teamId, c!.teamId] });
+    // T-23 (Cas): the commentary is for the display only; a phone never gets it.
+    expect(teamView(r.engine, b!.teamId).lines.leaderboard).toBeNull();
+  });
+
+  test("a leaderboard with nothing to say shows no line, not the previous round's (T-23)", () => {
+    const r = rig();
+    rigs.push(r);
+    const q1 = q(text("Fleetwood Mac"));
+    const q2 = q(text("Abba"));
+    writeQuiz(r.dataDir, makeQuiz("friday", [[q1], [q2]], { halftimeAfterRound: "none" }));
+    const [a] = start(r, ["Alpha", "Bravo"]);
+    host(r, "question.next");
+    submit(r, a!, q1.id, { type: "text", text: "Fleetwood Mac" });
+    host(r, "lock");
+    host(r, "round.finish");
+    host(r, "leaderboard.show");
+    expect(displayView(r.engine).lines.leaderboard).toMatch(/^final_round#\d Alpha$/); // 2 rounds: the next one is the last
+    while (r.engine.state.phase !== "round_intro") host(r, "round.next");
+    host(r, "round.start");
+    host(r, "question.next");
+    submit(r, a!, q2.id, { type: "text", text: "Abba" });
+    host(r, "lock");
+    host(r, "round.finish");
+    host(r, "leaderboard.show");
+    // 2 v 0 with two teams: no lead change, not close, not a runaway (5 points needed)
+    expect(displayView(r.engine).lines.leaderboard).toBeNull();
+    expect(r.engine.state.leaderboardMoment).toBeNull();
   });
 });
 

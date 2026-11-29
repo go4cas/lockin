@@ -553,6 +553,30 @@ Chalkboard look on all three clients. Decisions and evidence:
   moment pools and the moment rules belong in `assets/copy.en.json` and the docs in the same
   change.
 
+## T-23 leaderboard commentary built (2026-11-29)
+
+- **Decision (Cas, 2026-11-29):** the commentary shows on the **display only**. Phones get no
+  leaderboard line any more (they used to show the `lead_change` / `close_race` line too), because
+  some moments tease a team (a big drop, the wooden spoon) and a phone is that team's own screen.
+- **Where:** `src/server/night/commentary.ts` (pure: spots the moments), called from
+  `showLeaderboard` in `flow.ts`. Moments, thresholds and pools: `docs/COPY.md`, "Leaderboard
+  commentary".
+- **Six new pools** in `assets/copy.en.json`: `three_way`, `runaway_leader`, `final_round`,
+  `round_best`, `big_drop`, `wooden_spoon`. The four older leaderboard pools stay as they are.
+- **No repeats:** the moment behind the line is kept in the night state (`leaderboardMoment`), and
+  the next leaderboard puts that kind last, unless it is news (tie breaker, lead change, one round
+  to go). So a runaway leader doesn't get a "runaway" line after every round.
+- **Fallback:** when a moment's pool is missing, or all its lines are skipped (a `{n}` below 2),
+  the next moment is tried. With no moment there is no line.
+- **Fix found while building:** a leaderboard with nothing to say kept the previous round's line
+  (for example "New leaders: X" a round later). It now shows no line.
+- **Contract kept:** `rules.leaderboardLine` (TECH-SPEC 8, a Cas-agreed contract) is unchanged and
+  still exported, but the engine no longer calls it. Removing it is a contract change for later.
+- **Data:** no SQLite change. `nights.state` is JSON and gets one optional field,
+  `leaderboardMoment` (absent on older nights, read as none).
+- **For T-24:** the AI layer can take `leaderboardMoment` (key, team ids, number) plus the
+  standings, write a line, and fall back to these pools when it is off, offline or refused.
+
 ## Returning teams and hall of fame (2026-11-29)
 
 - **Moved to MVP (Cas, 2026-11-29):** returning teams (S-23) and the hall of fame (H-21), for the pilot. The league (H-20) stays Launch. Members stay anonymous: no accounts (S-24 Later, S-25 Won't).
@@ -575,3 +599,12 @@ Chalkboard look on all three clients. Decisions and evidence:
 - **Details decided while building:** a paper team's joker is played by the host from its team tools. A paper team never counts as offline, and the "answered" counts and the "everyone's in" line count phones only (a night with no phones never says everyone's in). A phone whose team key or name belongs to a paper team tonight is told the team is on paper and to ask the host.
 - **Not built:** switching a team between phone and paper mid-night (a phone that dies can still move to a new phone).
 - **Checks:** `tests/night/paper.test.ts` (engine), `tests/server/db.test.ts` (migration), `tests/night/command-matrix.test.ts` (guards, fixtures rewritten), `tests/e2e/paper-browser.ts` (real browser, in `tools/browser/checks.ts`).
+
+## Themes: switcher, export and import (2026-11-29)
+
+- **Asked by Cas (2026-11-29):** theme export and import (H-22, moved from Launch to MVP), plus a theme switcher. **Who can use it (Cas, 2026-11-29):** anyone with the console login, in Venue settings. One server is one venue, and the login can already change all of Branding.
+- **Design:** `theme/theme.json` stays the theme in use, so every screen, the hand-copy rule (S-09) and old installs work as before. Saved themes are more theme files in `theme/saved/`. The theme file gained one optional field, `label` (the theme's own name); a file without it still loads. The saved copy of the theme in use follows every save, so switching never loses a change. A theme with no name has to be named before switching away from it. No database change.
+- **Export format:** one JSON file (theme plus its pictures in base64), not a zip as TECH-SPEC once said: Bun has no zip writer and the rules allow no runtime deps. A logo (2 MB) and a TV picture (5 MB) make at most about 10 MB, so imports are capped at 12 MB.
+- **Import checks:** the theme by `validateTheme`, each picture by `checkAsset` (first bytes, type, size) and stored under a new content name, so a file can never name a path or overwrite a file. Prizes and the poster are venue settings, not theme, and are not exported.
+- **Venue data:** test themes for a real venue (like the pilot pub) are made as export files outside the repo, never committed.
+- **Checks:** `tests/branding/themes.test.ts`.

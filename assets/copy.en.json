@@ -91,6 +91,37 @@
       "Tighter than the parking out back.",
       "Nobody relax just yet."
     ],
+    "three_way": [
+      "Three teams, two points, one quiz.",
+      "{team}. Pick a winner. We can't.",
+      "Three-way fight at the top. Lovely."
+    ],
+    "runaway_leader": [
+      "{team} {n} points clear. Somebody stop them.",
+      "{team} has left the building. With the lead.",
+      "Is anyone going to catch {team}?",
+      "{team} out in front by {n}. Comfortable. For now."
+    ],
+    "final_round": [
+      "One round to go. {team}'s to lose.",
+      "Last round next. {team} can taste it.",
+      "One round left. Still all to play for."
+    ],
+    "round_best": [
+      "{team} won that round. {n} points, very tidy.",
+      "Round of the night so far: {team}.",
+      "{team} had a round. Watch out up top."
+    ],
+    "big_drop": [
+      "{team} down {n} places. Deep breaths.",
+      "Wobble from {team}. Plenty of time to recover.",
+      "{team} took the scenic route that round."
+    ],
+    "wooden_spoon": [
+      "{team} keeping the bottom warm.",
+      "Somebody has to be last. Chin up, {team}.",
+      "{team}: saving the good answers for later."
+    ],
     "halftime": [
       "Halftime. Get your orders in.",
       "Break time. Refill, regroup, rethink.",

@@ -2,6 +2,7 @@
 // EngineState is binding for persistence; B1 owns this file.
 
 import type { Flash, Lines, Phase } from "../../shared/protocol.ts";
+import type { Moment } from "./commentary.ts";
 
 /** A copy line on a screen slot (10.4): the text the copy picker returned. TECH-SPEC 7.5 left `Line` undefined. */
 export type Line = string;
@@ -60,6 +61,8 @@ export interface EngineState {
   finalStandingsAt?: number | null;
   /** The clip the host is playing on the display; absent or null when none (H-24, H-25). */
   clip?: ClipState | null;
+  /** T-23: the moment behind the current leaderboard line (kept for the next leaderboard, and for T-24 AI lines); absent before the first leaderboard. */
+  leaderboardMoment?: Moment | null;
   /** D1: the join key in the QR code and join link (10 characters); absent on nights opened before it existed. */
   joinKey?: string;
 }
