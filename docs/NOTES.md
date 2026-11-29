@@ -535,3 +535,20 @@ Chalkboard look on all three clients. Decisions and evidence:
   times, and the display telling the console it is waiting for OK. Each can follow if wanted.
 - Browser check: `tests/e2e/clips-browser.ts` (in `tools/browser/checks.ts`). Headless Chromium
   ignores `--autoplay-policy`, so the check puts the strict rule in the page.
+
+## Leaderboard commentary and copy pool editing (2026-11-29)
+
+- **Decision (Cas, 2026-11-29):** leaderboard commentary goes on the backlog in two layers, both
+  Launch:
+  - **T-23, rules, no AI.** The server spots moments from the scores (a runaway leader, two
+    teams neck and neck, a team climbing fast, last place, and similar). Each moment has its own
+    pool in `assets/copy.en.json` and shows a random line from it, the same way as the other
+    copy moments (S-10). Works offline. Shown on the display; phones are still open.
+  - **T-24, AI.** Same rank as the AI features H-32 and H-33. AI writes fresh lines for the same
+    moments with the real team names and scores. The host can switch it off, lines are moderated
+    so nothing rude reaches the pub screen, and the T-23 pools stay as the fallback.
+- **Decision (Cas, 2026-11-29):** H-23, editing copy pools in Venue settings, moves from Launch
+  to Later. A venue theme file can still replace or add to any pool (S-10).
+- No code, data or schema change yet: these are backlog entries. When T-23 is built, the new
+  moment pools and the moment rules belong in `assets/copy.en.json` and the docs in the same
+  change.
