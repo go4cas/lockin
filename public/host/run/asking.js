@@ -4,6 +4,7 @@
 import { html } from "/vendor/arrow/index.mjs";
 import { countdown, countdownNow } from "/static/shared/countdown.mjs";
 import { acceptedList, plural, steps } from "./logic.js";
+import { clipBox } from "./clip.js";
 import { markingPanel } from "./marking.js";
 import { page, toggleHideAnswers, ui } from "./state.js";
 import { cmdButton, dot, pool } from "./ui.js";
@@ -33,6 +34,7 @@ export function questionBlock(q) {
       <label class="hide-toggle"><input type="checkbox" class="switch" checked="${() => ui.hideAnswers}" @change="${toggleHideAnswers}">Hide answers on this screen</label>
     </div>
     <img class="q-img" hidden="${() => !q()?.image}" src="${() => q()?.image || ""}" alt="The question's picture">
+    ${clipBox(q)}
     <p class="qbig">${() => q()?.text || ""}</p>
     <div class="ans-grid">
       <div class="ans"><span class="label-s">Answer</span><b class="secret ans-text" title="${secretTitle}">${() => q()?.answerText || ""}</b>

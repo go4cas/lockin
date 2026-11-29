@@ -142,6 +142,20 @@
       "That's a wrap. Same time next week?",
       "Thanks for playing at {pub}. Get home safe.",
       "Last orders. For real this time."
+    ],
+    "clip_video": [
+      "Eyes on the big screen. This one's a watcher.",
+      "Look up. The telly has something to show you.",
+      "Popcorn optional. Eyes on the screen.",
+      "Don't blink. It's playing on the big screen.",
+      "Phones down for a sec. Watch the screen."
+    ],
+    "clip_audio": [
+      "Ears on. It's playing through the pub speakers.",
+      "Shh. Have a listen.",
+      "Name that noise. It's coming from the speakers.",
+      "Stop chatting, start listening.",
+      "Turn your good ear to the speakers."
     ]
   }
 }

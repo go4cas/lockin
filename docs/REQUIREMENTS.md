@@ -276,7 +276,7 @@ A question is its text plus optional media, and one answer type. Any media can g
 Done when the builder supports this question media:
 - **Text only.**
 - **Image**: an uploaded image (JPEG, PNG or WebP, resized for the display) shown with the question.
-- (Sound and video clips are Launch, H-24 and H-25.)
+- (Sound and video clips, H-24 and H-25, were Launch; Cas moved them before 1.0 on 2026-11-29.)
 
 And these answer types:
 - **Free text**: one correct answer. More accepted answers can be added in the builder or while marking (H-10).
@@ -441,8 +441,8 @@ Done when:
 | H-21 | Hall of fame | Launch | B, N5 |
 | H-22 | Theme export and import | Launch | N9 |
 | H-23 | Edit copy pools in the branding screen | Launch | N9, R |
-| H-24 | Sound clips in questions (music rounds), with a "this round needs sound in the room" message in the builder | Launch | B, N3, C |
-| H-25 | Video clips in questions, with the same sound message | Launch | N3, C |
+| H-24 | Sound clips in questions (music rounds), with a "this round needs sound in the room" message in the builder | MVP (moved from Launch by Cas, 2026-11-29: built before 1.0; plays on the display only, host starts it) | B, N3, C |
+| H-25 | Video clips in questions, with the same sound message | MVP (moved from Launch by Cas, 2026-11-29) | N3, C |
 | H-26 | Picture revealed bit by bit | Later | B |
 | H-27 | Wager rounds | Later | B |
 | H-28 | Bonus questions worth more than 1 point | Later | N7 |
@@ -573,7 +573,7 @@ Done when:
 | ID | Feature | Rank | Source |
 |---|---|---|---|
 | T-20 | League table and hall of fame screens | Launch | B, N5 |
-| T-21 | Sound and video playback on the display (with H-24, H-25) | Launch | B, N3, C |
+| T-21 | Sound and video playback on the display (with H-24, H-25) | MVP (moved from Launch by Cas, 2026-11-29) | B, N3, C |
 | T-22 | Interaction on the display (remote control input) | Won't | N3 |
 
 ---

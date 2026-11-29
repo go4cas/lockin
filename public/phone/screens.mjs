@@ -479,12 +479,25 @@ const eyebrowFor = (/** @type {QuestionPublic} */ q) => {
   return "";
 };
 
+/**
+ * A question with a clip (H-24, H-25): the clip plays on the display only, so the phone shows a
+ * line from copy pool clip_video or clip_audio instead (Cas, 2026-11-29).
+ * @param {NonNullable<QuestionPublic["clip"]>} clip
+ */
+const clipNote = (clip) => html`<div class="${`qclip ${clip.kind}`}" role="note">
+  <span class="qclip-icon" aria-hidden="true">${clip.kind === "video"
+    ? html`<svg viewBox="0 0 24 24" width="28" height="28"><rect x="2.5" y="5" width="19" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>`
+    : html`<svg viewBox="0 0 24 24" width="28" height="28"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`}</span>
+  <span>${clip.line || (clip.kind === "video" ? "Watch the big screen." : "Listen to the pub speakers.")}</span>
+</div>`;
+
 /** An open question: timer, picture, text, input, what the server holds, Send. Keyed by question id. */
 const openQuestion = (/** @type {QuestionPublic} */ q) => html`<div class="contents">
   <div class="ph-body">
     ${timerBar(q.id)}
     ${eyebrowFor(q) ? html`<div class="eyebrow">${eyebrowFor(q)}</div>` : ""}
     ${q.image ? html`<button class="qimg" type="button" aria-label="Enlarge the picture" @click="${() => { ui.zoom = q.image; }}"><img src="${q.image}" alt="Picture for this question"></button>` : ""}
+    ${q.clip ? clipNote(q.clip) : ""}
     <p class="qtext">${() => qById(q.id)?.text ?? ""}</p>
     ${answerInput(q)}
     ${sentStrip(q.id)}

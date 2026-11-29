@@ -10,7 +10,8 @@ import type { AnswerGroup, StandingRow } from "../../shared/rules-api.ts";
 import { FLASH_MS, TEAM_COLOURS, type Engine } from "./engine.ts";
 import { answerText, halftimeRound, inputOf, timerSecondsOf, valueKey, valueText } from "./quiz.ts";
 import { LINE_SLOTS } from "./state.ts";
-import { imageUrl } from "./media.ts";
+import { mediaUrl } from "./media.ts";
+import { clipPlay } from "./clip.ts";
 import { assetUrl } from "../branding/derive.ts";
 
 function common(e: Engine): Omit<Common, "flash"> {
@@ -48,6 +49,7 @@ function nightInfo(e: Engine): NightInfo | null {
     lockMode: n.quiz.settings.lockMode,
     teamCount: e.teams().length,
     started: n.startedAt !== null,
+    clips: [...n.quiz.rounds.flatMap((r) => r.questions), ...n.quiz.suddenDeath].some((q) => q.media?.kind === "audio" || q.media?.kind === "video"),
   };
 }
 
@@ -100,7 +102,11 @@ function questionPublic(e: Engine, qid: string): QuestionPublic {
     roundIndex: ref.round,
     number: ref.round === -1 ? sdNumber : ref.index + 1,
     text: q.text,
-    image: q.media?.kind === "image" && e.m ? imageUrl(e.m.night.id, q.id, q.media.file) : null,
+    image: q.media?.kind === "image" && e.m ? mediaUrl(e.m.night.id, q.id, q.media.file) : null,
+    clip: (q.media?.kind === "audio" || q.media?.kind === "video") && e.m ? {
+      kind: q.media.kind, url: mediaUrl(e.m.night.id, q.id, q.media.file),
+      line: e.state.questions[qid]?.clipLine ?? null, play: clipPlay(e.state, qid),
+    } : null,
     input: inputOf(q.answer),
     status: e.state.questions[qid]?.status === "locked" ? "locked" : "open",
     timer: timerView(e, qid),
@@ -270,7 +276,9 @@ export function teamView(e: Engine, teamId: string | null): TeamView {
     const ids = e.quiz.settings.lockMode === "round" ? shownIds(e) : [e.currentQuestionId()].filter((x): x is string => !!x);
     questions = ids.map((id) => questionPublic(e, id));
   }
-  const sdv = bound ? suddenDeath(e) : null;
+  questions = questions.map(forPhone);
+  const sdFull = bound ? suddenDeath(e) : null;
+  const sdv = sdFull ? { ...sdFull, question: sdFull.question ? forPhone(sdFull.question) : null } : null;
   const answerIds = [...questions.map((q) => q.id), ...(sdv?.question ? [sdv.question.id] : [])];
   const answers: TeamAnswer[] = [];
   if (active) {
@@ -300,11 +308,16 @@ export function teamView(e: Engine, teamId: string | null): TeamView {
   };
 }
 
+/** A question as a phone gets it: a clip without its address, because clips play on the display only (H-24, H-25). */
+function forPhone(q: QuestionPublic): QuestionPublic {
+  return q.clip ? { ...q, clip: { ...q.clip, url: null } } : q;
+}
+
 /** The whole TeamView an unbound phone gets (SA-07, TECH-SPEC 10.3). */
 function unboundTeamView(base: Omit<TeamView, "flash" | "self" | "teams" | "questions" | "answers" | "standings" | "suddenDeath" | "lines">, lobby: Lines["lobby"]): TeamView {
   const night: NightInfo | null = base.night ? {
     id: "", roomCode: "", joinUrl: "", quizTitle: "", plannedStart: null, holdingFrom: null, holdingPanels: [], holdingSeconds: 12, poster: null, prizes: [],
-    roundCount: 0, round: null, joker: false, lockMode: "question", teamCount: 0, started: base.night.started,
+    roundCount: 0, round: null, joker: false, lockMode: "question", teamCount: 0, started: base.night.started, clips: false,
   } : null;
   return {
     ...base, night, flash: null, self: null, teams: [], questions: [], answers: [], standings: null, suddenDeath: null,
