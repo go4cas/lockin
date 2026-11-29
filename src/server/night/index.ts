@@ -3,7 +3,9 @@
 
 import { readFileSync } from "node:fs";
 import type { App } from "../app.ts";
-import { UPLOAD_CSP, errorResponse, json } from "../http.ts";
+import { UPLOAD_CSP, errorResponse, json, readJsonBody } from "../http.ts";
+import { cleanTeamName, teamNameKey } from "./teams.ts";
+import type { RosterResult } from "../roster/store.ts";
 import { contentType, serveRanged } from "../static.ts";
 import { safely, type CommandResult, type Conn } from "../ws.ts";
 import { COALESCE_MS, Engine } from "./engine.ts";
@@ -233,4 +235,35 @@ export function register(app: App): void {
     };
     return json(detail);
   }, { host: true });
+
+  // --- returning teams and the hall of fame (S-23, H-21) --------------------------------
+  const roster = engine.roster;
+  const rosterAnswer = (r: RosterResult) => {
+    if (!r.ok) return errorResponse(r.code === "not_found" ? 404 : r.code === "bad_args" ? 400 : 409, r.code, r.message);
+    engine.rosterChanged();   // the lobby's hints and the holding panel
+    return json({ teams: roster.list(engine.tonightVenueTeams()) });
+  };
+
+  app.route("GET", "/api/teams", () => json({ teams: roster.list(engine.tonightVenueTeams()) }), { host: true });
+
+  app.route("POST", "/api/teams/merge", async (req) => {
+    const body = await readJsonBody(req);
+    if (!body || typeof body.from !== "string" || typeof body.into !== "string") return errorResponse(400, "bad_request", "Send { \"from\": id, \"into\": id }.");
+    return rosterAnswer(roster.mergeTeams(body.from, body.into, engine.tonightVenueTeams()));
+  }, { host: true });
+
+  app.route("POST", "/api/teams/:id", async (req, ctx) => {
+    const body = await readJsonBody(req);
+    const id = ctx.params.id!;
+    if (body && typeof body.name === "string") {
+      const name = cleanTeamName(body.name);
+      const n = [...name].length;
+      if (n < 1 || n > 30) return errorResponse(400, "bad_args", "Team names are 1 to 30 characters.");
+      return rosterAnswer(roster.renameTeam(id, name, teamNameKey(name)));
+    }
+    if (body && typeof body.retired === "boolean") return rosterAnswer(roster.retire(id, body.retired, app.clock.now()));
+    return errorResponse(400, "bad_request", "Send { \"name\": text } or { \"retired\": true | false }.");
+  }, { host: true });
+
+  app.route("GET", "/api/hall-of-fame", () => json(roster.fame()), { host: true });
 }

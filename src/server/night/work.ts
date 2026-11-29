@@ -13,6 +13,7 @@ import type { Sources, VenueInfo } from "./sources.ts";
 import type { EngineState } from "./state.ts";
 import type { AnswerRec, Dirty, Model, TeamRec } from "./store.ts";
 import type { JoinGuard, MoveCodes } from "./teams.ts";
+import type { Roster } from "../roster/store.ts";
 
 export type Vars = Parameters<CopyPicker["pick"]>[1];
 
@@ -43,6 +44,7 @@ export const MESSAGES: Partial<Record<ErrorCode, string>> = {
   night_full: "This quiz is full. Ask the host.",
   bad_code: "That code isn't right. Check it and try again.",
   too_many_tries: "Too many wrong codes. Wait a minute and try again.",
+  unknown_team: "This phone's team isn't on the list any more. Join with your team name.",
   too_late: "Too late, answers were locked.",
   question_closed: "That question isn't open.",
   joker_used: "You've already played your joker.",
@@ -77,6 +79,8 @@ export interface NightReader {
   readonly state: EngineState;
   readonly rules: Rules;
   readonly publicUrl: string;
+  /** Venue teams across nights (S-23): reads only; writes go through Dirty.roster. */
+  readonly roster: Roster;
   now(): number;
   venue(): VenueInfo;
   teams(): TeamRec[];

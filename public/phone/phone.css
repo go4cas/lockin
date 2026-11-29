@@ -65,6 +65,8 @@ input[type="date"].input, input[type="time"].input { -webkit-appearance: none; a
 
 .card { background: var(--smoke); border-radius: var(--radius-xl); padding: 18px; }
 .card.center { text-align: center; }
+.card.returning { display: flex; flex-direction: column; gap: 8px; border: 1.5px solid var(--venue); }
+.card.returning[hidden] { display: none; }
 .row { display: flex; align-items: center; gap: 12px; }
 .between { justify-content: space-between; }
 .stats { display: flex; justify-content: center; gap: 28px; margin-top: 14px; }

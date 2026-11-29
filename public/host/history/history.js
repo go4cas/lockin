@@ -1,12 +1,14 @@
 // @ts-check
 // History (S-08): past nights with their final standings, from GET /api/history and
-// GET /api/history/:nightId (TECH-SPEC 9.2). League screens are Launch, not here.
+// GET /api/history/:nightId (TECH-SPEC 9.2), and the hall of fame (H-21) from
+// GET /api/hall-of-fame. League screens (H-20) are Launch, not here.
 import { html, reactive } from "/vendor/arrow/index.mjs";
 import { loading } from "../loading.js";
 import { ordinal, plural } from "../run/logic.js";
 
 /** @typedef {import("../../../src/shared/protocol").HistoryListItem} HistoryListItem */
 /** @typedef {import("../../../src/shared/protocol").HistoryDetail} HistoryDetail */
+/** @typedef {import("../../../src/shared/protocol").FameBoard} FameBoard */
 
 const state = reactive({
   loading: true,
@@ -17,7 +19,68 @@ const state = reactive({
   /** nightId -> detail, loading flag or problem. */
   /** @type {Record<string, { loading: boolean, problem: string, detail: HistoryDetail | null }>} */
   details: {},
+  /** "nights" | "fame" */
+  tab: location.hash === "#fame" ? "fame" : "nights",
+  /** @type {FameBoard | null} */ fame: null,
+  fameLoading: false,
+  fameProblem: "",
 });
+
+async function loadFame() {
+  state.fameLoading = true;
+  state.fameProblem = "";
+  try {
+    state.fame = await getJson("/api/hall-of-fame");
+  } catch (e) {
+    state.fameProblem = /** @type {Error} */ (e).message;
+  } finally {
+    state.fameLoading = false;
+  }
+}
+
+/** @param {"nights" | "fame"} tab */
+function showTab(tab) {
+  state.tab = tab;
+  history.replaceState(null, "", tab === "fame" ? "#fame" : location.pathname);
+  if (tab === "fame") loadFame();
+}
+
+/** @param {number} n @param {string} one */
+const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** One ranked list of the hall of fame. @param {string} title @param {() => import("../../../src/shared/protocol").FameRow[]} rows @param {"wins" | "nights"} by */
+function fameList(title, rows, by) {
+  return html`<section class="card stack">
+    <h2>${title}</h2>
+    <p class="muted" hidden="${() => rows().length > 0}">${by === "wins" ? "No winners yet." : "No teams yet."}</p>
+    <table hidden="${() => rows().length === 0}">
+      <thead><tr><th class="pos">#</th><th>Team</th><th class="num">${by === "wins" ? "Wins" : "Nights"}</th><th class="num">${by === "wins" ? "Nights" : "Wins"}</th></tr></thead>
+      <tbody>${() => rows().map((r, i) => html`<tr><td class="pos">${String(i + 1)}</td><td><b>${r.name}</b></td>
+        <td class="num">${String(by === "wins" ? r.wins : r.nights)}</td><td class="num muted">${String(by === "wins" ? r.nights : r.wins)}</td></tr>`.key(`${r.teamId}:${r.name}:${r.wins}:${r.nights}:${i}`))}</tbody>
+    </table>
+  </section>`;
+}
+
+function fameTab() {
+  return html`<div class="stack">
+    <p class="muted">Counted by team, from every night that reached Quiz End. A shared first place is a win for each team in it. Rename or merge teams in <a class="link" href="/host/brand#teams">Venue settings, Teams</a>.</p>
+    ${() => (state.fameLoading && !state.fame ? loading("Loading the hall of fame") : "")}
+    ${() => (state.fameProblem ? html`<p class="form-error">${() => state.fameProblem}</p>` : "")}
+    <p class="muted" hidden="${() => !state.fame || state.fame.nights > 0}">No nights have reached Quiz End yet. The hall of fame fills up from the first one.</p>
+    <div class="fame-grid" hidden="${() => !state.fame || state.fame.nights === 0}">
+      ${fameList("Most wins", () => state.fame?.mostWins ?? [], "wins")}
+      ${fameList("Most nights played", () => state.fame?.mostNights ?? [], "nights")}
+    </div>
+    <section class="card stack" hidden="${() => !state.fame || state.fame.nights === 0}">
+      <h2>Recent winners</h2>
+      <table><thead><tr><th>Date</th><th>Quiz</th><th>Winner</th></tr></thead>
+        <tbody>${() => (state.fame?.recent ?? []).map((n) => html`<tr><td>${dateText(n.date)}</td><td>${n.quizTitle}</td>
+          <td><b>${n.winners.join(" and ")}</b>${n.winners.length > 1 ? " (shared)" : ""}</td></tr>`.key(`${n.nightId}:${n.winners.join("|")}`))}</tbody>
+      </table>
+      <p class="muted s">${() => (state.fame ? `${count(state.fame.nights, "night")} so far.` : "")}</p>
+    </section>
+  </div>`;
+}
 
 /** @param {string} url */
 async function getJson(url) {
@@ -97,7 +160,13 @@ function standings(id) {
 }
 
 html`<div class="stage wide">
-  <div class="row between"><h1>History</h1><button type="button" class="btn ghost" @click="${loadList}">Refresh</button></div>
+  <div class="row between"><h1>History</h1><button type="button" class="btn ghost" @click="${() => (state.tab === "fame" ? loadFame() : loadList())}">Refresh</button></div>
+  <div class="seg history-tabs" role="tablist" aria-label="History">
+    <button type="button" role="tab" aria-selected="${() => String(state.tab === "nights")}" @click="${() => showTab("nights")}">Past nights</button>
+    <button type="button" role="tab" aria-selected="${() => String(state.tab === "fame")}" @click="${() => showTab("fame")}">Hall of fame</button>
+  </div>
+  <div hidden="${() => state.tab !== "fame"}">${fameTab()}</div>
+  <div class="stack" hidden="${() => state.tab !== "nights"}">
   <p class="muted">Every night is saved when it ends. Open one to see its final standings.</p>
   ${() => (state.loading ? loading("Loading past nights") : "")}
   ${() => (state.problem ? html`<p class="form-error">${() => state.problem}</p>` : "")}
@@ -110,6 +179,8 @@ html`<div class="stage wide">
           @click="${() => toggle(n.id)}">${() => (state.open === n.id ? "Hide standings" : "Standings")}</button></td></tr>`.key(n.id))}</tbody>
   </table>` : "")}
   ${() => (state.open ? [html`<section class="stack"><h2>${() => { const n = state.nights.find((x) => x.id === state.open); return n ? `${n.quizTitle}, ${dateText(n.openedAt)}: ${plural(n.teams, "team")}` : ""; }}</h2>${standings(state.open)}</section>`.key(state.open)] : "")}
+  </div>
 </div>`(/** @type {HTMLElement} */ (document.getElementById("host-main")));
 
 loadList();
+if (state.tab === "fame") loadFame();

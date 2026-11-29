@@ -94,7 +94,8 @@ export function holdingPanels(night, teamCount) {
     if (p === "countdown" && night.plannedStart === null) continue;
     if (p === "teams" && teamCount === 0) continue;
     if (p === "prizes" && night.prizes.length === 0) continue;
-    if (["countdown", "teams", "join", "install", "poster", "prizes"].indexOf(p) < 0) continue;  // unknown panels are ignored (5.4)
+    if (p === "fame" && !night.fame) continue;   // H-21: until a night has reached Quiz End
+    if (["countdown", "teams", "join", "install", "poster", "prizes", "fame"].indexOf(p) < 0) continue;  // unknown panels are ignored (5.4)
     if (out.indexOf(p) < 0) out.push(p);
   }
   return out;

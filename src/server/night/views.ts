@@ -43,6 +43,8 @@ function nightInfo(e: Engine): NightInfo | null {
     holdingSeconds: venue.holding.panelSeconds,
     poster: venue.holding.poster ? assetUrl(venue.holding.poster) : null,
     prizes: n.prizes.map((p) => ({ ...p, imageUrl: p.image ? assetUrl(p.image) : null })),
+    // H-21: only while the holding page can show it, so other screens never pay for the queries.
+    fame: s.phase === "lobby" && venue.holding.panels.includes("fame") ? e.roster.fameSummary() : null,
     roundCount: n.quiz.rounds.length,
     round: s.phase === "lobby" || s.phase === "ended" ? null : roundInfo(e, Math.min(s.round, n.quiz.rounds.length - 1)),
     joker: n.quiz.settings.joker,
@@ -316,7 +318,7 @@ function forPhone(q: QuestionPublic): QuestionPublic {
 /** The whole TeamView an unbound phone gets (SA-07, TECH-SPEC 10.3). */
 function unboundTeamView(base: Omit<TeamView, "flash" | "self" | "teams" | "questions" | "answers" | "standings" | "suddenDeath" | "lines">, lobby: Lines["lobby"]): TeamView {
   const night: NightInfo | null = base.night ? {
-    id: "", roomCode: "", joinUrl: "", quizTitle: "", plannedStart: null, holdingFrom: null, holdingPanels: [], holdingSeconds: 12, poster: null, prizes: [],
+    id: "", roomCode: "", joinUrl: "", quizTitle: "", plannedStart: null, holdingFrom: null, holdingPanels: [], holdingSeconds: 12, poster: null, prizes: [], fame: null,
     roundCount: 0, round: null, joker: false, lockMode: "question", teamCount: 0, started: base.night.started, clips: false,
   } : null;
   return {
@@ -334,6 +336,41 @@ export function unpairedDisplayView(e: Engine, code: string): DisplayView {
   };
 }
 
+type Hint = Pick<HostTeam, "regular" | "likely">;
+const hintCache = new WeakMap<Engine, { key: string; hints: Map<string, Hint> }>();
+
+/**
+ * S-23: for each team tonight, whether it has played here before (`regular`), or, for a team
+ * that is new tonight, the earlier team its name matches (`likely`).
+ * Cached until the night or the venue teams change.
+ */
+function teamHints(e: Engine): Map<string, Hint> {
+  const nightId = e.m!.night.id;
+  const key = `${nightId}:${e.seq}:${e.roster.version}`;
+  const cached = hintCache.get(e);
+  if (cached?.key === key) return cached.hints;
+  const played = e.roster.played();
+  const tonight = e.tonightVenueTeams();
+  const hints = new Map<string, Hint>();
+  for (const t of e.teams()) {
+    const vid = t.venueTeamId;
+    const p = vid ? played.get(vid) : undefined;
+    // Counts are nights that reached Quiz End, so tonight joins them only after its own Quiz End.
+    if (vid && p && e.roster.playedBefore(vid, nightId)) {
+      hints.set(t.id, { regular: { nights: p.nights, wins: p.wins }, likely: null });
+      continue;
+    }
+    const match = e.roster.likely(t.nameKey, tonight);
+    const mp = match ? played.get(match.id) : undefined;
+    hints.set(t.id, {
+      regular: null,
+      likely: match && mp ? { venueTeamId: match.id, name: match.name, nights: mp.nights, lastPlayedAt: mp.lastPlayedAt } : null,
+    });
+  }
+  hintCache.set(e, { key, hints });
+  return hints;
+}
+
 export function hostView(e: Engine): HostView {
   const base = { ...common(e), role: "host" as const };
   if (!e.m) {
@@ -347,11 +384,14 @@ export function hostView(e: Engine): HostView {
   const live = started ? standingsFor(e, Math.min(s.round, e.quiz.rounds.length - 1)) : null;
   const totals = new Map(live?.rows.map((r) => [r.teamId, r.total]) ?? []);
   const cur = e.currentQuestionId();
+  const hints = teamHints(e);
   const teams: HostTeam[] = e.teams().map((t) => {
     const p = e.presence(t.id);
+    const h = hints.get(t.id);
     return {
       ...chip(e, t.id), connected: p.connected, lastSeenAt: p.lastSeenAt, jokerRound: t.jokerRound,
       answeredCurrent: !!cur && !!e.answer(t.id, cur)?.value, total: totals.get(t.id) ?? 0,
+      regular: h?.regular ?? null, likely: h?.likely ?? null,
     };
   });
   const inRound = s.phase !== "lobby" && s.phase !== "ended" && s.phase !== "sudden_death";

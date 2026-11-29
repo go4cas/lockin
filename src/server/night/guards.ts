@@ -40,7 +40,7 @@ export function blocked(r: GuardReader, name: EngineCommand): ErrorCode | null {
   const curStatus = cur ? s.questions[cur]?.status : undefined;
   const t = s.timer;
   switch (name) {
-    case "night.update": case "team.rename": case "team.moveCode": case "team.rejoin":
+    case "night.update": case "team.rename": case "team.moveCode": case "team.rejoin": case "team.link":
       return null;
     case "night.newRoomCode": return p === "ended" ? "wrong_phase" : null;
     case "night.close": return p === "ended" || p === "lobby" ? null : "wrong_phase";

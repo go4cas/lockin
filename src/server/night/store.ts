@@ -31,6 +31,8 @@ export interface TeamRec {
   jokerRound: number | null;
   joinedAt: number;
   removedAt: number | null;
+  /** S-23: the team across nights (venue_teams); null for a team removed in the lobby, or until Quiz End for one from before migration 002. */
+  venueTeamId: string | null;
 }
 
 export interface AnswerRec {
@@ -73,9 +75,11 @@ export class Dirty {
   sd = new Set<number>();
   markChanges: MarkChange[] = [];
   results: StandingRow[] | null = null;
+  /** Venue team writes (S-23, src/server/roster), run in the same transaction after the teams. */
+  roster: ((db: Database) => void)[] = [];
   clear(): void {
     this.nightNew = false; this.night = false; this.teams.clear(); this.answers.clear(); this.sd.clear();
-    this.markChanges = []; this.results = null;
+    this.markChanges = []; this.results = null; this.roster = [];
   }
 }
 
@@ -102,13 +106,14 @@ export function flush(db: Database, m: Model, d: Dirty): void {
     for (const id of d.teams) {
       const t = m.teams.get(id);
       if (!t) continue;
-      db.query(`INSERT INTO teams (id, night_id, name, name_key, colour, token_hash, rejoin_code, joker_round, joined_at, removed_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      db.query(`INSERT INTO teams (id, night_id, name, name_key, colour, token_hash, rejoin_code, joker_round, joined_at, removed_at, venue_team_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET name = excluded.name, name_key = excluded.name_key, colour = excluded.colour,
                   token_hash = excluded.token_hash, rejoin_code = excluded.rejoin_code, joker_round = excluded.joker_round,
-                  removed_at = excluded.removed_at`)
-        .run(t.id, n.id, t.name, t.nameKey, t.colour, t.tokenHash, t.rejoinCode, t.jokerRound, t.joinedAt, t.removedAt);
+                  removed_at = excluded.removed_at, venue_team_id = excluded.venue_team_id`)
+        .run(t.id, n.id, t.name, t.nameKey, t.colour, t.tokenHash, t.rejoinCode, t.jokerRound, t.joinedAt, t.removedAt, t.venueTeamId);
     }
+    for (const op of d.roster) op(db);
     for (const key of d.answers) {
       const a = m.answers.get(key);
       if (!a) continue;
@@ -147,7 +152,7 @@ interface NightRow {
 }
 interface TeamRow {
   id: string; name: string; name_key: string; colour: number; token_hash: string | null; rejoin_code: string;
-  joker_round: number | null; joined_at: number; removed_at: number | null;
+  joker_round: number | null; joined_at: number; removed_at: number | null; venue_team_id: string | null;
 }
 interface AnswerRow {
   team_id: string; question_id: string; value: string | null; received_at: number | null; changes: number;
@@ -166,7 +171,7 @@ export function nightFromRow(r: NightRow): NightRec {
 export function loadTeams(db: Database, nightId: string): TeamRec[] {
   return db.query<TeamRow, [string]>("SELECT * FROM teams WHERE night_id = ? ORDER BY joined_at, rowid").all(nightId).map((t) => ({
     id: t.id, name: t.name, nameKey: t.name_key, colour: t.colour, tokenHash: t.token_hash, rejoinCode: t.rejoin_code,
-    jokerRound: t.joker_round, joinedAt: t.joined_at, removedAt: t.removed_at,
+    jokerRound: t.joker_round, joinedAt: t.joined_at, removedAt: t.removed_at, venueTeamId: t.venue_team_id,
   }));
 }
 

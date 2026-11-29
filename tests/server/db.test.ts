@@ -15,7 +15,8 @@ function dbPath() {
 const EXPECTED: Record<string, string[]> = {
   meta: ["key", "value"],
   nights: ["id", "quiz_id", "quiz_title", "quiz_snapshot", "room_code", "status", "opened_at", "planned_start", "started_at", "ended_at", "end_reason", "prizes", "state"],
-  teams: ["id", "night_id", "name", "name_key", "colour", "token_hash", "rejoin_code", "joker_round", "joined_at", "removed_at"],
+  teams: ["id", "night_id", "name", "name_key", "colour", "token_hash", "rejoin_code", "joker_round", "joined_at", "removed_at", "venue_team_id"],
+  venue_teams: ["id", "name", "name_key", "key_hash", "created_at", "retired_at", "merged_into"],
   answers: ["night_id", "team_id", "question_id", "value", "received_at", "changes", "mark", "marked_by", "marked_at"],
   mark_changes: ["id", "night_id", "team_id", "question_id", "from_mark", "to_mark", "at"],
   sudden_deaths: ["night_id", "seq", "position", "team_ids", "question_id", "right_ids"],
@@ -57,18 +58,41 @@ describe("database (TECH-SPEC 6.2)", () => {
     const path = dbPath();
     openDb(path).close();
     const db = openDb(path);
-    expect(schemaVersion(db)).toBe(1);
-    const v = migrate(db, [...MIGRATIONS, { version: 2, name: "002_test", sql: "CREATE TABLE extra (x INTEGER)" }]);
-    expect(v).toBe(2);
-    expect(schemaVersion(db)).toBe(2);
-    expect(migrate(db, [...MIGRATIONS, { version: 2, name: "002_test", sql: "CREATE TABLE extra (x INTEGER)" }])).toBe(2);
+    const last = MIGRATIONS.at(-1)!.version;
+    expect(schemaVersion(db)).toBe(last);
+    const v = migrate(db, [...MIGRATIONS, { version: last + 1, name: "test", sql: "CREATE TABLE extra (x INTEGER)" }]);
+    expect(v).toBe(last + 1);
+    expect(schemaVersion(db)).toBe(last + 1);
+    expect(migrate(db, [...MIGRATIONS, { version: last + 1, name: "test", sql: "CREATE TABLE extra (x INTEGER)" }])).toBe(last + 1);
     db.close();
   });
 
   test("a failing migration leaves the version unchanged", () => {
     const db = openDb(dbPath());
-    expect(() => migrate(db, [...MIGRATIONS, { version: 2, name: "bad", sql: "CREATE TABLE nights (x)" }])).toThrow();
-    expect(schemaVersion(db)).toBe(1);
+    const last = MIGRATIONS.at(-1)!.version;
+    expect(() => migrate(db, [...MIGRATIONS, { version: last + 1, name: "bad", sql: "CREATE TABLE nights (x)" }])).toThrow();
+    expect(schemaVersion(db)).toBe(last);
+    db.close();
+  });
+
+  test("002 gives every team that reached Quiz End a venue team, one per name (S-23)", () => {
+    const db = openDb(dbPath(), MIGRATIONS.slice(0, 1));
+    const night = db.query("INSERT INTO nights (id, quiz_id, quiz_title, quiz_snapshot, room_code, status, opened_at, state) VALUES (?, 'q', 'Q', '{}', 'BCDF', 'ended', ?, '{}')");
+    const team = db.query("INSERT INTO teams (id, night_id, name, name_key, colour, rejoin_code, joined_at) VALUES (?, ?, ?, ?, 1, ?, ?)");
+    const result = db.query("INSERT INTO results (night_id, team_id, position, shared, total, round_scores, round_wins, decided_by) VALUES (?, ?, 1, 0, 5, '[5]', 1, 'points')");
+    night.run("n-1", 1); night.run("n-2", 2); night.run("n-3", 3);
+    team.run("t-a1", "n-1", "Quizzards", "quizzards", "AAAAA1", 10); result.run("n-1", "t-a1");
+    team.run("t-a2", "n-2", "QUIZZARDS", "quizzards", "AAAAA2", 20); result.run("n-2", "t-a2");
+    team.run("t-b1", "n-2", "Brains", "brains", "AAAAA3", 21); result.run("n-2", "t-b1");
+    team.run("t-c1", "n-3", "Never started", "never started", "AAAAA4", 30);   // closed in the lobby: no results
+    migrate(db);
+    const v = db.query<{ id: string; venue_team_id: string | null }, []>("SELECT id, venue_team_id FROM teams ORDER BY id").all();
+    const byId = Object.fromEntries(v.map((r) => [r.id, r.venue_team_id]));
+    expect(byId["t-a1"]).toBe(byId["t-a2"]!);
+    expect(byId["t-b1"]).not.toBe(byId["t-a1"]!);
+    expect(byId["t-c1"]).toBeNull();
+    const names = db.query<{ name: string }, []>("SELECT name FROM venue_teams ORDER BY name").all().map((r) => r.name);
+    expect(names).toEqual(["Brains", "QUIZZARDS"]);   // the latest name played under
     db.close();
   });
 });

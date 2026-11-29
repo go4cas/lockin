@@ -3,12 +3,14 @@
 import { Database } from "bun:sqlite";
 import { chmodSync, existsSync } from "node:fs";
 import init001 from "./migrations/001_init.sql" with { type: "text" };
+import venueTeams002 from "./migrations/002_venue_teams.sql" with { type: "text" };
 
 export interface Migration { version: number; name: string; sql: string }
 
 /** Every migration, in order. A new table needs Cas's agreement (TECH-SPEC 3.2). */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, name: "001_init", sql: init001 },
+  { version: 2, name: "002_venue_teams", sql: venueTeams002 },
 ];
 
 /** Opens (and creates if needed) the database, sets pragmas and runs pending migrations. */

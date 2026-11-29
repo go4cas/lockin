@@ -8,7 +8,8 @@ import { randomCode } from "../auth.ts";
 import type { CommandResult } from "../ws.ts";
 import { halftimeRound, joinNames, timerSecondsOf } from "./quiz.ts";
 import { idleTimer, initialState } from "./state.ts";
-import { JOIN_KEY_LENGTH, randomId, roomCode } from "./teams.ts";
+import { JOIN_KEY_LENGTH, linkUnlinked, randomId, roomCode } from "./teams.ts";
+import { Roster } from "../roster/store.ts";
 import { lockOpen } from "./timer.ts";
 import { fail, isInt, isObj, len, OK, type NightReader, type Vars, type Work } from "./work.ts";
 
@@ -103,6 +104,9 @@ export function nightClose(w: Work): CommandResult {
     n.status = "ended";
     n.endReason = "early";
     n.endedAt = w.now();
+    // S-23: teams that never played anywhere (the night closed before Quiz Start) are forgotten.
+    const nightId = n.id;
+    w.dirty.roster.push((db) => Roster.dropUnplayed(db, nightId));
   }
   w.dirty.night = true;
   for (const t of w.read.teams()) w.bye({ teamId: t.id, reason: "night_closed" });
@@ -246,6 +250,7 @@ export function quizEnd(w: Work, a: Record<string, unknown>): CommandResult {
   n.endReason = naturalEnd(w.read) ? "finished" : "early";
   w.dirty.night = true;
   w.dirty.results = rows;
+  linkUnlinked(w);
   w.setPhase("ended");
   const after = w.venue().venue.afterWinner;
   s.finalStandingsAt = after.mode === "host" ? null : n.endedAt + after.seconds * 1000;

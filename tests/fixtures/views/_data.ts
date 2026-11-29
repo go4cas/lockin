@@ -37,6 +37,9 @@ export function hostTeams(n: number, opts: { answered?: number; totals?: boolean
     jokerRound: i === 1 ? 2 : null,
     answeredCurrent: i < (opts.answered ?? 0),
     total: opts.totals ? Math.max(0, 22 - i * 2) : 0,
+    // S-23: the first two teams are regulars; the fourth joined under a name an earlier team used.
+    regular: i === 0 ? { nights: 12, wins: 4 } : i === 1 ? { nights: 3, wins: 0 } : null,
+    likely: i === 3 ? { venueTeamId: "v-quizzly0001", name: "The Quizzly Bears", nights: 5, lastPlayedAt: NOW - 7 * 24 * 60 * MIN } : null,
   }));
 }
 
@@ -50,10 +53,11 @@ export function night(over: Partial<NightInfo> = {}): NightInfo {
     quizTitle: "Friday classics",
     plannedStart: NOW + 30 * MIN,
     holdingFrom: NOW,
-    holdingPanels: ["countdown", "teams", "join", "install", "poster", "prizes"],
+    holdingPanels: ["countdown", "teams", "join", "install", "poster", "prizes", "fame"],
     holdingSeconds: 12,
     poster: null,
     prizes: [{ place: 1, text: "A round of drinks", imageUrl: null }, { place: 2, text: "A bowl of chips", imageUrl: null }],
+    fame: null,
     roundCount: 6,
     round: null,
     joker: true,

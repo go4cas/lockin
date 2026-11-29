@@ -56,6 +56,9 @@ describe("lobby and the holding page (T-02, T-12, TECH-SPEC 7.4)", () => {
     expect(holdingPanels({ ...n, prizes: [], plannedStart: null }, 0)).toEqual(["join", "install", "poster"]);
     expect(holdingPanels({ ...n, holdingPanels: ["prizes", "countdown"] }, 6)).toEqual(["prizes", "countdown"]);
     expect(holdingPanels({ ...n, holdingPanels: ["countdown", "fireworks" as never] }, 6)).toEqual(["countdown"]);
+    // H-21: the hall of fame panel only once a night has reached Quiz End (fame is null before).
+    expect(holdingPanels({ ...n, holdingPanels: ["fame", "join"] }, 6)).toEqual(["join"]);
+    expect(holdingPanels({ ...n, holdingPanels: ["fame", "join"], fame: { mostWins: [{ name: "Pub Fiction", wins: 2 }], recent: [] } }, 6)).toEqual(["fame", "join"]);
   });
 
   test("countdown from server time, then null (\"Starting soon\")", () => {

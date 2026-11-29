@@ -9,7 +9,7 @@ import { pool, retained, slotKeys } from "/static/shared/parts.mjs";
 import { countdown as countdownView, countdownNow } from "/static/shared/countdown.mjs";
 import { mark as markSvg, lockup } from "/static/shared/mark.mjs";
 import * as L from "./logic.mjs";
-import { page as live, ui, nav, join, rejoin, setJoinMode, send, choose, playJoker, skipJoker, offline } from "./state.mjs";
+import { page as live, ui, nav, join, joinAsRegular, notRegular, rejoin, setJoinMode, send, choose, playJoker, skipJoker, offline } from "./state.mjs";
 
 /** @typedef {import("../../src/shared/protocol").TeamView} TeamView */
 /** @typedef {import("../../src/shared/protocol").QuestionPublic} QuestionPublic */
@@ -147,7 +147,13 @@ const joinScreen = () => html`
       <div class="brand"><span hidden="${() => !venueName()}">${mark(40)}</span><div><div class="eyebrow">${() => (venueName() ? "Quiz night at" : "Quiz night")}</div>
         <h1 class="title" hidden="${() => !venueName()}">${venueName}</h1><h1 class="title brand-lockup" hidden="${() => !!venueName()}">${lockup(html)}</h1></div></div>
       ${voice(() => v().lines.lobby)}
-      <div class="field">
+      <section class="card returning" hidden="${() => !ui.regular}">
+        <div class="eyebrow">Welcome back</div>
+        <p class="qtext">${() => `Playing as ${ui.regular ? ui.regular.name : ""} again?`}</p>
+        <p class="small muted">Your team keeps its name and its record here.</p>
+        <button class="btn ghost" type="button" @click="${notRegular}">No, we're a new team</button>
+      </section>
+      <div class="field" hidden="${() => !!ui.regular}">
         <label for="team-name">Team name</label>
         <input id="team-name" class="${() => (ui.joinError && (ui.joinError.code === "name_taken" || ui.joinError.code === "team_has_phone") ? "input bad" : "input")}"
           maxlength="${L.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"
@@ -166,6 +172,10 @@ const joinScreen = () => html`
       ${() => {
         const e = ui.joinError;
         if (!e) return "";
+        if (e.code === "team_has_phone" && ui.regular) {
+          return html`<div class="stack"><div class="err" role="alert"><b>${() => `${ui.regular ? ui.regular.name : ""} already has a phone.`}</b> Only one phone per team. If your team's phone died, ask it for the rejoin code, or ask the quizmaster to move your team here.</div>
+            <button class="link" type="button" @click="${() => setJoinMode("rejoin")}">I have a rejoin code</button></div>`;
+        }
         if (e.code === "team_has_phone") {
           return html`<div class="stack"><div class="err" role="alert"><b>${() => `${ui.name.trim()} already has a phone.`}</b> Only one phone per team. If your team's phone died, ask it for the rejoin code, or ask the quizmaster to move your team here.</div>
             <button class="link" type="button" @click="${() => setJoinMode("rejoin")}">I have a rejoin code</button></div>`;
@@ -175,7 +185,7 @@ const joinScreen = () => html`
       ${() => (ui.joinError && ui.joinError.code === "team_has_phone" ? "" : html`<button class="link" type="button" @click="${() => setJoinMode("rejoin")}">Already playing? Use a rejoin code</button>`)}
     </main>
     <footer class="ph-foot">
-      <button class="btn primary" type="button" disabled="${() => ui.joining || offline()}" @click="${join}">${() => (ui.joining ? "Joining…" : ui.joinError && ui.joinError.code === "team_has_phone" ? "Join with a different name" : "Join the quiz")}</button>
+      <button class="btn primary" type="button" disabled="${() => ui.joining || offline()}" @click="${() => (ui.regular ? joinAsRegular() : join())}">${() => (ui.joining ? "Joining…" : ui.regular ? "Yes, that's us" : ui.joinError && ui.joinError.code === "team_has_phone" ? "Join with a different name" : "Join the quiz")}</button>
       ${credit()}
     </footer>
   </div>`;

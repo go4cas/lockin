@@ -365,7 +365,7 @@ export interface VenueFile {
   prizes: Prize[];                             // default prizes for new nights; default []
   holding: {
     minutesBefore: number;                     // 0..120, default 30
-    panels: HoldingPanel[];                    // shown in this order; default all six
+    panels: HoldingPanel[];                    // shown in this order; default all seven
     panelSeconds: number;                      // 5..60, default 12: each panel's time on screen (UI-23)
     poster: string | null;                     // "assets/<file>" shown by the poster panel, JPEG/PNG/WebP <= 5 MB; null = the Lock-In mark (UI-22)
   };
@@ -381,8 +381,10 @@ export interface QuizDefaults {
   settings: QuizSettings;                      // default as 5.2; checked like a quiz's settings
 }
 export interface Prize { place: number; text: string; image?: string }   // place 1.., text 1..80 chars; image "assets/prize-<hash>.<jpg|png|webp>", <= 5 MB (UI-47)
-export type HoldingPanel = "countdown" | "teams" | "join" | "install" | "poster" | "prizes";
+export type HoldingPanel = "countdown" | "teams" | "join" | "install" | "poster" | "prizes" | "fame";   // fame: hall of fame (H-21)
 ```
+
+A venue file saved before the hall of fame panel existed keeps its own panel list, so the panel is off there until the host ticks it on the Holding page tab.
 
 Unknown panel names are ignored, so more panels can be added later (H-17). A venue file without `quizDefaults` (or with only some of it) takes the built-in defaults for what is missing; existing quizzes never change when the defaults do. A halftime round number must be lower than the default number of rounds. "animation", the poster panel's old name, is read as "poster". The poster file lives in `theme/assets/` with the other uploads; saving a venue file that names a missing poster is refused. A prize picture (UI-47) is uploaded the same way (`kind: "prize"`) and is refused when it is missing or is not a prize upload. The night's prizes (`night.open`, `night.update`, the `nights.prizes` column) are the same `Prize` JSON, so a picture travels with them and history keeps it; uploads are never deleted, so a past night's picture stays. The column did not change shape (it is JSON), so no migration.
 
@@ -490,6 +492,27 @@ CREATE TABLE host_sessions (
 );
 ```
 
+### 6.2a Venue teams (migration `002_venue_teams.sql`, S-23 and H-21; Cas agreed the new table 2026-11-29)
+
+```sql
+CREATE TABLE venue_teams (                 -- one team across nights
+  id           TEXT PRIMARY KEY,           -- "v-" + 10 chars
+  name         TEXT NOT NULL,              -- the name it last played under, or the host's rename (Teams tab)
+  name_key     TEXT NOT NULL,              -- as teams.name_key; not unique
+  key_hash     TEXT,                       -- SHA-256 of the team key the phone keeps; NULL for teams from before keys
+  created_at   INTEGER NOT NULL,
+  retired_at   INTEGER,                    -- not offered to phones, not matched in the lobby; record kept
+  merged_into  TEXT REFERENCES venue_teams(id) DEFERRABLE INITIALLY DEFERRED   -- an alias kept so its phone key still finds the team
+);
+ALTER TABLE teams ADD COLUMN venue_team_id TEXT REFERENCES venue_teams(id) DEFERRABLE INITIALLY DEFERRED;
+```
+
+- `team.join` with a new name makes a venue team in the same transaction and returns its **team key** (32 random bytes, base64url) once; the phone keeps it in `localStorage` under `lockin.regular` as `{ key, name, teamId }`. `team.join { teamKey }` joins as that venue team, under its current name (11.1).
+- A merge points every `teams` row of the merged team at the kept one and sets `merged_into`; aliases of the merged team move too, so `merged_into` is one step deep. A merge is refused for two teams with a night in common, and for a team in the open night (the lobby's `team.link` covers tonight).
+- A team removed in the lobby, and the teams of a night closed before Quiz Start, lose their venue team if it has no other night. Quiz End gives a venue team (no key) to any team without one.
+- The migration links nights saved before it by `name_key`: one venue team per name that reached Quiz End, named with its latest spelling.
+- Nights and wins count nights with `results` (reached Quiz End); a shared first place is a win for each team. The hall of fame (9.2 `GET /api/hall-of-fame`) ranks most wins, then fewer nights, then the latest win (Cas, 2026-11-29).
+
 Only the latest answer per team per question is kept (with a change count); the history needs "every answer and mark", not every keystroke. A rejected late answer is not stored.
 
 ### 6.3 Write-through
@@ -567,9 +590,10 @@ In the engine (`src/server/night/`), `commands.ts` has one entry per engine comm
 | `team.rename` | `{ teamId, name }` | lobby to ended | H-06 |
 | `team.remove` | `{ teamId }` | lobby | H-06 |
 | `team.moveCode` | `{ teamId }` | lobby to ended | Returns `{ code, url }` for moving the team to a new phone (11.3). |
+| `team.link` | `{ teamId, venueTeamId }` | any while a night is open | S-23, the lobby's "Same team": a team that joined under a new name is the earlier venue team (`HostTeam.likely`). Its new venue team is merged into it, and the earlier team takes tonight's name. Refused when that team is already playing tonight, or when this team has played before (merge in the Teams tab instead). |
 | `night.newRoomCode` | `{}` | lobby to before ended | New room code and join key, teams kept; returns `{ roomCode }` (11.2a, D1). |
 | **Team** | | | |
-| `team.join` | `{ roomCode, name, joinKey? }` | lobby | Creates the team; returns `{ teamId, token }` (11.1). Room code limits and the join key: 11.2a. |
+| `team.join` | `{ roomCode, name, joinKey? }` or `{ roomCode, teamKey, joinKey? }` | lobby | Creates the team; returns `{ teamId, token, nightId, team, teamKey? }` (11.1). `team` is the name it plays under; `teamKey` comes only for a new venue team (6.2a). A `teamKey` that is unknown or retired answers `unknown_team`; one already playing tonight answers `team_has_phone`. Room code limits and the join key: 11.2a. |
 | `team.rejoin` | `{ code }` | lobby to ended | A rejoin code or a move code; returns `{ teamId, token }` (11.2). |
 | `joker.play` | `{ round }` | lobby (round 0), round_intro, leaderboard, halftime | Only on the upcoming round, once per night, when the quiz has the joker on (P-04). |
 | `answer.submit` | `{ questionId, value: AnswerValue }` | asking, sudden_death | Accepted only if the question is open and server time is before `locksAt` (S-04). |
@@ -779,6 +803,10 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `GET /api/venue` / `PUT /api/venue` | B4 | `VenueFile` |
 | `GET /api/theme/preview.css` | B4 | `?theme=<url-encoded ThemeFile JSON>` → CSS, for the live preview (H-16); an invalid theme gets `400` with a fixed comment, never the input (SA-19) |
 | `GET /api/history` | B1 | → `HistoryList`: `{ nights: { id, quizTitle, openedAt, endedAt, teams, winners: string[] }[] }` (saved nights, newest first, at most 500: SA-21) |
+| `GET /api/teams` | S-23 | → `VenueTeamList`: `{ teams: { id, name, nights, wins, firstSeenAt, lastPlayedAt, retired, tonight }[] }` (merged teams left out) |
+| `POST /api/teams/:id` | S-23 | `{ name }` (1..30 after cleaning, 11.1) or `{ retired: boolean }` → `VenueTeamList`; `404` for an unknown or merged team |
+| `POST /api/teams/merge` | S-23 | `{ from, into }` → `VenueTeamList`; `409 same_night` / `409 playing_tonight`, `404` (6.2a). Can't be undone. |
+| `GET /api/hall-of-fame` | H-21 | → `FameBoard`: `{ nights, mostWins, mostNights, recent }`, top 10 of each (6.2a) |
 | `GET /api/history/:nightId` | B1 | → `HistoryDetail` (`src/shared/protocol.ts`): `{ night, standings, rounds, answers }`. Also answers for the night that is open now, so the console can change marks on earlier rounds (H-13; agreed with Cas 2026-11-24). `answers` has one row per team per question answered, with its display text and mark, plus a row with `noAnswer: true` and `display: ""` for each team that sent nothing but has a mark record (the lock's automatic Wrong, or the host's Right for an answer given in person; code review LI-006, Cas 2026-11-24). |
 
 Upload limits: images 5 MB, logo 2 MB, fonts 2 MB. Files are checked by their first bytes, stored under generated names, and served with `X-Content-Type-Options: nosniff`.
@@ -817,7 +845,7 @@ export type CommandName =
   | "clip.play" | "clip.pause" | "clip.restart"
   | "mark.group" | "mark.team" | "reveal.start" | "reveal.next" | "leaderboard.show"
   | "sd.start" | "sd.ask" | "sd.reveal" | "final.show"
-  | "team.rename" | "team.remove" | "team.moveCode" | "night.newRoomCode"   // newRoomCode: 11.2a (D1)
+  | "team.rename" | "team.remove" | "team.moveCode" | "team.link" | "night.newRoomCode"   // newRoomCode: 11.2a (D1); team.link: S-23
   | "display.pair" | "display.unpair" | "display.unpairAll"    // host only (12.6)
   | "team.join" | "team.rejoin" | "joker.play" | "answer.submit";
 
@@ -825,7 +853,7 @@ export type ErrorCode =
   | "not_allowed"      // wrong role
   | "wrong_phase" | "bad_args" | "not_found"
   | "room_code" | "name_taken" | "team_has_phone" | "joining_closed" | "night_full"
-  | "bad_code" | "too_many_tries"
+  | "bad_code" | "too_many_tries" | "unknown_team"   // unknown_team: a team key nobody knows, or a retired team (S-23)
   | "too_late" | "question_closed"
   | "joker_used" | "joker_off" | "joker_wrong_round"
   | "quiz_not_ready" | "night_open" | "marks_pending" | "no_teams"
@@ -867,6 +895,7 @@ export interface NightInfo {
   holdingSeconds: number;          // venue holding.panelSeconds
   poster: string | null;           // the poster's URL, or null for the Lock-In mark
   prizes: PrizeInfo[];             // Prize plus imageUrl: the picture's URL, or null (UI-47)
+  fame: FameSummary | null;        // H-21: { mostWins: { name, wins }[] (top 5), recent: { date, winners }[] (last 3) } in the lobby when the venue shows the fame panel and a night has reached Quiz End; else null
   roundCount: number;
   round: RoundInfo | null;         // current or upcoming round; null in lobby and ended
   joker: boolean;                  // quiz has the joker on
@@ -985,6 +1014,8 @@ export interface HostTeam extends TeamChip {
   jokerRound: number | null;
   answeredCurrent: boolean;
   total: number;
+  regular: { nights: number; wins: number } | null;   // S-23: has played here before
+  likely: { venueTeamId: string; name: string; nights: number; lastPlayedAt: number | null } | null;   // S-23: new tonight, name matches an earlier team ("Same team", team.link)
 }
 export interface QuestionHost extends QuestionPublic {
   answer: AnswerSpec;              // the full answer (H-08)
@@ -1041,6 +1072,7 @@ The engine builds the views after each change and sends: the display view once a
 
 - `team.join` creates the team and returns a **device token**: 32 random bytes, base64url. The server stores only its SHA-256 (`teams.token_hash`). The phone stores the token in `localStorage` under `lockin.team` as `{ nightId, teamId, token }`, and sends it in every `hello`.
 - **Team names (SA-15):** a name is normalised with NFKC (full-width and other compatibility letters become plain ones); control, zero-width and bidirectional characters are removed (`\p{Cc}`, `\p{Cf}`; a ZWJ between two emoji is kept so family and profession emoji stay whole); whitespace runs become one space; the result is trimmed and must be 1 to 30 characters. The stored and shown name is this cleaned name. `name_key` is it case-folded with every ZWJ removed, so "Quizzy Rascals" with a zero-width space or a full-width letter is the same team. `team.rename` uses the same rules.
+- **Returning teams (S-23):** `team.join` also returns a team key for a new team (6.2a), which the phone keeps in `lockin.regular` across nights. On the join page the phone offers "Playing as <name> again?"; yes sends `team.join { roomCode, teamKey, joinKey? }`, no shows the name form (a new team's key then replaces the old one). `unknown_team` makes the phone forget the key and show the form with the old name filled in. While playing, the phone keeps the stored name in step with the team's name in its view, so a rename by the host shows next time.
 - **One phone per team (P-02):** a team has exactly one valid token. `team.join` with a name already used in the night fails with `team_has_phone` ("This team already has a phone. If it died, ask for your team's rejoin code."), pointing to 11.2.
 - **Reconnect (S-05, P-08):** the client reconnects with backoff (0.5, 1, 2, 4, then every 5 s, each with up to 30% random jitter, forever) and sends `hello` with its token; it gets `welcome` and the current `state`. Nothing is lost because nothing was kept on the phone: all answers are on the server.
 - A token for a night that has ended or closed binds nothing; the phone shows the join page.

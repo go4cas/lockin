@@ -485,6 +485,11 @@ function createDisplay(root, now) {
     </div>`;
   }
 
+  /** "12 Nov" for the hall of fame panel. @param {number} t */
+  function fameDate(t) {
+    try { return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" }); } catch (e) { return ""; }
+  }
+
   /** One holding-page panel (T-12, H-17). @param {string} name */
   function holdingPanel(name) {
     const night = v().night;
@@ -541,6 +546,27 @@ function createDisplay(root, now) {
       return html`<div class="grow col fade-in panel-centre">
         <div class="panel-title">Playing for</div>
         <div class="prizes big mt3">${() => prizeItems(false)}</div>
+      </div>`;
+    }
+    if (name === "fame") {
+      // H-21: most wins and the last few winners, counted by team across nights.
+      const fame = () => withNight((n) => n.fame, /** @type {any} */ (null));
+      return html`<div class="grow col fade-in panel-centre fame">
+        <div class="panel-title">Hall of fame</div>
+        <div class="fame-cols mt3">
+          <div class="col">
+            <div class="overline">Most wins</div>
+            <ol class="fame-list mt2">${() => (fame() ? fame().mostWins : []).map(function (/** @type {any} */ r) {
+              return html`<li><span class="fame-name">${r.name}</span><span class="fame-n">${r.wins === 1 ? "1 win" : r.wins + " wins"}</span></li>`.key(r.name + ":" + r.wins);
+            })}</ol>
+          </div>
+          <div class="col">
+            <div class="overline">Recent winners</div>
+            <ul class="fame-list recent mt2">${() => (fame() ? fame().recent : []).map(function (/** @type {any} */ r) {
+              return html`<li><span class="fame-date">${fameDate(r.date)}</span><span class="fame-name">${r.winners.join(" & ")}</span></li>`.key(r.date + ":" + r.winners.join("|"));
+            })}</ul>
+          </div>
+        </div>
       </div>`;
     }
     return "";

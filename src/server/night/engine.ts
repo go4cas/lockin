@@ -35,6 +35,7 @@ import { Dirty, answerKey, flush, loadOpenNight, type AnswerRec, type Model, typ
 import { needed as sdNeededFor, outcomes as sdOutcomes } from "./sudden-death.ts";
 import { JoinGuard, JOIN_TRIES_TOTAL, type MoveCodes } from "./teams.ts";
 import { TimerJobs, lockOpen } from "./timer.ts";
+import { Roster } from "../roster/store.ts";
 import { fail, OK, type Actor, type Bye, type ChangeEvent, type Vars, type Work } from "./work.ts";
 
 // Re-exported so callers keep one import (the engine's public surface).
@@ -98,8 +99,11 @@ export class Engine implements GuardReader {
   /** The mutation side, used by handlers only inside run(). */
   private readonly work: Work;
   private readonly precheckContext: PrecheckContext;
+  /** Venue teams and the hall of fame (S-23, H-21). */
+  readonly roster: Roster;
 
   constructor(private d: EngineDeps) {
+    this.roster = new Roster(d.db);
     this.flashId = d.clock.now();
     this.timers = new TimerJobs(d.scheduler);
     this.work = this.makeWork();
@@ -291,6 +295,7 @@ export class Engine implements GuardReader {
       throw e;
     }
     if (!result.ok) { restore(); return result; }
+    const rosterTouched = this.dirty.roster.length > 0 || this.dirty.results !== null || this.dirty.teams.size > 0;
     if (this.model) {
       settleClip(this, this.model.state);   // a clip stops once its question locks or leaves the display
       this.model.state.seq++;
@@ -301,6 +306,7 @@ export class Engine implements GuardReader {
         throw e;
       }
     }
+    if (rosterTouched) this.roster.changed();
     this.dirty.clear();
     const post = this.post;
     this.post = [];
@@ -368,6 +374,17 @@ export class Engine implements GuardReader {
     if (this.model) this.model.state.seq++;
     else this.idleSeq++;
     this.onChange({ coalesce: false, byes: [], hostOnly });
+  }
+
+  /** The Teams tab changed venue teams: the lobby's hints and the hall of fame panel are rebuilt. */
+  rosterChanged(): void {
+    this.roster.changed();
+    this.touch(false);
+  }
+
+  /** Venue team ids of the open night's active teams. */
+  tonightVenueTeams(): Set<string> {
+    return new Set(this.teams().map((t) => t.venueTeamId).filter((v): v is string => v !== null));
   }
 
   /** The theme or venue settings changed: every screen gets a fresh view (new themeVersion). */

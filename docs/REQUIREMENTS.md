@@ -49,7 +49,7 @@ A non-technical host must be able to run a night without opening a settings scre
 | Closest-number scoring | Closest team only, every team within a range | Closest team only | N7 |
 | Prizes (venue, editable per night) | Free text per place, or none | None | N5 |
 | Holding page starts (venue) | 0 to 120 minutes before the planned start | 30 minutes | C |
-| Holding page panels (venue) | Countdown, teams, how to join, home-screen guide, brand animation, prizes | All on | C |
+| Holding page panels (venue) | Countdown, teams, how to join, home-screen guide, brand animation, prizes, hall of fame | All on | C |
 | Planned start time (per night) | A time, or none | None | C |
 
 Fixed in `v1.0.0` (no setting): 1 point per question, no negative marking, speed never affects score, the joker doubles a round's points, joining closes at Quiz Start, one phone per team (a second phone is refused with a message, P-02), the tie breaker and when sudden death follows it (S-07), and how typed answers are auto-marked (H-10).
@@ -68,6 +68,7 @@ Fixed in `v1.0.0` (no setting): 1 point per question, no negative marking, speed
 | S-09 | Quizzes and themes stored as plain files | MVP |
 | S-10 | Copy pools | MVP |
 | S-11 | Capacity | MVP |
+| S-23 | Returning teams | MVP |
 | H-01 | Quiz library | MVP |
 | H-02 | Quiz builder | MVP |
 | H-03 | Question media and answer types | MVP |
@@ -85,6 +86,7 @@ Fixed in `v1.0.0` (no setting): 1 point per question, no negative marking, speed
 | H-15 | Prizes | MVP |
 | H-16 | Venue branding | MVP |
 | H-17 | Pre-quiz holding page settings | MVP |
+| H-21 | Hall of fame | MVP |
 | T-01 | Open the display | MVP |
 | T-02 | Lobby | MVP |
 | T-03 | Question | MVP |
@@ -226,6 +228,20 @@ Done when:
 - At 30 teams, answers show as received on the host console within 1 second on the test server.
 - Layouts are designed for up to 20 teams and still work at 30 (see T-06).
 
+### S-23 Returning teams (MVP · N5, C)
+
+Moved from Later to MVP by Cas on 2026-11-29, with the hall of fame (H-21). Members stay anonymous: a team is still a name and a device (S-24 stays Later, S-25 Won't).
+
+As a team that comes every week, I want to play as the same team, so that our wins and nights add up.
+
+Done when:
+- A phone that joins keeps a team key (only its hash is on the server). At the next night, after scanning the QR code, the phone asks "Playing as <team> again?"; yes joins as that team under its current name, no shows the name form.
+- When a new team's name matches an earlier team's, the host console's lobby says so ("Same team as <team>?") and the host confirms with one tap; the earlier team's record carries on.
+- Venue settings has a Teams tab listing every team with its nights, wins and last night. The host can rename a team, merge a duplicate into the right team (refused for two teams that played the same night, or a team playing tonight), and retire a team (its phone is no longer offered and the lobby stops matching it; its record stays).
+- A team's name is the name it last played under, unless the host renames it in the Teams tab. History keeps the name each night was played under.
+- A team removed in the lobby, and the teams of a night closed before Quiz Start, are not kept.
+- Nights saved before this change are linked by team name, once, when the server updates.
+
 ### Shared: Launch, Later and Won't
 
 | ID | Feature | Rank | Source |
@@ -234,7 +250,7 @@ Done when:
 | S-20 | Licence chosen and added (recommendation: AGPL-3.0) | Launch | N9 |
 | S-21 | Self-hosting guide for other venues | Launch | B |
 | S-22 | Local-first phones: queue answers offline, sync late, host sees "synced late" to accept or reject | Later | N4 |
-| S-23 | Reuse teams across nights | Later | N5 |
+| S-23 | Reuse teams across nights (moved to MVP 2026-11-29, see above) | MVP | N5 |
 | S-24 | Know individual members across nights (conflicts with "no accounts"; decide first) | Later | N5 |
 | S-25 | Player accounts or sign-in | Won't | B |
 | S-26 | Devices talking to each other directly | Won't | N4 |
@@ -408,7 +424,7 @@ As a venue, I want the display and phones to show a holding page before the quiz
 
 Done when:
 - The holding page shows from a set number of minutes before the planned start (venue setting, default 30) until Quiz Start; before that the display shows the plain lobby (T-02).
-- The venue chooses which panels it shows: countdown to the planned start, registered teams, how to join, how to add Lock-In to the phone's home screen (an animated guide, P-10), a brand animation, and prizes. All are on by default; panels with nothing to show (no prizes, no start time) are skipped.
+- The venue chooses which panels it shows: countdown to the planned start, registered teams, how to join, how to add Lock-In to the phone's home screen (an animated guide, P-10), a brand animation, prizes, and the hall of fame (H-21). All are on by default; panels with nothing to show (no prizes, no start time, no night at Quiz End yet) are skipped.
 - The panel set is open to more panels later without a new setting screen design.
 - A night opened less than the set minutes before its start goes straight to the holding page.
 
@@ -433,12 +449,24 @@ Done when:
 - Without venue branding, Lock-In's default theme is used.
 - Theme choices that fail the readability rules in Design (contrast, size) show a warning, but are allowed.
 
+#### H-21 Hall of fame (MVP · B, N5, C)
+
+Moved from Launch to MVP by Cas on 2026-11-29, with returning teams (S-23). The league (H-20) stays Launch.
+
+As a venue, I want a hall of fame, so that regulars see their record and come back.
+
+Done when:
+- History has a Hall of fame tab with three lists: most wins, most nights played, and recent winners (the last 10 nights with their date, quiz and winner).
+- Counts are by team (S-23), not by name, so a renamed or merged team keeps its record. A night counts once it reaches Quiz End, as in History; a shared first place is a win for each team in it.
+- The ranking is fixed (Cas, 2026-11-29): most wins, then fewer nights played, then the latest win. Points are not compared across nights, because quizzes differ in length. A venue choice of ranking can come with the league (H-20).
+- The holding page has a hall of fame panel (H-17, T-12): the top 5 by wins and the last 3 winners. It is skipped until a night has reached Quiz End.
+
 ### Host console: Launch, Later and Won't
 
 | ID | Feature | Rank | Source |
 |---|---|---|---|
 | H-20 | League: weekly standings across nights | Launch | B, N5 |
-| H-21 | Hall of fame | Launch | B, N5 |
+| H-21 | Hall of fame (moved to MVP 2026-11-29, see above) | MVP | B, N5 |
 | H-22 | Theme export and import | Launch | N9 |
 | H-23 | Edit copy pools in Venue settings. Moved from Launch to a later release (Cas, 2026-11-29) | Later | N9, R, C |
 | H-24 | Sound clips in questions (music rounds), with a "this round needs sound in the room" message in the builder | MVP (moved from Launch by Cas, 2026-11-29: built before 1.0; plays on the display only, host starts it) | B, N3, C |
@@ -572,7 +600,7 @@ Done when:
 
 | ID | Feature | Rank | Source |
 |---|---|---|---|
-| T-20 | League table and hall of fame screens | Launch | B, N5 |
+| T-20 | League table screen (the hall of fame panel on the holding page is MVP, H-21) | Launch | B, N5 |
 | T-21 | Sound and video playback on the display (with H-24, H-25) | MVP (moved from Launch by Cas, 2026-11-29) | B, N3, C |
 | T-22 | Interaction on the display (remote control input) | Won't | N3 |
 | T-23 | Leaderboard commentary from rules, no AI: the server spots moments on the leaderboard (a runaway leader, two teams neck and neck, a team climbing fast, last place, and similar) and each moment shows a random line from its own pool in `assets/copy.en.json`, like S-10. Works offline. Shown on the display; whether phones show it too is still open (Cas, 2026-11-29) | Launch | C |
@@ -591,6 +619,7 @@ As a team, I want to join by scanning the QR code and typing our name, so that w
 Done when:
 - Scanning the QR code, or typing the room code at the join address, opens the join page in the phone's browser with no app and no sign-in.
 - The team types a name (1 to 30 characters, unique in the night) and is in; the team gets a colour from the theme's team colours.
+- A phone that played here before is asked "Playing as <team> again?" and joins as that team with one tap (S-23).
 - After Quiz Start, a new team cannot join and is told so plainly; rejoining an existing team still works (P-08).
 - When the maximum number of teams is reached, a new team is told so plainly.
 - It works on the current and previous major versions of Safari on iOS and Chrome on Android.

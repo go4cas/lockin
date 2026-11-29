@@ -6,6 +6,7 @@ import { randomInt } from "node:crypto";
 import type { CommandResult } from "../ws.ts";
 import { CODE_ALPHABET, randomCode, randomToken, sha256 } from "../auth.ts";
 import type { TeamRec } from "./store.ts";
+import { Roster, venueTeamId, type VenueTeam } from "../roster/store.ts";
 import { fail, len, OK, type NightReader, type Refusal, type TeamActor, type Work } from "./work.ts";
 
 export const TEAM_COLOURS = 8;
@@ -126,15 +127,28 @@ function hasJoinKey(r: NightReader, a: Record<string, unknown>): boolean {
   return !!key && typeof a.joinKey === "string" && a.joinKey.trim().toUpperCase() === key;
 }
 
-/** Checks on a join that need no change: a clean name, not already in a team, name free, room left. */
-function joinCheck(r: NightReader, actor: TeamActor, a: Record<string, unknown>): { ok: true; name: string } | Refusal {
-  const name = cleanName(a.name);
+/**
+ * Checks on a join that need no change: a clean name (or a known team key, S-23), not already in
+ * a team, name free, room left. A team key names a venue team; the team plays under its name.
+ */
+function joinCheck(r: NightReader, actor: TeamActor, a: Record<string, unknown>): { ok: true; name: string; venue: VenueTeam | null } | Refusal {
+  let venue: VenueTeam | null = null;
+  let name: string | null;
+  if (a.teamKey !== undefined) {
+    venue = typeof a.teamKey === "string" ? r.roster.byKey(a.teamKey) : null;
+    if (!venue) return fail("unknown_team");
+    const id = venue.id;
+    if (r.teams().some((t) => t.venueTeamId === id)) return fail("team_has_phone");
+    name = cleanName(venue.name);
+  } else {
+    name = cleanName(a.name);
+  }
   if (!name) return fail("bad_args", "Team names are 1 to 30 characters.");
   if (actor.teamId && r.m!.teams.get(actor.teamId)?.removedAt === null) return fail("bad_args", "This phone is already in a team.");
   const nameKey = teamNameKey(name);
   if (r.teams().some((t) => t.nameKey === nameKey)) return fail("team_has_phone");
   if (r.teams().length >= r.quiz.settings.maxTeams) return fail("night_full");
-  return { ok: true, name };
+  return { ok: true, name, venue };
 }
 
 /**
@@ -184,15 +198,25 @@ export function teamJoin(w: Work, actor: TeamActor, a: Record<string, unknown>):
   let colour = 1;
   for (let c = 1; c <= TEAM_COLOURS; c++) if ((used.get(c) ?? 0) < (used.get(colour) ?? 0)) colour = c;
   const token = randomToken();
+  // S-23: a new name is a new venue team, and its phone gets a team key for next time.
+  let teamKey: string | undefined;
+  let vid = check.venue?.id ?? null;
+  if (!vid) {
+    vid = venueTeamId();
+    const key = randomToken();
+    teamKey = key;
+    const rec = { id: vid, name, nameKey, key, createdAt: w.now() };
+    w.dirty.roster.push((db) => Roster.insert(db, rec));
+  }
   const team: TeamRec = {
     id: `t-${randomId(8)}`, name, nameKey, colour, tokenHash: sha256(token), rejoinCode: newRejoinCode(w),
-    jokerRound: null, joinedAt: w.now(), removedAt: null,
+    jokerRound: null, joinedAt: w.now(), removedAt: null, venueTeamId: vid,
   };
   w.m.teams.set(team.id, team);
   w.dirty.teams.add(team.id);
   w.s.flash = w.flash("team_joined", team.id, { team: name });
   w.setLine("lobby", "lobby", { n: w.read.teams().length });
-  return { ok: true, result: { teamId: team.id, token, nightId: n.id } };
+  return { ok: true, result: { teamId: team.id, token, nightId: n.id, team: name, ...(teamKey ? { teamKey } : {}) } };
 }
 
 // --- rejoining and moving (11.2, 11.3) -------------------------------------------------------
@@ -257,6 +281,9 @@ export function teamRename(w: Work, a: Record<string, unknown>): CommandResult {
   team.name = name;
   team.nameKey = key;
   w.dirty.teams.add(team.id);
+  // A venue team's name is the name it last played under (S-23).
+  const vid = team.venueTeamId;
+  if (vid) w.dirty.roster.push((db) => Roster.rename(db, vid, name, key));
   return OK;
 }
 
@@ -267,10 +294,58 @@ export function teamRemove(w: Work, a: Record<string, unknown>): CommandResult {
   team.tokenHash = null;
   // Free the name for a new team: name_key is unique per night (6.2), so a removed team's key gets its id appended.
   team.nameKey = `${team.nameKey}#${team.id}`;
+  // A venue team made by this join is forgotten; one that played before keeps its other nights (S-23).
+  const vid = team.venueTeamId;
+  if (vid && !w.read.roster.playedBefore(vid, w.m.night.id)) {
+    team.venueTeamId = null;
+    const nightId = w.m.night.id;
+    w.dirty.roster.push((db) => Roster.dropIfNew(db, vid, nightId));
+  }
   w.dirty.teams.add(team.id);
   w.bye({ teamId: team.id, reason: "removed" });
   w.setLine("lobby", "lobby", { n: w.read.teams().length });
   return OK;
+}
+
+/**
+ * S-23, the lobby's "Same team": a team that joined under a new name is the earlier venue team
+ * `venueTeamId`. Its new venue team is merged into that one, so its phone's key finds the earlier
+ * team next time, and the earlier team takes tonight's name.
+ */
+export function teamLink(w: Work, a: Record<string, unknown>): CommandResult {
+  const team = activeTeam(w.read, a.teamId);
+  if (!team) return fail("not_found", "That team could not be found.");
+  const target = typeof a.venueTeamId === "string" ? w.read.roster.get(a.venueTeamId) : null;
+  if (!target || target.mergedInto) return fail("not_found", "That earlier team could not be found.");
+  if (team.venueTeamId === target.id) return OK;
+  if (w.read.teams().some((t) => t.venueTeamId === target.id)) return fail("bad_args", `${target.name} is already playing tonight.`);
+  const from = team.venueTeamId;
+  const nightId = w.m.night.id;
+  if (from && w.read.roster.playedBefore(from, nightId)) {
+    return fail("bad_args", "This team has played here before. Merge the two teams in Venue settings, Teams, after tonight.");
+  }
+  const into = target.id;
+  const name = team.name;
+  const key = team.nameKey;
+  w.dirty.roster.push((db) => {
+    if (from) Roster.merge(db, from, into);
+    Roster.rename(db, into, name, key);
+    db.query("UPDATE venue_teams SET retired_at = NULL WHERE id = ?").run(into);
+  });
+  team.venueTeamId = into;
+  w.dirty.teams.add(team.id);
+  return OK;
+}
+
+/** Quiz End: a team without a venue team (it joined before migration 002) gets one, with no key (S-23). */
+export function linkUnlinked(w: Work): void {
+  for (const t of w.read.teams()) {
+    if (t.venueTeamId) continue;
+    const rec = { id: venueTeamId(), name: t.name, nameKey: t.nameKey, key: null, createdAt: t.joinedAt };
+    t.venueTeamId = rec.id;
+    w.dirty.teams.add(t.id);
+    w.dirty.roster.push((db) => Roster.insert(db, rec));
+  }
 }
 
 export function teamMoveCode(w: Work, a: Record<string, unknown>): CommandResult {

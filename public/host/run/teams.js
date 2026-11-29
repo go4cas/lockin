@@ -45,10 +45,36 @@ export function lobbyTeams() {
   </section>`;
 }
 
+/** S-23: "Back again: 12 nights, 4 wins". @param {HostTeam | undefined} t */
+function regularText(t) {
+  const r = t && t.regular;
+  if (!r) return "";
+  const nights = r.nights === 1 ? "1 night" : `${r.nights} nights`;
+  return `Back again: ${nights}${r.wins ? `, ${r.wins === 1 ? "1 win" : `${r.wins} wins`}` : ""}`;
+}
+
+/** S-23: a new name that an earlier team played under. @param {HostTeam | undefined} t */
+function likelyText(t) {
+  const l = t && t.likely;
+  if (!l) return "";
+  const last = l.lastPlayedAt ? `, last on ${new Date(l.lastPlayedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "";
+  return `Same team as ${l.name}? Played ${l.nights === 1 ? "1 night" : `${l.nights} nights`}${last}.`;
+}
+
+/** S-23: the host confirms a likely returning team, so its record carries on. @param {HostTeam | undefined} t */
+function linkTeam(t) {
+  if (t && t.likely) send("team.link", { teamId: t.id, venueTeamId: t.likely.venueTeamId });
+}
+
 /** @param {() => HostTeam | undefined} team */
 function teamRow(team) {
   return html`<tr class="${() => (team() && !team()?.connected ? "offline" : "")}" hidden="${() => !team()}">
-    <td><span class="tname">${dot(() => team()?.colour || 1, () => team()?.name || "")}<b>${() => team()?.name || ""}</b></span></td>
+    <td><span class="tname">${dot(() => team()?.colour || 1, () => team()?.name || "")}<b>${() => team()?.name || ""}</b></span>
+      <div class="s muted team-hint" hidden="${() => !team()?.regular}">${() => regularText(team())}</div>
+      <div class="s team-hint likely" hidden="${() => !team()?.likely}">
+        <span>${() => likelyText(team())}</span>
+        <button type="button" class="btn ghost small" disabled="${() => !enabled("team.link")}" @click="${() => linkTeam(team())}">Same team</button>
+      </div></td>
     <td>${phonePill(team)}</td>
     <td class="right">${teamMenuButton(() => team()?.id || "")}</td>
   </tr>`;

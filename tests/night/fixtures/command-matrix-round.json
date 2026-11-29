@@ -21,6 +21,7 @@
       "team.rename",
       "team.remove",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -40,6 +41,7 @@
       "team.rename",
       "team.remove",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -60,6 +62,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -80,6 +83,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -100,6 +104,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -121,6 +126,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -143,6 +149,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -164,6 +171,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -185,6 +193,7 @@
       "leaderboard.show",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -206,6 +215,7 @@
       "leaderboard.show",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -226,6 +236,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -246,6 +257,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -266,6 +278,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -286,6 +299,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -306,6 +320,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -326,6 +341,7 @@
       "sd.start",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -346,6 +362,7 @@
       "sd.ask",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -367,6 +384,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -388,6 +406,7 @@
       "sd.reveal",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -407,6 +426,7 @@
       "mark.team",
       "team.rename",
       "team.moveCode",
+      "team.link",
       "night.newRoomCode"
     ],
     "team": {
@@ -424,7 +444,8 @@
       "night.close",
       "final.show",
       "team.rename",
-      "team.moveCode"
+      "team.moveCode",
+      "team.link"
     ],
     "team": {
       "team.join": "wrong_phase",
@@ -440,7 +461,8 @@
       "night.update",
       "night.close",
       "team.rename",
-      "team.moveCode"
+      "team.moveCode",
+      "team.link"
     ],
     "team": {
       "team.join": "wrong_phase",

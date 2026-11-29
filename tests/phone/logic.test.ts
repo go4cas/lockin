@@ -185,6 +185,26 @@ describe("team storage (11.1)", () => {
   });
 });
 
+describe("returning team storage (S-23)", () => {
+  const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } as unknown as Storage; };
+  test("saves, loads and clears under lockin.regular, apart from tonight's team", () => {
+    const s = mem();
+    expect(L.loadRegular(s)).toBeNull();
+    L.saveRegular(s, { key: "k".repeat(43), name: "Pub Fiction", teamId: "t-1" });
+    L.saveTeam(s, null);
+    expect(L.loadRegular(s)).toEqual({ key: "k".repeat(43), name: "Pub Fiction", teamId: "t-1" });
+    L.saveRegular(s, null);
+    expect(L.loadRegular(s)).toBeNull();
+  });
+  test("ignores broken values and blocked storage", () => {
+    const s = mem(); s.setItem("lockin.regular", JSON.stringify({ key: 1, name: "x" }));
+    expect(L.loadRegular(s)).toBeNull();
+    const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } } as unknown as Storage;
+    expect(L.loadRegular(blocked)).toBeNull();
+    expect(() => L.saveRegular(blocked, { key: "k", name: "n", teamId: "t" })).not.toThrow();
+  });
+});
+
 test("isApple", () => {
   expect(L.isApple("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe(true);
   expect(L.isApple("Mozilla/5.0 (Linux; Android 14)")).toBe(false);
