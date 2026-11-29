@@ -233,3 +233,11 @@ td.move.up { color: var(--venue); }
 /* Prize pictures (UI-47): a small thumbnail and a picture button on each prize row. */
 .prize-rows .prize-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius-xs); background: var(--smoke); flex: none; }
 .prize-rows .file-btn { flex: none; }
+
+/* Clips (H-24, H-25): played on the display, controlled here. */
+.clip-box { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--smoke); }
+.clip-head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.clip-state { font-variant-numeric: tabular-nums; }
+.clip-state.playing { color: var(--venue); }
+.clip-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.clip-meta { display: none; }

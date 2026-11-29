@@ -4,8 +4,9 @@
 import { join } from "node:path";
 import type { App } from "../app.ts";
 import { UPLOAD_CSP, errorResponse, json, BodyTooLarge, readFormBody, readJsonBody } from "../http.ts";
-import { contentType, serveFile, type FileSource } from "../static.ts";
-import { MAX_IMAGE_BYTES, QuizError } from "./store.ts";
+import { contentType, isClipFile, serveFile, serveRanged, type FileSource } from "../static.ts";
+import { MAX_MEDIA_BYTES, QuizError, tooLargeMessage, type MediaKind } from "./store.ts";
+import { MEDIA_RULES } from "../../shared/formats.ts";
 
 export { QuizStore, QuizError } from "./store.ts";
 
@@ -74,22 +75,27 @@ export function register(app: App): void {
   }, host);
 
   app.route("POST", "/api/quizzes/:id/media", async (req, ctx) => {
+    // Read up to the largest kind's limit (video); the kind's own limit is checked below.
+    const limit = MAX_MEDIA_BYTES + 64 * 1024;
     const length = Number(req.headers.get("content-length") ?? "0");
-    if (length > MAX_IMAGE_BYTES + 64 * 1024) return errorResponse(413, "too_large", "That picture is over 5 MB. Try a smaller one.");
+    if (length > limit) return errorResponse(413, "too_large", tooLargeMessage("video"));
     // Counted while it is read, so a chunked body is stopped at the limit too (SA-02).
     let form: FormData | null;
     try {
-      form = await readFormBody(req, MAX_IMAGE_BYTES + 64 * 1024);
+      form = await readFormBody(req, limit);
     } catch (e) {
       if (!(e instanceof BodyTooLarge)) throw e;
-      return errorResponse(413, "too_large", "That picture is over 5 MB. Try a smaller one.");
+      return errorResponse(413, "too_large", tooLargeMessage("video"));
     }
     if (!form) return errorResponse(400, "bad_request", "The upload was not understood.");
+    const kind = form.get("kind") ?? "image";   // pictures were sent without a kind before clips (H-24, H-25)
     const file = form.get("file");
-    if (!(file instanceof Blob)) return errorResponse(400, "no_file", "Pick a picture to upload.");
-    if (file.size > MAX_IMAGE_BYTES) return errorResponse(413, "too_large", "That picture is over 5 MB. Try a smaller one.");
+    if (!(file instanceof Blob)) return errorResponse(400, "no_file", kind === "image" ? "Pick a picture to upload." : "Pick a file to upload.");
+    if (typeof kind === "string" && kind in MEDIA_RULES && file.size > MEDIA_RULES[kind as MediaKind].maxBytes) {
+      return errorResponse(413, "too_large", tooLargeMessage(kind as MediaKind));
+    }
     try {
-      const name = store.saveMedia(ctx.params.id!, form.get("questionId"), new Uint8Array(await file.arrayBuffer()));
+      const name = store.saveMedia(ctx.params.id!, form.get("questionId"), new Uint8Array(await file.arrayBuffer()), kind);
       return json({ file: name });
     } catch (e) { return fail(e); }
   }, host);
@@ -97,6 +103,7 @@ export function register(app: App): void {
   // Quiz media for the builder; host only (TECH-SPEC 9.1). Served like an upload (12.4).
   app.route("GET", "/media/quiz/:quizId/:file", async (req, ctx) => {
     const path = store.mediaPath(ctx.params.quizId!, ctx.params.file!);
+    if (path && isClipFile(path)) return serveRanged(req, path, { "Content-Security-Policy": UPLOAD_CSP, "Cache-Control": "private, no-cache" });
     const res = path && (await serveFile(req, dataFiles, path, { "Content-Security-Policy": UPLOAD_CSP, "Content-Type": contentType(path) }));
     return res || errorResponse(404, "not_found", "There is no such picture.");
   }, host);

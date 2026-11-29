@@ -11,7 +11,9 @@
 //    nights, a phone draft across nights, a branding save race.
 // 3. tests/e2e/audit-batch2-browser.ts: the display's QR token stays out of URLs (SA-11), a
 //    console-opened display is paired by the session (D5), unpair one display.
-// 4. tests/display/stress.cjs on the fixture server: 400 random phase changes per seed.
+// 4. tests/e2e/clips-browser.ts: sound and video clips play on the display only, from the
+//    console's Play, Pause and Restart; the display asks for OK when autoplay is refused.
+// 5. tests/display/stress.cjs on the fixture server: 400 random phase changes per seed.
 // Each fails on page errors, console errors, failed requests or a stuck screen. Screenshots
 // go to outDir. These are integration checks; physical phone and TV sign-off stays a
 // separate release task, and the screenshot harnesses (tests/phone/tools/render.cjs,
@@ -38,6 +40,7 @@ results.push(["night, lock per round", await step("night, lock per round", ["bun
 results.push(["review fixes", await step("review fixes", ["bun", "tests/e2e/review-fixes-browser.ts", join(OUT, "review-fixes")])]);
 results.push(["audit batch 2", await step("audit batch 2", ["bun", "tests/e2e/audit-batch2-browser.ts", join(OUT, "audit-batch2")])]);
 results.push(["ui bugs", await step("ui bugs", ["bun", "tests/e2e/ui-bugs-browser.ts", join(OUT, "ui-bugs")])]);
+results.push(["clips", await step("clips", ["bun", "tests/e2e/clips-browser.ts", join(OUT, "clips")])]);
 
 const port = 18500 + Math.floor(Math.random() * 1000);
 const fixtures = await startFixtureServer(port, () => {});

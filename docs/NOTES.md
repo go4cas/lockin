@@ -356,7 +356,7 @@ Cas commissioned an external security audit (`docs/SECURITY-AUDIT.md`) and code 
 - **D3 (yes):** an unbound phone gets only phase, venue, `night.started` and the lobby line. Built here.
 - **D4 (yes):** keep the 8-character password minimum and change the setup hint to say "use a passphrase". Later (Batch 2, with SA-08).
 - **D5 (yes):** a display opened from the signed-in console is paired by the session, with no stored token. Later (Batch 2, with SA-11).
-- **D6 (yes):** `LICENSE` and `SECURITY.md` before the repo is announced. Later.
+- **D6 (yes):** `LICENSE` and `SECURITY.md` before the repo is announced. Done: `LICENSE` and `SECURITY.md` in Batch 3; supported versions and scope refreshed 2026-11-29; private vulnerability reporting confirmed on (2026-11-29).
 
 What was built, and what was found on the way:
 
@@ -413,7 +413,7 @@ Audit Batch 3 (`docs/SECURITY-AUDIT.md`): SA-13 to SA-21, and decision D6 (Cas c
 - **SA-20.** Already fixed with LI-004 (code review PR #21): 16 hex characters, a byte check on an existing name, and unreferenced pictures swept on a draft save. Status line updated only.
 - **SA-21 (confirmed).** `fillLine` used inherited properties (`{constructor}` printed `function Object()…`), now `Object.hasOwn`. `?fixture=` is passed to `/ws` and skips the service worker only on `localhost`/`127.0.0.1` (`LockIn.isFixtureHost`). Theme assets named `.jpeg` are served as `image/jpeg`. `historyList` is one query (subqueries for the team count and winners) with `LIMIT 500` (`HISTORY_LIMIT`); the shape is unchanged.
 - **D6.** `LICENSE` is the verbatim AGPL-3.0 text (from choosealicense.com, front matter removed); `package.json` `license: "AGPL-3.0-only"`; README has Licence and Security sections; `SECURITY.md` asks for private reports through GitHub's private vulnerability reporting (no personal email), with aims, not promises, for response times.
-- **For Cas (repository settings, not code):** turn on private vulnerability reporting (Settings, Security, "Private vulnerability reporting"), secret scanning and push protection (SA-16 item 6). Until private reporting is on, the link in `SECURITY.md` does not work.
+- **For Cas (repository settings, not code):** turn on private vulnerability reporting (Settings, Security, "Private vulnerability reporting"), secret scanning and push protection (SA-16 item 6). Private reporting was confirmed on 2026-11-29, so the link in `SECURITY.md` works.
 - **Source link (Cas agreed 2026-11-24).** AGPL section 13 asks a *modified* version run as a service to offer its source to users. The "Powered by Lock-In" credit on the phone and a new credit footer on every console page link to `LockIn.SOURCE_URL`, set in one place, `public/shared/source.js` (also in the service worker's shell). A fork changes that one line. The display's credit stays text (nobody clicks a TV); the branding preview's credit stays text too. Screenshots: project files `source-link/`.
 - **Not done (outside Batch 3):** the libraries table's suggestion to extend `tests/browser-baseline.test.ts` against Arrow `.innerHTML` bindings and view-built `href`/`src`/`style`, and a provenance record for the bundled fonts. Both are small; ask before adding.
 - **For the Release thread (run sheet):** log retention for the security lines (SA-17); the three repository settings above; the first tag tests `release.yml`; `bun run build -- --baseline` for a VPS without AVX2; remove the old cookie name after `v1.0.0`.
@@ -503,6 +503,38 @@ Chalkboard look on all three clients. Decisions and evidence:
   follows the venue colour; `how.js` writes this server's own address (`location.host`) into the
   `[data-address]` spots. No hosting or stack names on the page, on Cas's request.
 - No data or schema change: the page reads nothing from the server.
+
+## Sound and video clips (2026-11-29)
+
+- **Decision (Cas, 2026-11-29):** build sound and video clips (H-24, H-25, T-21) before 1.0, not
+  at Launch. Clips play **on the display only**, through the pub speakers; the host starts them
+  from the console (Play, Pause, Restart). Pictures may still show on phones. Phones show a
+  quirky line per clip type instead (copy pools `clip_video`, `clip_audio`).
+- **Limits (Cas, 2026-11-29, decision card):** video 50 MB, sound 10 MB. Video MP4 or WebM; sound
+  MP3, M4A, OGG or WAV. No transcoding: the server checks the container by first bytes only.
+- **Schema:** `Media.kind` is now `"image" | "audio" | "video"` (quiz files stay
+  `lockin.quiz/1`: older Lock-In versions already treated an unknown kind as "not ready", never
+  a crash). Engine state gains `clip` (where the clip is) and `questions[id].clipLine`; views gain
+  `QuestionPublic.clip` and `NightInfo.clips`; commands `clip.play`, `clip.pause`,
+  `clip.restart`. TECH-SPEC 1.2, 5.2, 7.2, 7.5, 9, 10.3 and 12.2 are updated.
+- **Where the clip is** is kept on the server (playing from `positionMs` at server time `at`, or
+  paused), so a display that reconnects carries on from the right place, and the console shows
+  the position. The engine drops it after any change once its question locks or leaves the
+  display, so a clip never plays over the lock screen or the next question.
+- **Autoplay on the TV:** browsers refuse sound before a press on the page. The display asks for
+  one press of OK in the lobby (only when the quiz has clips), and if `play()` is still refused it
+  shows a focused "Press OK to play the clip" button. The clip then starts from where it was when
+  it was refused, not from where the server's clock has got to. The console can't see that the
+  display is waiting; the host sees it on the TV (the console's clip box says so).
+- **Body limit:** `maxRequestBodySize` rises from 6 MB + 64 KB to 50 MB + 64 KB so a video upload
+  can arrive. Every route still stops reading at its own limit (SA-02); only the signed-in media
+  upload reads up to 50 MB. Cloudflare's free plan caps uploads at 100 MB, so this fits.
+- **Clips are served in byte ranges** (`serveRanged` in `static.ts`, from disk, not read into
+  memory), on `/media/q/:id` and the builder's `/media/quiz/:quiz/:file`.
+- **Not in this change:** replaying a clip at the reveal, a clip on a phone, trimming or start
+  times, and the display telling the console it is waiting for OK. Each can follow if wanted.
+- Browser check: `tests/e2e/clips-browser.ts` (in `tools/browser/checks.ts`). Headless Chromium
+  ignores `--autoplay-policy`, so the check puts the strict rule in the page.
 
 ## Leaderboard commentary and copy pool editing (2026-11-29)
 

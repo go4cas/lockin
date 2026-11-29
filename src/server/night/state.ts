@@ -18,6 +18,20 @@ export interface QuestionState {
   status: "hidden" | "open" | "locked";
   openedAt?: number;
   lockedAt?: number;
+  /** A question with a clip: the phones' line (copy pool clip_audio or clip_video), picked when it opened. */
+  clipLine?: string | null;
+}
+
+/**
+ * The clip on the display (H-24, H-25): the host plays, pauses and restarts it. Playing: it was at
+ * `positionMs` at server time `at`. Paused: it stopped at `positionMs`. Only for the question on
+ * screen while it is open; the engine drops it when that question locks or leaves the screen.
+ */
+export interface ClipState {
+  questionId: string;
+  state: "playing" | "paused";
+  positionMs: number;
+  at: number;
 }
 
 export interface SuddenDeathState {
@@ -44,6 +58,8 @@ export interface EngineState {
   seq: number;                      // increases on every change
   /** Ended: server time the final standings replace the winner screen; null while waiting for the host's final.show. Absent before Quiz End. */
   finalStandingsAt?: number | null;
+  /** The clip the host is playing on the display; absent or null when none (H-24, H-25). */
+  clip?: ClipState | null;
   /** D1: the join key in the QR code and join link (10 characters); absent on nights opened before it existed. */
   joinKey?: string;
 }

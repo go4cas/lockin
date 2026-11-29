@@ -83,10 +83,10 @@ describe("validateQuiz", () => {
   test("names an unknown answer type or media kind instead of crashing (forward compatibility)", () => {
     const q = quiz() as unknown as { rounds: { questions: Record<string, unknown>[] }[] };
     q.rounds[0]!.questions[0]!.answer = { type: "ranking", order: [] };
-    q.rounds[0]!.questions[1]!.media = { kind: "audio", file: "a.mp3" };
+    q.rounds[0]!.questions[1]!.media = { kind: "smell", file: "a.smell" };
     const m = messages(validateQuiz(q));
     expect(m).toContain('Round 1, question 1 uses answer type "ranking", which this version of Lock-In cannot mark.');
-    expect(m).toContain('Round 1, question 2 uses media of kind "audio", which this version of Lock-In cannot show.');
+    expect(m).toContain('Round 1, question 2 uses media of kind "smell", which this version of Lock-In cannot show.');
   });
 
   test("checks the format line, id, title and folder", () => {
@@ -137,10 +137,10 @@ describe("validateQuiz", () => {
   });
 
   test("a missing image makes the quiz not ready; unsafe file names are refused", () => {
-    expect(messages(validateQuiz(quiz(), { mediaExists: () => false }))).toContain('Round 1, question 6\'s image "q-aaaa0006-9f3a.jpg" is missing from the quiz\'s media folder.');
+    expect(messages(validateQuiz(quiz(), { mediaExists: () => false }))).toContain('Round 1, question 6\'s picture "q-aaaa0006-9f3a.jpg" is missing from the quiz\'s media folder.');
     const q = quiz();
     q.rounds[0]!.questions[5]!.media = { kind: "image", file: "../../etc/passwd" };
-    expect(messages(validateQuiz(q))).toContain("Round 1, question 6's image file name is missing or not allowed.");
+    expect(messages(validateQuiz(q))).toContain("Round 1, question 6's picture file name is missing or not allowed.");
   });
 
   test("validDatetime by precision", () => {

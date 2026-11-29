@@ -43,6 +43,7 @@ export type CommandName =
   | "night.open" | "night.update" | "night.close" | "quiz.start" | "quiz.end"
   | "round.start" | "round.finish" | "round.next" | "question.next"
   | "timer.start" | "timer.pause" | "timer.resume" | "timer.add" | "lock"
+  | "clip.play" | "clip.pause" | "clip.restart"
   | "mark.group" | "mark.team" | "reveal.start" | "reveal.next" | "leaderboard.show"
   | "sd.start" | "sd.ask" | "sd.reveal" | "final.show"
   | "team.rename" | "team.remove" | "team.moveCode" | "night.newRoomCode"
@@ -59,6 +60,7 @@ export const COMMANDS = {
   "quiz.start": { by: "host" }, "quiz.end": { by: "host" },
   "round.start": { by: "host" }, "round.finish": { by: "host" }, "round.next": { by: "host" }, "question.next": { by: "host" },
   "timer.start": { by: "host" }, "timer.pause": { by: "host" }, "timer.resume": { by: "host" }, "timer.add": { by: "host" }, "lock": { by: "host" },
+  "clip.play": { by: "host" }, "clip.pause": { by: "host" }, "clip.restart": { by: "host" },
   "mark.group": { by: "host" }, "mark.team": { by: "host" },
   "reveal.start": { by: "host" }, "reveal.next": { by: "host" }, "leaderboard.show": { by: "host" },
   "sd.start": { by: "host" }, "sd.ask": { by: "host" }, "sd.reveal": { by: "host" }, "final.show": { by: "host" },
@@ -94,6 +96,9 @@ export interface CommandArgs {
   "timer.resume": None;
   "timer.add": { seconds: 15 };
   "lock": None;
+  "clip.play": { questionId: string };       // play the clip of the question on screen (from where it was paused)
+  "clip.pause": None;
+  "clip.restart": { questionId: string };    // play it again from the start
   "mark.group": { questionId: string; key: string; mark: "correct" | "wrong" };
   "mark.team": { questionId: string; teamId: string; mark: "correct" | "wrong" };
   "reveal.start": None;
@@ -132,6 +137,9 @@ export interface CommandResults {
   "timer.resume": undefined;
   "timer.add": undefined;
   "lock": undefined;
+  "clip.play": undefined;
+  "clip.pause": undefined;
+  "clip.restart": undefined;
   "mark.group": undefined;
   "mark.team": undefined;
   "reveal.start": undefined;
@@ -201,6 +209,7 @@ export interface NightInfo {
   lockMode: "question" | "round";
   teamCount: number;
   started: boolean;                // after Quiz Start
+  clips: boolean;                  // the quiz has sound or video clips: the display asks for one press of OK so they may play with sound
 }
 /** A prize as the screens get it: the stored prize plus its picture's URL (UI-47). */
 export interface PrizeInfo extends Prize { imageUrl: string | null }
@@ -214,6 +223,7 @@ export interface QuestionPublic {
   number: number;                  // 1-based within the round, or the sudden-death question number
   text: string;
   image: string | null;            // "/media/q/<id>?v=<night and image version>" (LI-003)
+  clip: ClipPublic | null;         // a sound or video clip, played on the display only (H-24, H-25)
   input:
     | { type: "text" }
     | { type: "choice"; options: string[] }
@@ -225,6 +235,16 @@ export interface QuestionPublic {
   answeredIds: string[];           // which teams have answered (never what): the display fills their bubbles
   of: number;                      // teams that can answer
 }
+/** A question's clip as the screens get it (H-24, H-25). */
+export interface ClipPublic {
+  kind: "audio" | "video";
+  url: string | null;              // "/media/q/<id>?v=..." for the display and the host; null on phones (clips play on the display only)
+  line: string | null;             // phones: a line from copy pool clip_audio or clip_video instead of the clip
+  play: ClipPlay;
+}
+/** Where the clip is (10.6 clock): playing from `positionMs` at server time `at`, or paused or stopped at `positionMs`. */
+export interface ClipPlay { state: "stopped" | "playing" | "paused"; positionMs: number; at: number | null }
+
 export interface TimerView {
   state: "idle" | "running" | "paused" | "done";
   durationMs: number;

@@ -87,7 +87,7 @@ describe("every ready quiz can be saved by the builder", () => {
         { id: "q-ccccccc1", text: "", answer: { type: "text", accepted: [""] } },
         { id: "q-ccccccc2", text: "Pick", answer: { type: "choice", options: ["A"], correct: -1 } },
         { id: "q-ccccccc3", text: "How many?", answer: { type: "number", value: null } },
-        { id: "q-ccccccc4", text: "Listen", media: { kind: "audio", file: "a.mp3" }, answer: { type: "music", any: 1 } },
+        { id: "q-ccccccc4", text: "Smell this", media: { kind: "smell", file: "a.smell" }, answer: { type: "music", any: 1 } },
       ] }],
     };
     expect(saves(draft)).toBe(true);
