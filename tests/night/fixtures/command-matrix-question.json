@@ -22,7 +22,9 @@
       "team.remove",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "team.addPaper",
+      "team.joker"
     ],
     "team": {
       "team.join": "ok",
@@ -42,7 +44,9 @@
       "team.remove",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "team.addPaper",
+      "team.joker"
     ],
     "team": {
       "team.join": "ok",
@@ -63,7 +67,9 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "team.joker",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -84,7 +90,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -106,7 +113,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -129,7 +137,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -152,7 +161,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -174,7 +184,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -196,7 +207,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -218,7 +230,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -240,7 +253,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -262,7 +276,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -283,7 +298,9 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "team.joker",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -304,7 +321,9 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "team.joker",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -325,7 +344,9 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "team.joker",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -346,7 +367,9 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "team.joker",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -367,7 +390,9 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "team.joker",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -388,7 +413,9 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "team.joker",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -409,7 +436,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -431,7 +459,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -453,7 +482,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",
@@ -473,7 +503,8 @@
       "team.rename",
       "team.moveCode",
       "team.link",
-      "night.newRoomCode"
+      "night.newRoomCode",
+      "answer.paper"
     ],
     "team": {
       "team.join": "joining_closed",

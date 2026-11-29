@@ -5,6 +5,7 @@ import { html } from "/vendor/arrow/index.mjs";
 import { spinner } from "../loading.js";
 import { closeDialog, enabled, openDialog, page, send, ui } from "./state.js";
 import { dialogFrame, dot, phonePill, pool } from "./ui.js";
+import { paperAddForm, paperJokerRound } from "./paper.js";
 
 /** @typedef {import("../../../src/shared/protocol").HostTeam} HostTeam */
 
@@ -37,11 +38,12 @@ export function lobbyTeams() {
   return html`<section class="card teams-card">
     <div class="row between"><h3 class="label">${() => `Teams (${page.view ? page.view.teams.length : 0})`}</h3>
       <span class="muted s">Rename, move to a new phone or remove from the ⋯ menu</span></div>
-    <p class="muted empty" hidden="${() => !(page.view && page.view.teams.length === 0)}">No teams yet. They join by scanning the QR code or typing the room code.</p>
+    <p class="muted empty" hidden="${() => !(page.view && page.view.teams.length === 0)}">No teams yet. They join by scanning the QR code or typing the room code, or you add teams playing on paper below.</p>
     <table class="team-table">
       <thead><tr><th>Team</th><th>Phone</th><th class="right"><span class="visually-hidden">Tools</span></th></tr></thead>
       <tbody>${pool(allTeams, teamRow)}</tbody>
     </table>
+    ${paperAddForm()}
   </section>`;
 }
 
@@ -68,7 +70,7 @@ function linkTeam(t) {
 
 /** @param {() => HostTeam | undefined} team */
 function teamRow(team) {
-  return html`<tr class="${() => (team() && !team()?.connected ? "offline" : "")}" hidden="${() => !team()}">
+  return html`<tr class="${() => (team() && !team()?.paper && !team()?.connected ? "offline" : "")}" hidden="${() => !team()}">
     <td><span class="tname">${dot(() => team()?.colour || 1, () => team()?.name || "")}<b>${() => team()?.name || ""}</b></span>
       <div class="s muted team-hint" hidden="${() => !team()?.regular}">${() => regularText(team())}</div>
       <div class="s team-hint likely" hidden="${() => !team()?.likely}">
@@ -86,7 +88,7 @@ function teamRow(team) {
  * @param {() => boolean} [showAnswered]
  */
 function teamItem(t, showAnswered) {
-  return html`<li class="${() => `tm${t()?.connected === false ? " offline" : ""}`}" hidden="${() => !t()}">
+  return html`<li class="${() => `tm${t()?.connected === false && !t()?.paper ? " offline" : ""}`}" hidden="${() => !t()}">
       ${dot(() => t()?.colour || 1, () => t()?.name || "")}<span class="n">${() => t()?.name || ""}</span>
       <span class="pill joker" title="Joker on this round" hidden="${() => !(showAnswered && t()?.jokerThisRound)}">Joker</span>
       <span hidden="${() => !!(showAnswered && showAnswered())}">${phonePill(t)}</span>
@@ -109,7 +111,7 @@ export function sideTeams(showAnswered) {
 
 /** Offline teams count for the top bar. */
 export function offlineCount() {
-  return page.view ? page.view.teams.filter((t) => !t.connected).length : 0;
+  return page.view ? page.view.teams.filter((t) => !t.connected && !t.paper).length : 0;
 }
 
 // ---- Dialogs ---------------------------------------------------------------
@@ -119,10 +121,14 @@ export function teamDialog() {
   const id = () => /** @type {string} */ (ui.d.id || "");
   return dialogFrame("Team tools", html`
     <p class="team-head">${dot(() => teamById(id())?.colour || 1, () => teamName(id()))}<b>${() => teamName(id())}</b> ${phonePill(() => teamById(id()))}</p>
-    <p class="muted s" hidden="${() => !(teamById(id()) && !teamById(id())?.connected)}">Their phone is offline. If it died, move the team to a new phone: they keep their name, answers and score.</p>
+    <p class="muted s" hidden="${() => !teamById(id())?.paper}">This team plays on paper. Tick or type in their answers while marking.</p>
+    <p class="muted s" hidden="${() => !(teamById(id()) && !teamById(id())?.paper && !teamById(id())?.connected)}">Their phone is offline. If it died, move the team to a new phone: they keep their name, answers and score.</p>
     <div class="stack">
       <button type="button" class="btn" disabled="${() => !enabled("team.rename")}" @click="${() => openDialog("rename", { id: id(), name: teamName(id()), text: teamName(id()) })}">Rename</button>
-      <button type="button" class="btn" disabled="${() => !enabled("team.moveCode")}" @click="${() => moveTeam(id())}">Move to a new phone</button>
+      <button type="button" class="btn" hidden="${() => !!teamById(id())?.paper}" disabled="${() => !enabled("team.moveCode")}" @click="${() => moveTeam(id())}">Move to a new phone</button>
+      <button type="button" class="btn" hidden="${() => paperJokerRound(id()) === null}"
+        @click="${() => { const r = paperJokerRound(id()); if (r !== null) send("team.joker", { teamId: id(), round: r }); }}">${() => `Play their joker on round ${(paperJokerRound(id()) ?? 0) + 1}`}</button>
+      <p class="muted s" hidden="${() => !(teamById(id())?.paper && teamById(id())?.jokerRound !== null && teamById(id())?.jokerRound !== undefined)}">${() => `Joker played on round ${(teamById(id())?.jokerRound ?? 0) + 1}.`}</p>
       <button type="button" class="btn danger" hidden="${() => page.view?.phase !== "lobby"}" disabled="${() => !enabled("team.remove")}" @click="${() => openDialog("remove", { id: id(), name: teamName(id()) })}">Remove team</button>
       <p class="muted s" hidden="${() => page.view?.phase === "lobby"}">Teams can only be removed before the quiz starts.</p>
       <button type="button" class="btn" hidden="${() => !(page.view && page.view.standings && enabled("mark.team"))}" @click="${() => openDialog("dispute", { teamId: id(), name: teamName(id()) })}">Change a mark</button>

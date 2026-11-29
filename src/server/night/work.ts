@@ -89,6 +89,8 @@ export interface NightReader {
   isLastRound(r?: number): boolean;
   currentQuestionId(): string | null;
   participants(questionId: string): string[];
+  /** H-29: true for a team that answers on paper (the host marks it; it has no phone). */
+  isPaper(teamId: string): boolean;
   pendingIn(questionIds: string[]): number;
   roundPending(r?: number): number;
   /** Positions after rounds 0..upTo (8.3, 8.4), with sudden-death outcomes unless withSd is false. */

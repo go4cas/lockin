@@ -179,6 +179,10 @@ export class Engine implements GuardReader {
     return this.teams().map((t) => t.id);
   }
 
+  isPaper(teamId: string): boolean {
+    return this.model?.teams.get(teamId)?.paper === true;
+  }
+
   pendingIn(questionIds: string[]): number {
     let n = 0;
     for (const qid of questionIds) {

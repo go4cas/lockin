@@ -2,6 +2,7 @@
 // marks, and accepted answers. Split from the engine (code review LI-016).
 
 import type { AnswerValue, Mark } from "../../shared/rules-api.ts";
+import { validValue } from "./answers.ts";
 import type { CommandResult } from "../ws.ts";
 import { isClosest, valueKey, type QuestionRef } from "./quiz.ts";
 import type { AnswerRec } from "./store.ts";
@@ -24,7 +25,8 @@ export function autoMarkAtLock(w: Work, qid: string, at: number): void {
   for (const tid of teamIds) {
     const a = r.answer(tid, qid);
     if (a?.markedBy === "host") continue;
-    const mark: Mark = withValue.has(tid) ? (marks.get(tid) ?? "pending") : "wrong";
+    // A paper team with nothing typed in yet waits for the host (H-29); a phone with no answer is wrong.
+    const mark: Mark = withValue.has(tid) ? (marks.get(tid) ?? "pending") : r.isPaper(tid) ? "pending" : "wrong";
     w.putAnswer({
       teamId: tid, questionId: qid, value: a?.value ?? null, receivedAt: a?.receivedAt ?? null, changes: a?.changes ?? 0,
       mark, markedBy: mark === "pending" ? null : "auto", markedAt: mark === "pending" ? null : at,
@@ -108,5 +110,36 @@ export function markTeam(w: Work, a: Record<string, unknown>): CommandResult {
   if (typeof a.teamId !== "string" || (a.mark !== "correct" && a.mark !== "wrong")) return fail("bad_args");
   if (!r.participants(ref.q.id).includes(a.teamId)) return fail("not_found", "That team isn't in this question.");
   setMark(w, a.teamId, ref.q.id, a.mark);
+  return OK;
+}
+
+/**
+ * H-29: the host types in what a paper team wrote on its sheet, after the lock. It is marked like
+ * a phone's answer: exact matches right, a text answer that needs a look stays pending (and groups
+ * with the phones' answers), and a closest question is marked again for every team, since the
+ * nearest answer may have changed. `value: null` clears it, back to waiting for the host.
+ */
+export function answerPaper(w: Work, a: Record<string, unknown>): CommandResult {
+  const r = w.read;
+  if (sdRevealed(r, a.questionId)) return fail("wrong_phase", "That deadlock question has been revealed, so its marks can't change.");
+  const ref = markable(r, a.questionId);
+  if (!ref) return fail("not_found", "That question isn't locked yet.");
+  if (typeof a.teamId !== "string" || !r.isPaper(a.teamId)) return fail("not_found", "That isn't a paper team.");
+  const qid = ref.q.id;
+  if (!r.participants(qid).includes(a.teamId)) return fail("not_found", "That team isn't in this question.");
+  const value = a.value === null ? null : validValue(a.value, ref);
+  if (a.value !== null && !value) return fail("bad_args", "That answer doesn't fit this question.");
+  const prev = r.answer(a.teamId, qid);
+  const now = w.now();
+  const spec = ref.q.answer;
+  const mark: Mark = value && !isClosest(spec) ? w.rules.autoMark(spec, value) : "pending";
+  if (prev && prev.mark !== "pending" && mark !== "pending" && prev.mark !== mark) {
+    w.dirty.markChanges.push({ teamId: a.teamId, questionId: qid, from: prev.mark, to: mark, at: now });
+  }
+  w.putAnswer({
+    teamId: a.teamId, questionId: qid, value, receivedAt: value ? now : null, changes: prev?.value ? prev.changes + 1 : 0,
+    mark, markedBy: mark === "pending" ? null : "auto", markedAt: mark === "pending" ? null : now,
+  });
+  if (isClosest(spec)) autoMarkAtLock(w, qid, now);
   return OK;
 }

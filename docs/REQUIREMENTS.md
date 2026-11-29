@@ -450,6 +450,20 @@ Done when:
 - Without venue branding, Lock-In's default theme is used.
 - Theme choices that fail the readability rules in Design (contrast, size) show a warning, but are allowed.
 
+#### H-29 Paper mode (MVP · B, C)
+
+Built for the pilot at Cas's request on 2026-11-29 (moved from Later).
+
+As a host, I want teams without a phone to play on paper, so that nobody is left out and a night can mix phone and paper teams.
+
+Done when:
+- Paper is per team: one night can mix phone teams and paper teams, and a night of only paper teams runs too.
+- The host adds a paper team by name in the lobby (Run night, Teams). A name that an earlier team played under is offered, and picking it links the team (S-23), so its nights and wins carry on. Otherwise the lobby's "Same team" hint works as for phones.
+- While marking, each locked question lists the paper teams ("On paper") with ✓ Right and ✕ Wrong. For a closest question the host types in the number or date the team wrote, and the closest marking runs again for every team. A paper team waits for the host at the lock (pending, not wrong), so the reveal waits until it is marked.
+- The display's question, reveals and leaderboards are unchanged; paper teams are in the leaderboard. "Answered" counts and the "everyone's in" line count phones only.
+- The host plays a paper team's joker from its team tools. A paper team has no phone: no rejoin, no move to a new phone, never "offline".
+- The lobby prints answer sheets (Cas, 2026-11-29): one page per paper team with its name filled in, plus blank sheets; each lists the rounds with a numbered line per question, a joker box when the quiz has the joker, and three tie-breaker lines.
+
 #### H-22 Themes: switcher, export and import (MVP · N9)
 
 Moved from Launch to MVP by Cas on 2026-11-29, with a theme switcher. Anyone with the console login can use it (Cas, 2026-11-29): one server is one venue.
@@ -488,7 +502,7 @@ Done when:
 | H-26 | Picture revealed bit by bit | Later | B |
 | H-27 | Wager rounds | Later | B |
 | H-28 | Bonus questions worth more than 1 point | Later | N7 |
-| H-29 | Paper mode: type in scores from paper sheets | Later | B |
+| H-29 | Paper mode: teams answer on paper sheets, the host adds them and marks them in the console (moved to MVP 2026-11-29, see below) | MVP | B, C |
 | H-30 | Import questions from the Open Trivia DB or other formats | Later | B, N6 |
 | H-31 | Grammar check in the builder | Later | N6, R |
 | H-32 | AI question generator, the QM reviews every question; optional, needs internet and an API key kept out of the repo | Launch | B, N6, C |

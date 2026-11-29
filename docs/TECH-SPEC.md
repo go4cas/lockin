@@ -524,6 +524,16 @@ ALTER TABLE teams ADD COLUMN venue_team_id TEXT REFERENCES venue_teams(id) DEFER
 - The migration links nights saved before it by `name_key`: one venue team per name that reached Quiz End, named with its latest spelling.
 - Nights and wins count nights with `results` (reached Quiz End); a shared first place is a win for each team. The hall of fame (9.2 `GET /api/hall-of-fame`) ranks most wins, then fewer nights, then the latest win (Cas, 2026-11-29).
 
+### 6.2b Paper teams (migration `003_paper_teams.sql`, H-29, 2026-11-29)
+
+```sql
+ALTER TABLE teams ADD COLUMN paper INTEGER NOT NULL DEFAULT 0;   -- 1: answers on paper, marked by the host
+```
+
+- A paper team is a `teams` row with `paper = 1` and `token_hash` NULL. It has a rejoin code (the column is NOT NULL and unique), but the code is never shown and `team.rejoin` never accepts it, and `team.moveCode` refuses it.
+- Its answers are ordinary `answers` rows: `value` NULL with a host mark (✓ / ✕), or the value the host typed in (`answer.paper`), marked like a phone's. At the lock a paper team with no value stays `pending`, not `wrong`.
+- It has a venue team like any team (6.2a): `team.addPaper` makes one with no key, or uses the earlier venue team the host picked.
+
 Only the latest answer per team per question is kept (with a change count); the history needs "every answer and mark", not every keystroke. A rejected late answer is not stored.
 
 ### 6.3 Write-through
@@ -602,6 +612,9 @@ In the engine (`src/server/night/`), `commands.ts` has one entry per engine comm
 | `team.remove` | `{ teamId }` | lobby | H-06 |
 | `team.moveCode` | `{ teamId }` | lobby to ended | Returns `{ code, url }` for moving the team to a new phone (11.3). |
 | `team.link` | `{ teamId, venueTeamId }` | any while a night is open | S-23, the lobby's "Same team": a team that joined under a new name is the earlier venue team (`HostTeam.likely`). Its new venue team is merged into it, and the earlier team takes tonight's name. Refused when that team is already playing tonight, or when this team has played before (merge in the Teams tab instead). |
+| `team.addPaper` | `{ name?, venueTeamId? }` | lobby | H-29: adds a team that answers on paper (6.2b); returns `{ teamId }`. With `venueTeamId` it is that earlier team (S-23), under `name` or else that team's name; refused when that team is already playing tonight. Same name rules and team limit as `team.join`. |
+| `team.joker` | `{ teamId, round }` | lobby, round_intro, leaderboard, halftime | H-29: plays a paper team's joker, with the rules of `joker.play`. Refused for a phone team. |
+| `answer.paper` | `{ questionId, teamId, value \| null }` | as `mark.team` | H-29: what a paper team wrote on a locked question. Marked as a phone's answer would be; a closest question is marked again for every team (host marks kept). `null` clears it back to pending. A ✓ / ✕ without a value is `mark.team`. |
 | `night.newRoomCode` | `{}` | lobby to before ended | New room code and join key, teams kept; returns `{ roomCode }` (11.2a, D1). |
 | **Team** | | | |
 | `team.join` | `{ roomCode, name, joinKey? }` or `{ roomCode, teamKey, joinKey? }` | lobby | Creates the team; returns `{ teamId, token, nightId, team, teamKey? }` (11.1). `team` is the name it plays under; `teamKey` comes only for a new venue team (6.2a). A `teamKey` that is unknown or retired answers `unknown_team`; one already playing tonight answers `team_has_phone`. Room code limits and the join key: 11.2a. |
@@ -868,6 +881,7 @@ export type CommandName =
   | "mark.group" | "mark.team" | "reveal.start" | "reveal.next" | "leaderboard.show"
   | "sd.start" | "sd.ask" | "sd.reveal" | "final.show"
   | "team.rename" | "team.remove" | "team.moveCode" | "team.link" | "night.newRoomCode"   // newRoomCode: 11.2a (D1); team.link: S-23
+  | "team.addPaper" | "team.joker" | "answer.paper"                                         // H-29 paper teams (6.2b)
   | "display.pair" | "display.unpair" | "display.unpairAll"    // host only (12.6)
   | "team.join" | "team.rejoin" | "joker.play" | "answer.submit";
 
@@ -1031,6 +1045,7 @@ export interface TeamView extends Common {
 }
 
 export interface HostTeam extends TeamChip {
+  paper: boolean;                  // H-29: answers on paper; never connected
   connected: boolean;
   lastSeenAt: number | null;
   jokerRound: number | null;
@@ -1047,7 +1062,8 @@ export interface QuestionHost extends QuestionPublic {
 export interface MarkingQuestion {
   question: QuestionHost;
   groups: AnswerGroup[];           // text: grouped; other types: one group per distinct value, already marked
-  noAnswer: string[];              // team ids with no answer (marked wrong)
+  noAnswer: string[];              // phone team ids with no answer (marked wrong)
+  paper: { teamId: string; value: AnswerValue | null; display: string | null; mark: Mark }[];   // H-29: every paper team in the question
   pending: number;                 // teams still pending on this question
 }
 

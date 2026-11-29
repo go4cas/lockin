@@ -41,7 +41,7 @@ export function jokerPlay(w: Work, actor: TeamActor, a: Record<string, unknown>)
   return OK;
 }
 
-function validValue(v: unknown, ref: QuestionRef): AnswerValue | null {
+export function validValue(v: unknown, ref: QuestionRef): AnswerValue | null {
   if (!isObj(v)) return null;
   const spec = ref.q.answer;
   switch (spec.type) {
@@ -98,4 +98,20 @@ export function answerSubmit(w: Work, actor: TeamActor, a: Record<string, unknow
     mark: "pending", markedBy: null, markedAt: null,
   });
   return { ok: true, result: { receivedAt: now } };
+}
+
+/** H-29: a paper team writes its joker on the sheet, and the host plays it for them (same rules as a phone's joker). */
+export function teamJoker(w: Work, a: Record<string, unknown>): CommandResult {
+  const team = activeTeam(w.read, a.teamId);
+  if (!team) return fail("not_found", "That team could not be found.");
+  if (!team.paper) return fail("not_allowed", "Teams with a phone play their own joker.");
+  if (!w.read.quiz.settings.joker) return fail("joker_off");
+  if (team.jokerRound !== null) return fail("joker_used", `${team.name} has already played their joker.`);
+  if (!isInt(a.round)) return fail("bad_args");
+  const up = upcomingRound(w.read);
+  if (up === null || a.round !== up) return fail("joker_wrong_round");
+  team.jokerRound = up;
+  w.dirty.teams.add(team.id);
+  w.s.flash = w.flash("joker_played", team.id, { team: team.name, round: up + 1 });
+  return OK;
 }

@@ -2,7 +2,7 @@
 // 10.1, 10.3 and 10.4). Contract: changes only with Cas's agreement.
 
 import type { AnswerSpec, CountdownStyle, HoldingPanel, Prize } from "./formats.ts";
-import type { AnswerGroup, AnswerValue, StandingRow } from "./rules-api.ts";
+import type { AnswerGroup, AnswerValue, Mark, StandingRow } from "./rules-api.ts";
 
 // 7.1 Phases
 export type Phase =
@@ -47,6 +47,7 @@ export type CommandName =
   | "mark.group" | "mark.team" | "reveal.start" | "reveal.next" | "leaderboard.show"
   | "sd.start" | "sd.ask" | "sd.reveal" | "final.show"
   | "team.rename" | "team.remove" | "team.moveCode" | "team.link" | "night.newRoomCode"
+  | "team.addPaper" | "team.joker" | "answer.paper"
   | "display.pair" | "display.unpair" | "display.unpairAll"
   | "team.join" | "team.rejoin" | "joker.play" | "answer.submit";
 
@@ -65,6 +66,7 @@ export const COMMANDS = {
   "reveal.start": { by: "host" }, "reveal.next": { by: "host" }, "leaderboard.show": { by: "host" },
   "sd.start": { by: "host" }, "sd.ask": { by: "host" }, "sd.reveal": { by: "host" }, "final.show": { by: "host" },
   "team.rename": { by: "host" }, "team.remove": { by: "host" }, "team.moveCode": { by: "host" }, "team.link": { by: "host" }, "night.newRoomCode": { by: "host" },
+  "team.addPaper": { by: "host" }, "team.joker": { by: "host" }, "answer.paper": { by: "host" },
   "display.pair": { by: "host" }, "display.unpair": { by: "host" }, "display.unpairAll": { by: "host" },
   "team.join": { by: "team" }, "team.rejoin": { by: "team" }, "joker.play": { by: "team" }, "answer.submit": { by: "team" },
 } as const satisfies Record<CommandName, { by: "host" | "team" }>;
@@ -114,6 +116,12 @@ export interface CommandArgs {
   /** S-23: the lobby's "Same team": this new team is the earlier venue team `venueTeamId` (from HostTeam.likely). */
   "team.link": { teamId: string; venueTeamId: string };
   "night.newRoomCode": None;
+  /** H-29: a team that answers on paper, added by the host in the lobby. `venueTeamId`: a team that played here before (S-23); `name` may then be left out. */
+  "team.addPaper": { name?: string; venueTeamId?: string | null };
+  /** H-29: the host plays a paper team's joker on the upcoming round. */
+  "team.joker": { teamId: string; round: number };
+  /** H-29: what a paper team wrote, typed in after the lock (null clears it). Marked like a phone's answer. */
+  "answer.paper": { questionId: string; teamId: string; value: AnswerValue | null };
   "display.pair": { code: string };
   "display.unpair": { id: string };
   "display.unpairAll": None;
@@ -157,6 +165,9 @@ export interface CommandResults {
   "team.moveCode": { code: string; url: string };
   "team.link": undefined;
   "night.newRoomCode": { roomCode: string };
+  "team.addPaper": { teamId: string };
+  "team.joker": undefined;
+  "answer.paper": undefined;
   "display.pair": { paired: number; ip: string; connectedFor: number; id: string };
   "display.unpair": { paired: number };
   "display.unpairAll": { unpaired: number };
@@ -330,6 +341,8 @@ export interface TeamView extends Common {
 }
 
 export interface HostTeam extends TeamChip {
+  /** H-29: answers on paper; the host marks it. Never connected. */
+  paper: boolean;
   connected: boolean;
   lastSeenAt: number | null;
   jokerRound: number | null;
@@ -348,7 +361,9 @@ export interface QuestionHost extends QuestionPublic {
 export interface MarkingQuestion {
   question: QuestionHost;
   groups: AnswerGroup[];           // text: grouped; other types: one group per distinct value, already marked
-  noAnswer: string[];              // team ids with no answer (marked wrong)
+  noAnswer: string[];              // phone team ids with no answer (marked wrong)
+  /** H-29: every paper team in this question, with what the host typed in (if anything) and its mark. */
+  paper: { teamId: string; value: AnswerValue | null; display: string | null; mark: Mark }[];
   pending: number;                 // teams still pending on this question
 }
 
