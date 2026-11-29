@@ -441,6 +441,12 @@ export function mountBuilder(root, quizId) {
           value="${() => d().title}" @input="${(/** @type {Event} */ e) => { d().title = val(e); }}">
         <p class="hint">Renaming changes the title the teams see, not the quiz's folder name (${d().id}).</p></div>
       </div>
+      <div class="field"><label class="l" for="quiz-date">Quiz date</label>
+        <div class="ctl"><div class="row"><input id="quiz-date" class="input narrow" type="date" min="2000-01-01" value="${() => d().date || ""}"
+          @input="${(/** @type {Event} */ e) => { d().date = val(e); }}">
+          <button type="button" class="btn ghost small" hidden="${() => !d().date}" @click="${() => { d().date = ""; }}">Clear date</button></div>
+        <p class="hint">Optional: the night you plan to run it. Quizzes lists it under Upcoming, and under Past once the day has gone.</p></div>
+      </div>
       <div class="field"><span class="l">Ready to run</span>
         <div class="ctl readiness">
           <p class="hint" hidden="${() => !ui.ready}"><span class="pill ok"><i></i>Ready</span> Every round has questions and every question has an answer.</p>
@@ -775,6 +781,9 @@ export function mountBuilder(root, quizId) {
   document.body.classList.add("builder-open");
 
   getQuiz(quizId).then((res) => {
+    // Every quiz gets a date key ("" = none) before it becomes reactive, so the autosave watch sees
+    // the first date typed in. The server drops an empty date.
+    if (res.quiz.date === undefined) res.quiz.date = "";
     lastSent = JSON.stringify(res.quiz);
     ui.base = res.quiz.updatedAt;
     ui.ready = res.ready;

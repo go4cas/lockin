@@ -28,6 +28,10 @@
 .lib-name a:hover { text-decoration: underline; }
 .lib-meta { font-size: var(--host-text-small); color: var(--ash); margin-top: 2px; }
 .lib-edited { color: var(--ash); font-size: var(--host-text-small); white-space: nowrap; }
+td.lib-date, td.lib-last { color: var(--bone); font-size: var(--host-text-small); white-space: nowrap; }
+.lib-when.past, .lib-when.none, .lib-runs { color: var(--ash); }
+.lib-small { display: none; }
+.lib-filters { display: flex; gap: 12px; flex-wrap: wrap; }
 .go { color: var(--venue); text-decoration: none; font-weight: 500; white-space: nowrap; }
 .go:hover { text-decoration: underline; }
 .lib-actions { text-align: right; white-space: nowrap; }
@@ -131,9 +135,13 @@ body.builder-open .host-main { padding: 0; max-width: none; }
   .b-side { padding: 20px 14px 20px var(--host-gutter); }
   .b-editor { padding: 24px 24px 48px; }
   .lib-edited { display: none; }
-  .lib th:nth-child(2) { display: none; }
 }
 .b-pane > .btn { align-self: flex-start; }
 .picture.clip video { width: 320px; max-width: 100%; border-radius: var(--radius-m); background: #000; }
 .picture.clip audio { width: 320px; max-width: 100%; }
 .media-add { flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .lib-date, .lib-last { display: none; }
+  .lib-small { display: block; }
+  .lib td.lib-title { height: auto; min-height: 70px; padding-top: 10px; padding-bottom: 10px; }
+}

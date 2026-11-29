@@ -2,7 +2,7 @@
 // Quiz library (H-01): list, create, open, duplicate, rename and delete quizzes.
 import { html, nextTick, reactive } from "/vendor/arrow/index.mjs";
 import { loading } from "../loading.js";
-import { ApiError, createQuiz, deleteQuiz, duplicateQuiz, getQuiz, groupProblems, listQuizzes, readinessLabel, saveQuiz, whenEdited } from "./api.js";
+import { ApiError, createQuiz, deleteQuiz, duplicateQuiz, getQuiz, groupProblems, lastRunLabel, listQuizzes, localDate, plannedLabel, readinessLabel, saveQuiz, whenEdited, whenGroup } from "./api.js";
 
 /** @typedef {import("./api.js").QuizSummary} QuizSummary */
 
@@ -25,16 +25,35 @@ export function mountLibrary(root) {
     /** search text and the ready filter (UI-34) */
     search: "",
     /** @type {"all" | "ready" | "work"} */ filter: "all",
+    /** planned date: Upcoming (today or later) or Past (gone, or run without a date) */
+    /** @type {"any" | "upcoming" | "past"} */ when: "any",
+    /** today's local date, read once per load so the groups don't shift while the page is open */
+    today: localDate(),
   });
 
   /** Lower case without accents, so "quizerables" finds "Les Quizérables". @param {string} t */
   const fold = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   /** Whether a quiz passes the search and the filter. @param {QuizSummary} q */
   const shown = (q) => (ui.filter === "all" || (ui.filter === "ready") === q.ready)
+    && (ui.when === "any" || whenGroup(q, ui.today) === ui.when)
     && (ui.search.trim() === "" || fold(q.title).includes(fold(ui.search.trim())));
   const shownCount = () => (page.quizzes || []).filter(shown).length;
   /** @param {"all" | "ready" | "work"} f */
   const countOf = (f) => (page.quizzes || []).filter((q) => f === "all" || (f === "ready") === q.ready).length;
+  /** @param {"any" | "upcoming" | "past"} w */
+  const countWhen = (w) => (page.quizzes || []).filter((q) => w === "any" || whenGroup(q, ui.today) === w).length;
+
+  /**
+   * The rows in the order the When filter wants: Upcoming soonest first, Past most recent first
+   * (planned date, else last run), otherwise the server's order (newest edit first).
+   * @param {QuizSummary[]} list
+   */
+  const ordered = (list) => {
+    if (ui.when === "any") return list;
+    const at = (/** @type {QuizSummary} */ q) => q.date ?? (q.lastRun !== null ? localDate(new Date(q.lastRun)) : "");
+    const dir = ui.when === "upcoming" ? 1 : -1;
+    return [...list].sort((a, b) => (at(a) < at(b) ? -dir : at(a) > at(b) ? dir : 0));
+  };
 
   async function load() {
     try {
@@ -42,6 +61,7 @@ export function mountLibrary(root) {
       // A fresh table, so no row's chunk is reused for another quiz (see builder.js select()).
       page.quizzes = null;
       await nextTick();
+      ui.today = localDate();
       page.quizzes = list;
       page.error = "";
     } catch (e) {
@@ -105,14 +125,29 @@ export function mountLibrary(root) {
     return q.questions % q.rounds === 0 ? `${q.rounds} × ${q.questions / q.rounds}` : `${q.rounds} rounds, ${q.questions} questions`;
   };
 
+  /** The Date and Last run columns in one line, for narrow screens. @param {QuizSummary} q */
+  const runText = (q) => {
+    if (q.inUse) return "Running now";
+    if (q.lastRun === null) return "Never run";
+    const when = lastRunLabel(q.lastRun);
+    return `Last run ${when === "Today" || when === "Yesterday" ? when.toLowerCase() : when}`;
+  };
+
   /** @param {QuizSummary} q */
   const row = (q) => html`
     <tr class="${q.ready ? "ready" : "not-ready"}" hidden="${() => !shown(q)}">
       <td class="lib-title">
         <span class="${q.ready ? "sdot ok" : "sdot warn"}" aria-hidden="true"></span>
         <span class="lib-name"><a href="${`/host/build?quiz=${encodeURIComponent(q.id)}`}">${q.title}</a>
-          <span class="lib-meta">${roundsLabel(q)} · ${q.questions} ${q.questions === 1 ? "question" : "questions"}</span></span>
+          <span class="lib-meta">${roundsLabel(q)} · ${q.questions} ${q.questions === 1 ? "question" : "questions"}</span>
+          <span class="lib-meta lib-small">${q.date ? `${plannedLabel(q.date)} · ` : ""}${runText(q)}</span></span>
       </td>
+      <td class="lib-date">${q.date
+        ? html`<span class="${q.date < ui.today ? "lib-when past" : "lib-when"}">${plannedLabel(q.date)}</span>`
+        : html`<span class="lib-when none">No date</span>`}</td>
+      <td class="lib-last">${q.inUse ? html`<span class="pill active"><i></i>Running now</span>`
+        : q.lastRun !== null ? html`<span>${lastRunLabel(q.lastRun)}${q.runs > 1 ? html` <span class="lib-runs">· ${String(q.runs)} nights</span>` : ""}</span>`
+        : html`<span class="lib-when none">Never</span>`}</td>
       <td class="lib-edited">${whenEdited(q.updatedAt)}</td>
       <td class="lib-status">${q.ready
         ? html`<a class="go" href="${`/host/run?quiz=${encodeURIComponent(q.id)}`}">Open night →</a>`
@@ -175,17 +210,23 @@ export function mountLibrary(root) {
       : html`<div class="lib-tools">
           <input id="lib-search" class="input" type="search" placeholder="Search by title" aria-label="Search quizzes by title" autocomplete="off" spellcheck="false"
             value="${() => ui.search}" @input="${(/** @type {Event} */ e) => { ui.search = /** @type {HTMLInputElement} */ (e.target).value; }}">
-          <div class="seg" role="radiogroup" aria-label="Show">
-            ${/** @type {["all" | "ready" | "work", string][]} */ ([["all", "All"], ["ready", "Ready"], ["work", "Needs work"]]).map(([f, label]) => html`
-              <button type="button" role="radio" aria-checked="${() => String(ui.filter === f)}" @click="${() => { ui.filter = f; }}">${label} <span class="seg-n">${() => String(countOf(f))}</span></button>`)}
+          <div class="lib-filters">
+            <div class="seg" role="radiogroup" aria-label="Date">
+              ${/** @type {["any" | "upcoming" | "past", string][]} */ ([["any", "Any date"], ["upcoming", "Upcoming"], ["past", "Past"]]).map(([w, label]) => html`
+                <button type="button" role="radio" aria-checked="${() => String(ui.when === w)}" @click="${() => { ui.when = w; }}">${label} <span class="seg-n">${() => String(countWhen(w))}</span></button>`)}
+            </div>
+            <div class="seg" role="radiogroup" aria-label="Show">
+              ${/** @type {["all" | "ready" | "work", string][]} */ ([["all", "All"], ["ready", "Ready"], ["work", "Needs work"]]).map(([f, label]) => html`
+                <button type="button" role="radio" aria-checked="${() => String(ui.filter === f)}" @click="${() => { ui.filter = f; }}">${label} <span class="seg-n">${() => String(countOf(f))}</span></button>`)}
+            </div>
           </div>
         </div>
         <table class="lib">
-          <thead><tr><th>Quiz</th><th>Edited</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
-          <tbody>${() => (page.quizzes || []).map(row)}</tbody>
+          <thead><tr><th>Quiz</th><th class="lib-date">Date</th><th class="lib-last">Last run</th><th class="lib-edited">Edited</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>${() => ordered(page.quizzes || []).map(row)}</tbody>
         </table>
         <p class="muted lib-none" hidden="${() => shownCount() > 0}">No quizzes match.
-          <button type="button" class="link" @click="${() => { ui.search = ""; ui.filter = "all"; }}">Show all</button></p>`)}
+          <button type="button" class="link" @click="${() => { ui.search = ""; ui.filter = "all"; ui.when = "any"; }}">Show all</button></p>`)}
     <p class="muted s">A quiz that is not ready can't open a night. Duplicate, rename and delete are under ⋯. Delete asks first.</p>
     <dialog class="dlg" @close="${() => { ui.dialog = null; }}">${() => dialogBody()}</dialog>
   `(root);
