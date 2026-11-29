@@ -253,7 +253,8 @@ Not built until it is ranked again. Kept here so the work is known when it is:
   lockin.db                    SQLite: nights, teams, answers, history, sessions
   venue.json                   venue settings (5.4)
   theme/
-    theme.json                 venue theme (5.3)
+    theme.json                 venue theme in use (5.3)
+    saved/<slug>.json          saved themes for the switcher (5.3a, H-22)
     assets/                    logo, display background, uploaded fonts
   quizzes/
     <quizId>/
@@ -337,6 +338,7 @@ The theme file stores the venue's **branding inputs**, not raw CSS. Design defin
 // src/shared/formats.ts (contract)
 export interface ThemeFile {
   format: "lockin.theme/1";
+  label: string | null;                        // the theme's own name in the switcher (H-22), e.g. "Christmas"; 1..40 chars; null = not saved as a theme yet
   name: string | null;                         // venue name, fills {pub}; 1..60 chars
   logo: string | null;                         // "assets/<file>", PNG, SVG or JPEG, <= 2 MB
   colours: { accent: Hex | null };             // Branding "Main colour" (--venue); default Mint #7df0c3
@@ -354,7 +356,16 @@ A theme saved before Last Call still loads: its `background`, `text` and `accent
 - Theme asset files are served from `/theme/assets/<file>`. The fonts are the WOFF2 files in `assets/fonts/` (OFL licensed, licences shipped alongside), embedded in the binary and served from `/static/fonts/<file>`.
 - Every view carries `venue.themeVersion` (a hash of `theme.json`); when it changes, pages reload `/theme.css?v=<version>` (H-16 "from the next screen they show").
 - Readability warnings (H-16) are computed on the branding screen with the contrast rules in `docs/DESIGN-SYSTEM.md` section 2.2.
-- Theme export and import (H-22, Launch) will zip `theme/`; nothing in the format stops that.
+- `label` was added with the theme switcher (H-22, 2026-11-29). A theme file without it still loads (as `null`); the next save writes `"label": null` after `format`.
+
+### 5.3a Saved themes, switcher, export and import (H-22)
+
+- **Saved themes** are more theme files in `theme/saved/<slug>.json`, one per theme. The slug is made from the label (`themeSlug` in `formats.ts`: lower case, letters and digits joined by hyphens, at most 40 characters; "Christmas 2026!" is `christmas-2026`), so two labels that make the same slug are the same name. At most 50 saved themes.
+- **`theme/theme.json` stays the theme in use** and is still the only file the screens read. Using a saved theme copies it over `theme.json` through the same save as Branding (asset check, `themeVersion` change, views re-sent). While the theme in use has a label, `saved/<slug(label)>.json` is kept equal to `theme.json`: after every save, and before every switch (so a hand-edited `theme.json` is kept too).
+- A theme in use with no label and not Lock-In's own look (an install from before themes) cannot be switched away from until it is named. Naming it writes its saved copy. The theme in use cannot be deleted. Deleting a theme leaves its pictures (uploads are never deleted).
+- **Export file** (`ThemeExportFile`, `lockin.theme-export/1`): `{ format, exportedBy: "Lock-In <version>", theme: ThemeFile, assets: { "<file>": "<base64>" } }`, with only the pictures the theme names (logo, display background). Nothing else from the data folder is in it. Downloaded as `<slug>.lockin-theme.json`.
+- **Import** reads at most 12 MB (counted while read). It takes an export file, or a plain `lockin.theme/1` file whose pictures are already on this server. The theme goes through `validateTheme`; each picture it names must be in the file (or already here) and is checked like an upload (`checkAsset`: first bytes, allowed type for logo or display background, size), then stored under its generated content name, and the theme's references are rewritten. Other files in `assets` are ignored. The theme is added as a saved theme (label from the file, else the file name, else "Imported theme"; a taken name gets " (2)", " (3)"), and is not used until the host picks it.
+- Anyone signed in to the console can do all of this (Cas, 2026-11-29): one server is one venue.
 
 ### 5.4 Venue settings: `venue.json`
 
@@ -801,6 +812,14 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `PUT /api/theme` | B4 | `{ theme: ThemeFile }` → `{ theme, version }` |
 | `POST /api/theme/assets` | B4 | multipart `file`, `kind: "logo" \| "displayBackground" \| "poster" \| "prize"` → `{ file: "assets/<name>" }` |
 | `GET /api/venue` / `PUT /api/venue` | B4 | `VenueFile` |
+| `GET /api/themes` | H-22 | → `{ inUse: { label, slug, isDefault }, themes: { slug, label, name, accent, logo, countdown, picture, inUse, problem? }[] }` |
+| `POST /api/themes` | H-22 | `{ label }` → summary: a copy of the theme in use under a new name; `409` if the name is taken |
+| `POST /api/theme/name` | H-22 | `{ label }` → list: names (or renames) the theme in use, which saves it |
+| `PUT /api/themes/:slug/name` | H-22 | `{ label }` → list |
+| `POST /api/themes/:slug/use` | H-22 | → list; `409 unsaved_theme` while the theme in use has no name |
+| `DELETE /api/themes/:slug` | H-22 | → list; `409` for the theme in use |
+| `GET /api/themes/:slug/export`, `GET /api/theme/export` | H-22 | → `ThemeExportFile` as an attachment (a saved theme, or the theme in use) |
+| `POST /api/themes/import` | H-22 | body: the file's text, at most 12 MB; `?name=<file name>` → summary of the new saved theme |
 | `GET /api/theme/preview.css` | B4 | `?theme=<url-encoded ThemeFile JSON>` → CSS, for the live preview (H-16); an invalid theme gets `400` with a fixed comment, never the input (SA-19) |
 | `GET /api/history` | B1 | → `HistoryList`: `{ nights: { id, quizTitle, openedAt, endedAt, teams, winners: string[] }[] }` (saved nights, newest first, at most 500: SA-21) |
 | `GET /api/teams` | S-23 | → `VenueTeamList`: `{ teams: { id, name, nights, wins, firstSeenAt, lastPlayedAt, retired, tonight }[] }` (merged teams left out) |

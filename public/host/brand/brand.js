@@ -15,17 +15,19 @@ import { countdown } from "/static/shared/countdown.mjs";
 import { lockup, mark } from "/static/shared/mark.mjs";
 import { pairCard } from "../run/pairing.js";
 import { teamsTab, loadTeams } from "./teams.js";
+import { themesTab, loadThemes } from "./themes.js";
 import { page as hostPage, setClient, ui as hostUi } from "../run/state.js";
 
 /** @typedef {import('../../../src/shared/formats').ThemeFile} ThemeFile */
 /** @typedef {import('../../../src/shared/formats').VenueFile} VenueFile */
 /** @typedef {import('../../../src/shared/formats').HoldingPanel} HoldingPanel */
 /** @typedef {import('../../../src/shared/formats').CountdownStyle} CountdownStyle */
-/** @typedef {"branding" | "holding" | "prizes" | "quizzes" | "teams" | "displays"} Tab */
+/** @typedef {"branding" | "themes" | "holding" | "prizes" | "quizzes" | "teams" | "displays"} Tab */
 
 /** @type {{ id: Tab, label: string }[]} */
 const TABS = [
   { id: "branding", label: "Branding" },
+  { id: "themes", label: "Themes" },
   { id: "holding", label: "Holding page" },
   { id: "prizes", label: "Default prizes" },
   { id: "quizzes", label: "Quiz defaults" },
@@ -76,6 +78,9 @@ const page = reactive({
   /** The saved theme's copy pools: not edited here (H-23 is Launch), kept as they are on save. */
   /** @type {ThemeFile["copy"]} */
   copy: {},
+  /** The theme's own name (H-22): set in the Themes tab, kept as it is on save. */
+  /** @type {string | null} */
+  label: null,
 });
 
 /** Unsaved branding settings (the local store the preview reads). */
@@ -142,6 +147,7 @@ function draftFromTheme(t) {
   draft.bgMode = t.displayBackground ? "picture" : "ink";
   draft.bgImage = t.displayBackground ? t.displayBackground.image : null;
   page.copy = t.copy;
+  page.label = t.label ?? null;
 }
 
 /** @returns {ThemeFile} */
@@ -149,6 +155,7 @@ function themeFromDraft() {
   const name = draft.name.trim();
   return {
     format: "lockin.theme/1",
+    label: page.label,
     name: name === "" ? null : name,
     logo: draft.logo,
     colours: { accent: draft.accentDefault ? null : draft.accent },
@@ -268,6 +275,19 @@ async function load() {
     page.loadError = e instanceof Error ? e.message : String(e);
   }
   page.loading = false;
+}
+
+/**
+ * After the Themes tab changed the theme in use (a switch or a new name): read it again. Unsaved
+ * Branding edits stay as they are (a switch is refused while there are any); only the name and
+ * the saved copy are refreshed, so the next Save keeps the new name.
+ */
+async function reloadTheme() {
+  const t = await api("/api/theme");
+  const dirty = themeDirty();
+  page.label = t.theme.label ?? null;
+  page.savedTheme = JSON.stringify(t.theme);
+  if (!dirty) draftFromTheme(t.theme);
 }
 
 async function saveTheme() {
@@ -736,6 +756,7 @@ function tabFromHash() {
  */
 function allTabs() {
   return html`<div hidden="${() => page.tab !== "branding"}">${brandingTab()}</div>
+    <div hidden="${() => page.tab !== "themes"}">${themesTab({ brandingDirty: () => themeDirty(), themeChanged: reloadTheme })}</div>
     <div hidden="${() => page.tab !== "holding"}">${holdingTab()}</div>
     <div hidden="${() => page.tab !== "prizes"}">${prizesTab()}</div>
     <div hidden="${() => page.tab !== "quizzes"}">${quizDefaultsTab()}</div>
@@ -773,6 +794,7 @@ setClient(hostClient);
 function showTab(id) {
   page.tab = id;
   if (id === "teams") loadTeams();
+  if (id === "themes") loadThemes();
   ui.message = null;
   history.replaceState(null, "", "#" + id);
 }
@@ -798,8 +820,9 @@ if (main) {
   view(main);
 }
 
-window.addEventListener("hashchange", () => { page.tab = tabFromHash(); ui.message = null; if (page.tab === "teams") loadTeams(); });
+window.addEventListener("hashchange", () => { page.tab = tabFromHash(); ui.message = null; if (page.tab === "teams") loadTeams(); if (page.tab === "themes") loadThemes(); });
 if (page.tab === "teams") loadTeams();
+if (page.tab === "themes") loadThemes();
 // Unsaved edits: the design system's dialog for links, the browser's prompt on reload (UI-16).
 /** @type {any} */ (window).LockIn.nav.guardUnsaved(() => themeDirty() || venueDirty());
 

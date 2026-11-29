@@ -563,3 +563,12 @@ Chalkboard look on all three clients. Decisions and evidence:
 - **Details decided while building:** a team's name across nights is the name it last played under (a rename tonight renames it), unless the host renames it in the Teams tab; History keeps each night's own name. Retired teams keep their record in the hall of fame and can be brought back. A merge can't be undone, and is refused for two teams that played the same night or a team playing tonight. A venue file saved before this change keeps its own holding panel list, so the fame panel is off there until the host ticks it.
 - **Finding:** the engine reads venue settings at most every 2 s (`Engine.venue()` cache), so a night opened within 2 s of saving Venue settings uses the old ones. Pre-existing; the browser check waits 2.5 s.
 - **Checks:** `tests/night/roster.test.ts` (engine), `tests/night/roster-routes.test.ts` (API), `tests/server/db.test.ts` (migration and backfill), `tests/e2e/returning-teams-browser.ts` (real browser, in `tools/browser/checks.ts`).
+
+## Themes: switcher, export and import (2026-11-29)
+
+- **Asked by Cas (2026-11-29):** theme export and import (H-22, moved from Launch to MVP), plus a theme switcher. **Who can use it (Cas, 2026-11-29):** anyone with the console login, in Venue settings. One server is one venue, and the login can already change all of Branding.
+- **Design:** `theme/theme.json` stays the theme in use, so every screen, the hand-copy rule (S-09) and old installs work as before. Saved themes are more theme files in `theme/saved/`. The theme file gained one optional field, `label` (the theme's own name); a file without it still loads. The saved copy of the theme in use follows every save, so switching never loses a change. A theme with no name has to be named before switching away from it. No database change.
+- **Export format:** one JSON file (theme plus its pictures in base64), not a zip as TECH-SPEC once said: Bun has no zip writer and the rules allow no runtime deps. A logo (2 MB) and a TV picture (5 MB) make at most about 10 MB, so imports are capped at 12 MB.
+- **Import checks:** the theme by `validateTheme`, each picture by `checkAsset` (first bytes, type, size) and stored under a new content name, so a file can never name a path or overwrite a file. Prizes and the poster are venue settings, not theme, and are not exported.
+- **Venue data:** test themes for a real venue (like the pilot pub) are made as export files outside the repo, never committed.
+- **Checks:** `tests/branding/themes.test.ts`.
