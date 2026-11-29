@@ -5,15 +5,15 @@
 // where it may run is in guards.ts.
 
 import type { CommandResult } from "../ws.ts";
-import { answerCheck, answerSubmit, jokerCheck, jokerPlay, repeatAnswer } from "./answers.ts";
+import { answerCheck, answerSubmit, jokerCheck, jokerPlay, repeatAnswer, teamJoker } from "./answers.ts";
 import {
   finalShow, leaderboardShow, nightClose, nightOpen, nightUpdate, questionNext, quizEnd, quizStart,
   revealNext, revealStart, roundFinish, roundNext, roundStart,
 } from "./flow.ts";
 import type { EngineCommand, GuardReader } from "./guards.ts";
-import { markGroup, markTeam } from "./marking.ts";
+import { answerPaper, markGroup, markTeam } from "./marking.ts";
 import { sdAsk, sdReveal, sdStart } from "./sudden-death.ts";
-import { joinPrecheck, newRoomCode, rejoinPrecheck, teamJoin, teamLink, teamMoveCode, teamRejoin, teamRemove, teamRename, type JoinGuard, type MoveCodes } from "./teams.ts";
+import { joinPrecheck, newRoomCode, rejoinPrecheck, teamJoin, teamLink, teamMoveCode, teamRejoin, teamAddPaper, teamRemove, teamRename, type JoinGuard, type MoveCodes } from "./teams.ts";
 import { clipPauseCmd, clipPlayCmd, clipRestartCmd } from "./clip.ts";
 import { lockCmd, timerAdd, timerPause, timerResume, timerStart } from "./timer.ts";
 import { fail, type Actor, type TeamActor, type Work } from "./work.ts";
@@ -72,6 +72,9 @@ export const ENGINE_COMMANDS: { readonly [N in EngineCommand]: CommandSpec } = {
   "team.moveCode": { run: (w, _a, args) => teamMoveCode(w, args) },
   "team.link": { run: (w, _a, args) => teamLink(w, args) },
   "night.newRoomCode": { run: (w) => newRoomCode(w) },
+  "team.addPaper": { run: (w, _a, args) => teamAddPaper(w, args) },
+  "team.joker": { run: (w, _a, args) => teamJoker(w, args) },
+  "answer.paper": { run: (w, _a, args) => answerPaper(w, args) },
   "team.join": {
     run: team(teamJoin),
     precheck: (c, actor, args) => joinPrecheck(c.read, c.guard, actor, args, c.joinsPaused),

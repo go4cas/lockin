@@ -87,8 +87,13 @@ function timerView(e: Engine, qid: string): TimerView {
   return { state: "idle", durationMs, locksAt: null, remainingMs: null };
 }
 
+/** Teams answering this question by phone: paper teams (H-29) are left out of "answered" counts and ticks. */
+function phoneIds(e: Engine, qid: string): string[] {
+  return e.participants(qid).filter((t) => !e.isPaper(t));
+}
+
 function answeredIds(e: Engine, qid: string): string[] {
-  return e.participants(qid).filter((t) => !!e.answer(t, qid)?.value);
+  return phoneIds(e, qid).filter((t) => !!e.answer(t, qid)?.value);
 }
 
 function answeredCount(e: Engine, qid: string): number {
@@ -114,7 +119,7 @@ function questionPublic(e: Engine, qid: string): QuestionPublic {
     timer: timerView(e, qid),
     answered: answeredCount(e, qid),
     answeredIds: answeredIds(e, qid),
-    of: e.participants(qid).length,
+    of: phoneIds(e, qid).length,
   };
 }
 
@@ -149,9 +154,13 @@ function markingQuestion(e: Engine, qid: string): MarkingQuestion {
     }
     groups = [...byKey.values()];
   }
-  const noAnswer = teamIds.filter((t) => !e.answer(t, qid)?.value);
+  const noAnswer = teamIds.filter((t) => !e.isPaper(t) && !e.answer(t, qid)?.value);
+  const paper = teamIds.filter((t) => e.isPaper(t)).map((t) => {
+    const a = e.answer(t, qid);
+    return { teamId: t, value: a?.value ?? null, display: a?.value ? valueText(a.value, spec) : null, mark: a?.mark ?? "pending" };
+  });
   const pending = teamIds.filter((t) => (e.answer(t, qid)?.mark ?? "pending") === "pending").length;
-  return { question: questionHost(e, qid), groups, noAnswer, pending };
+  return { question: questionHost(e, qid), groups, noAnswer, paper, pending };
 }
 
 function rightCount(e: Engine, qid: string): number {
@@ -245,7 +254,8 @@ function lockedMoment(e: Engine): { at: number; all: boolean } | null {
     ids = [cur];
   }
   const at = Math.max(...ids.map((id) => s.questions[id]?.lockedAt ?? 0));
-  const all = ids.every((id) => answeredCount(e, id) === e.participants(id).length);
+  // Paper teams (H-29) don't count; a night with no phones never says "everyone's in".
+  const all = ids.every((id) => phoneIds(e, id).length > 0 && answeredCount(e, id) === phoneIds(e, id).length);
   return { at, all };
 }
 
@@ -389,7 +399,7 @@ export function hostView(e: Engine): HostView {
     const p = e.presence(t.id);
     const h = hints.get(t.id);
     return {
-      ...chip(e, t.id), connected: p.connected, lastSeenAt: p.lastSeenAt, jokerRound: t.jokerRound,
+      ...chip(e, t.id), paper: t.paper, connected: p.connected, lastSeenAt: p.lastSeenAt, jokerRound: t.jokerRound,
       answeredCurrent: !!cur && !!e.answer(t.id, cur)?.value, total: totals.get(t.id) ?? 0,
       regular: h?.regular ?? null, likely: h?.likely ?? null,
     };

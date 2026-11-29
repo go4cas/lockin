@@ -563,3 +563,15 @@ Chalkboard look on all three clients. Decisions and evidence:
 - **Details decided while building:** a team's name across nights is the name it last played under (a rename tonight renames it), unless the host renames it in the Teams tab; History keeps each night's own name. Retired teams keep their record in the hall of fame and can be brought back. A merge can't be undone, and is refused for two teams that played the same night or a team playing tonight. A venue file saved before this change keeps its own holding panel list, so the fame panel is off there until the host ticks it.
 - **Finding:** the engine reads venue settings at most every 2 s (`Engine.venue()` cache), so a night opened within 2 s of saving Venue settings uses the old ones. Pre-existing; the browser check waits 2.5 s.
 - **Checks:** `tests/night/roster.test.ts` (engine), `tests/night/roster-routes.test.ts` (API), `tests/server/db.test.ts` (migration and backfill), `tests/e2e/returning-teams-browser.ts` (real browser, in `tools/browser/checks.ts`).
+
+## Paper mode (2026-11-29)
+
+- **Asked by Cas (2026-11-29), built for the pilot:** H-29 moved from Later to MVP.
+- **Per team, not per night:** a night can mix phone and paper teams; an all-paper night works too. The display still runs questions, reveals and leaderboards.
+- **Joining:** the host adds paper teams in the lobby by name (lobby only, like phone joins). The name box suggests teams that played here before; picking one links it to that venue team, so returning teams and the hall of fame (S-23, H-21) carry on. A typed name that matches gets the usual "Same team" hint.
+- **Marking:** per question, ✓ / ✕ for each paper team (`mark.team`). Closest questions need what the team wrote, so the host types the number or date in (`answer.paper`) and the closest marking runs again for every team. The server also takes a typed value for other types (marked as a phone's would be); the console only asks for it on closest questions, to keep marking quick.
+- **Schema:** `teams.paper` (migration 003, TECH-SPEC 6.2b). No new table.
+- **Answer sheets (Cas chose "Yes, a simple sheet", 2026-11-29):** printed from the lobby with the browser's print dialog; no PDF library. The sheet has no questions (they stay on the display), only round titles and numbered lines, the joker box when the quiz has the joker, and three tie-breaker lines.
+- **Details decided while building:** a paper team's joker is played by the host from its team tools. A paper team never counts as offline, and the "answered" counts and the "everyone's in" line count phones only (a night with no phones never says everyone's in). A phone whose team key or name belongs to a paper team tonight is told the team is on paper and to ask the host.
+- **Not built:** switching a team between phone and paper mid-night (a phone that dies can still move to a new phone).
+- **Checks:** `tests/night/paper.test.ts` (engine), `tests/server/db.test.ts` (migration), `tests/night/command-matrix.test.ts` (guards, fixtures rewritten), `tests/e2e/paper-browser.ts` (real browser, in `tools/browser/checks.ts`).

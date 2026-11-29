@@ -138,7 +138,8 @@ function joinCheck(r: NightReader, actor: TeamActor, a: Record<string, unknown>)
     venue = typeof a.teamKey === "string" ? r.roster.byKey(a.teamKey) : null;
     if (!venue) return fail("unknown_team");
     const id = venue.id;
-    if (r.teams().some((t) => t.venueTeamId === id)) return fail("team_has_phone");
+    const tonight = r.teams().find((t) => t.venueTeamId === id);
+    if (tonight) return fail("team_has_phone", tonight.paper ? "Your team is playing on paper tonight. Ask the host." : undefined);
     name = cleanName(venue.name);
   } else {
     name = cleanName(a.name);
@@ -146,7 +147,8 @@ function joinCheck(r: NightReader, actor: TeamActor, a: Record<string, unknown>)
   if (!name) return fail("bad_args", "Team names are 1 to 30 characters.");
   if (actor.teamId && r.m!.teams.get(actor.teamId)?.removedAt === null) return fail("bad_args", "This phone is already in a team.");
   const nameKey = teamNameKey(name);
-  if (r.teams().some((t) => t.nameKey === nameKey)) return fail("team_has_phone");
+  const same = r.teams().find((t) => t.nameKey === nameKey);
+  if (same) return fail("team_has_phone", same.paper ? "A team with that name is playing on paper tonight. Pick another name, or ask the host." : undefined);
   if (r.teams().length >= r.quiz.settings.maxTeams) return fail("night_full");
   return { ok: true, name, venue };
 }
@@ -193,10 +195,7 @@ export function teamJoin(w: Work, actor: TeamActor, a: Record<string, unknown>):
   if (!check.ok) return check;
   const name = check.name;
   const nameKey = teamNameKey(name);
-  const used = new Map<number, number>();
-  for (const t of w.read.teams()) used.set(t.colour, (used.get(t.colour) ?? 0) + 1);
-  let colour = 1;
-  for (let c = 1; c <= TEAM_COLOURS; c++) if ((used.get(c) ?? 0) < (used.get(colour) ?? 0)) colour = c;
+  const colour = nextColour(w);
   const token = randomToken();
   // S-23: a new name is a new venue team, and its phone gets a team key for next time.
   let teamKey: string | undefined;
@@ -210,13 +209,68 @@ export function teamJoin(w: Work, actor: TeamActor, a: Record<string, unknown>):
   }
   const team: TeamRec = {
     id: `t-${randomId(8)}`, name, nameKey, colour, tokenHash: sha256(token), rejoinCode: newRejoinCode(w),
-    jokerRound: null, joinedAt: w.now(), removedAt: null, venueTeamId: vid,
+    jokerRound: null, joinedAt: w.now(), removedAt: null, venueTeamId: vid, paper: false,
   };
   w.m.teams.set(team.id, team);
   w.dirty.teams.add(team.id);
   w.s.flash = w.flash("team_joined", team.id, { team: name });
   w.setLine("lobby", "lobby", { n: w.read.teams().length });
   return { ok: true, result: { teamId: team.id, token, nightId: n.id, team: name, ...(teamKey ? { teamKey } : {}) } };
+}
+
+/** The least used team colour tonight (the lowest one on a tie). */
+function nextColour(w: Work): number {
+  const used = new Map<number, number>();
+  for (const t of w.read.teams()) used.set(t.colour, (used.get(t.colour) ?? 0) + 1);
+  let colour = 1;
+  for (let c = 1; c <= TEAM_COLOURS; c++) if ((used.get(c) ?? 0) < (used.get(colour) ?? 0)) colour = c;
+  return colour;
+}
+
+// --- paper teams (H-29) ----------------------------------------------------------------------
+
+/**
+ * H-29: the host adds a team that answers on paper. With `venueTeamId` it is a team that played
+ * here before (S-23), so its nights and wins carry on; the team plays under `name` if given,
+ * else under that team's name. Without it, a new venue team with no phone key. A paper team has
+ * no phone: no token, and its rejoin code is never shown or accepted.
+ */
+export function teamAddPaper(w: Work, a: Record<string, unknown>): CommandResult {
+  const r = w.read;
+  let venue: VenueTeam | null = null;
+  if (a.venueTeamId !== undefined && a.venueTeamId !== null) {
+    venue = typeof a.venueTeamId === "string" ? r.roster.get(a.venueTeamId) : null;
+    if (!venue || venue.mergedInto) return fail("not_found", "That earlier team could not be found.");
+    const vid = venue.id;
+    if (r.teams().some((t) => t.venueTeamId === vid)) return fail("bad_args", `${venue.name} is already playing tonight.`);
+  }
+  const name = cleanName(a.name === undefined || a.name === "" ? venue?.name : a.name);
+  if (!name) return fail("bad_args", "Team names are 1 to 30 characters.");
+  const nameKey = teamNameKey(name);
+  if (r.teams().some((t) => t.nameKey === nameKey)) return fail("name_taken");
+  if (r.teams().length >= r.quiz.settings.maxTeams) return fail("night_full");
+  let vid: string;
+  if (venue) {
+    vid = venue.id;
+    const into = vid;
+    w.dirty.roster.push((db) => {
+      Roster.rename(db, into, name, nameKey);
+      db.query("UPDATE venue_teams SET retired_at = NULL WHERE id = ?").run(into);
+    });
+  } else {
+    vid = venueTeamId();
+    const rec = { id: vid, name, nameKey, key: null, createdAt: w.now() };
+    w.dirty.roster.push((db) => Roster.insert(db, rec));
+  }
+  const team: TeamRec = {
+    id: `t-${randomId(8)}`, name, nameKey, colour: nextColour(w), tokenHash: null, rejoinCode: newRejoinCode(w),
+    jokerRound: null, joinedAt: w.now(), removedAt: null, venueTeamId: vid, paper: true,
+  };
+  w.m.teams.set(team.id, team);
+  w.dirty.teams.add(team.id);
+  w.s.flash = w.flash("team_joined", team.id, { team: name });
+  w.setLine("lobby", "lobby", { n: r.teams().length });
+  return { ok: true, result: { teamId: team.id } };
 }
 
 // --- rejoining and moving (11.2, 11.3) -------------------------------------------------------
@@ -230,7 +284,8 @@ function rejoinTarget(r: NightReader, moveCodes: MoveCodes, a: Record<string, un
   if (move && move.expires > r.now()) team = r.m!.teams.get(move.teamId);
   const viaMove = !!team;
   if (!team && code.length === 6) team = r.teams().find((t) => t.rejoinCode === code);
-  return team && team.removedAt === null ? { team, code, viaMove } : null;
+  // A paper team has no phone (H-29): its rejoin code is never shown, so it never binds one.
+  return team && team.removedAt === null && !team.paper ? { team, code, viaMove } : null;
 }
 
 /** Rejoin limits and code lookup, before the unit of work (SA-04): a refusal here never copies the night. */
@@ -351,6 +406,7 @@ export function linkUnlinked(w: Work): void {
 export function teamMoveCode(w: Work, a: Record<string, unknown>): CommandResult {
   const team = activeTeam(w.read, a.teamId);
   if (!team) return fail("not_found", "That team could not be found.");
+  if (team.paper) return fail("bad_args", "This team plays on paper, so it has no phone to move.");
   const now = w.now();
   for (const [c, v] of w.moveCodes) if (v.expires <= now || v.teamId === team.id) w.moveCodes.delete(c);
   let code: string;

@@ -13,6 +13,7 @@ import { disputeDialog, endedScreen, halftimeScreen, leaderboardScreen, loadDeta
 import { closeDialog, enabled, openDialog, page, send, setClient, toggleHideAnswers, ui } from "./state.js";
 import { moveDialog, offlineCount, removeDialog, renameDialog, sideTeams, teamDialog, teamsDialog } from "./teams.js";
 import { cmdButton, dialogFrame, mountParts, nextButton } from "./ui.js";
+import { sheetsDialog } from "./paper.js";
 
 /** @typedef {import("../../../src/shared/protocol").HostView} HostView */
 
@@ -45,6 +46,7 @@ const DIALOGS = {
   menu: menuDialog,
   confirmEnd: confirmEndDialog,
   closeNight: closeNightDialog,
+  sheets: sheetsDialog,
 };
 
 // ---- Top bar, side panel, banners --------------------------------------------
