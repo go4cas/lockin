@@ -64,7 +64,9 @@ body.builder-open .host-main { padding: 0; max-width: none; }
 .b-pills { gap: 8px; }
 .b-back { display: flex; align-items: center; min-height: 32px; color: var(--ash); text-decoration: none; font-size: var(--host-text-small); align-self: flex-start; }
 .b-back:hover { color: var(--bone); }
-.builder { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: calc(100vh - 64px); border-top: 1px solid var(--line); }
+/* The outline column is the page gutter plus its own width: on a wide screen the gutter grows (UI-38),
+   and a fixed 300 px column left no room for round titles, only the numbers (UI-64). */
+.builder { display: grid; grid-template-columns: calc(var(--host-gutter) + 252px) minmax(0, 1fr); min-height: calc(100vh - 64px); border-top: 1px solid var(--line); }
 .builder.no-side { grid-template-columns: minmax(0, 1fr); }
 .b-side { border-right: 1px solid var(--line); padding: 20px 20px 24px var(--host-gutter); overflow-y: auto; max-height: calc(100vh - 64px); position: sticky; top: 64px; }
 .b-side-label { margin-bottom: 8px; }
@@ -88,7 +90,7 @@ body.builder-open .host-main { padding: 0; max-width: none; }
 .b-add { display: flex; align-items: center; min-height: var(--host-tap); padding: 0 10px; text-decoration: none; font-weight: 500; }
 .b-add:hover { text-decoration: underline; }
 
-.b-editor { padding: 28px 40px 56px; min-width: 0; }
+.b-editor { padding: 28px max(40px, var(--host-gutter)) 56px 40px; min-width: 0; }   /* ends at the page column, like the head (UI-64) */
 .no-side .b-editor { padding-left: var(--host-gutter); }
 .b-fields { border: 0; margin: 0; padding: 0; min-width: 0; max-width: 980px; }
 .b-pane { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
@@ -124,7 +126,7 @@ body.builder-open .host-main { padding: 0; max-width: none; }
 .file-btn { align-self: flex-start; }
 
 @media (max-width: 1023px) {
-  .builder { grid-template-columns: 230px minmax(0, 1fr); }
+  .builder { grid-template-columns: calc(var(--host-gutter) + 210px) minmax(0, 1fr); }
   .builder.no-side { grid-template-columns: minmax(0, 1fr); }
   .b-side { padding: 20px 14px 20px var(--host-gutter); }
   .b-editor { padding: 24px 24px 48px; }

@@ -42,6 +42,7 @@
 // UI-60: options that wrap in a settings card each fill their line, with the card's padding round them.
 // UI-61: the team cap is called "Team limit".
 // UI-62: a sudden-death question can have a picture (builder; display and phones show it).
+// UI-64: the outline column grows with the page gutter, so wide screens keep the round titles.
 // UI-63: in-page "#" links (the builder outline, back links) never ask "Leave without saving?".
 // UI-02: a phone that has joined does not show the lobby pool ("Name your team...") on its
 //        lobby screen; that pool is for the join page and the display (copy-review.md).
@@ -408,6 +409,20 @@ async function main() {
     await rnd.screenshot({ path: join(OUT, "ui-57-outline.png") });
     check(outline.titles.join("/") === "Music/Film/Sport" && outline.questions === 0 && back === "← Music" && heading === "Round 1 · Question 1" && backWent,
       `UI-57 outline ${outline.titles.join("/")}, question links in it ${outline.questions}; question page "${heading}", back link "${back}" goes back ${backWent}`);
+    // UI-64: on a wide screen the outline keeps room for round titles, and the editor ends where the head does
+    const wideBad: string[] = [];
+    for (const w of [1280, 1600, 1920, 2560]) {
+      await rnd.setViewportSize({ width: w, height: 900 });
+      const m = await rnd.evaluate(() => ({
+        title: Math.min(...[...document.querySelectorAll<HTMLElement>(".b-side .b-round .b-t")].map((t) => t.getBoundingClientRect().width)),
+        editorRight: Math.round((document.querySelector("#round-title") as HTMLElement).getBoundingClientRect().right),
+        headRight: Math.round((document.querySelector(".b-head [role=tablist], .b-head .seg") as HTMLElement).getBoundingClientRect().right),
+      }));
+      if (w === 1600) await rnd.screenshot({ path: join(OUT, "ui-64-builder-1600.png") });
+      if (m.title < 140 || Math.abs(m.editorRight - m.headRight) > 2) wideBad.push(`${w}px: titles ${Math.round(m.title)} px, editor ends ${m.editorRight}, head ${m.headRight}`);
+    }
+    await rnd.setViewportSize({ width: 1280, height: 900 });
+    check(wideBad.length === 0, `UI-64 builder outline on wide screens: ${wideBad.length === 0 ? "titles at least 140 px, editor ends with the head at 1280/1600/1920/2560" : wideBad.join("; ")}`);
     await rnd.click('.b-side .b-round:has-text("Film")');
     await rnd.waitForFunction(() => (document.getElementById("round-title") as HTMLInputElement | null)?.value === "Film", null, { timeout: 5000 });
     const errsBefore = problems.length;
