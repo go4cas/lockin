@@ -14,13 +14,14 @@ import { DEFAULT_INPUTS, checkReadability, deriveBrandTokens, assetUrl } from ".
 import { countdown } from "/static/shared/countdown.mjs";
 import { lockup, mark } from "/static/shared/mark.mjs";
 import { pairCard } from "../run/pairing.js";
+import { teamsTab, loadTeams } from "./teams.js";
 import { page as hostPage, setClient, ui as hostUi } from "../run/state.js";
 
 /** @typedef {import('../../../src/shared/formats').ThemeFile} ThemeFile */
 /** @typedef {import('../../../src/shared/formats').VenueFile} VenueFile */
 /** @typedef {import('../../../src/shared/formats').HoldingPanel} HoldingPanel */
 /** @typedef {import('../../../src/shared/formats').CountdownStyle} CountdownStyle */
-/** @typedef {"branding" | "holding" | "prizes" | "quizzes" | "displays"} Tab */
+/** @typedef {"branding" | "holding" | "prizes" | "quizzes" | "teams" | "displays"} Tab */
 
 /** @type {{ id: Tab, label: string }[]} */
 const TABS = [
@@ -28,6 +29,7 @@ const TABS = [
   { id: "holding", label: "Holding page" },
   { id: "prizes", label: "Default prizes" },
   { id: "quizzes", label: "Quiz defaults" },
+  { id: "teams", label: "Teams" },
   { id: "displays", label: "Displays" },
 ];
 
@@ -39,6 +41,7 @@ const PANELS = [
   { id: "install", label: "Put the quiz on your home screen" },
   { id: "poster", label: "Poster (your picture, or the Lock-In mark when there is none)" },
   { id: "prizes", label: "Prizes" },
+  { id: "fame", label: "Hall of fame (shows once a night has reached Quiz End)" },
 ];
 
 /** @type {{ id: CountdownStyle, label: string }[]} */
@@ -736,6 +739,7 @@ function allTabs() {
     <div hidden="${() => page.tab !== "holding"}">${holdingTab()}</div>
     <div hidden="${() => page.tab !== "prizes"}">${prizesTab()}</div>
     <div hidden="${() => page.tab !== "quizzes"}">${quizDefaultsTab()}</div>
+    <div hidden="${() => page.tab !== "teams"}">${teamsTab()}</div>
     <div hidden="${() => page.tab !== "displays"}">${displaysTab()}</div>`;
 }
 
@@ -768,6 +772,7 @@ setClient(hostClient);
 /** @param {Tab} id */
 function showTab(id) {
   page.tab = id;
+  if (id === "teams") loadTeams();
   ui.message = null;
   history.replaceState(null, "", "#" + id);
 }
@@ -793,7 +798,8 @@ if (main) {
   view(main);
 }
 
-window.addEventListener("hashchange", () => { page.tab = tabFromHash(); ui.message = null; });
+window.addEventListener("hashchange", () => { page.tab = tabFromHash(); ui.message = null; if (page.tab === "teams") loadTeams(); });
+if (page.tab === "teams") loadTeams();
 // Unsaved edits: the design system's dialog for links, the browser's prompt on reload (UI-16).
 /** @type {any} */ (window).LockIn.nav.guardUnsaved(() => themeDirty() || venueDirty());
 

@@ -10,6 +10,8 @@
 /** @typedef {import("../../src/shared/rules-api").AnswerValue} AnswerValue */
 
 export const STORAGE_KEY = "lockin.team";
+/** S-23: the team this phone played as at this venue, kept across nights: { key, name, teamId }. */
+export const REGULAR_KEY = "lockin.regular";
 /** Room codes: 4 letters from this set (TECH-SPEC 4). */
 export const ROOM_ALPHABET = "BCDFGHJKMNPQRSTVWXZ";
 /** Rejoin and move codes (TECH-SPEC 11.2, 11.3). */
@@ -78,6 +80,33 @@ export function saveTeam(storage, team) {
     else storage?.removeItem(STORAGE_KEY);
   } catch {
     // Private mode or storage full: the team still plays; it just cannot rejoin automatically.
+  }
+}
+
+/**
+ * The team this phone played as before (S-23), or null.
+ * @param {Storage | null | undefined} storage
+ * @returns {{ key: string; name: string; teamId: string } | null}
+ */
+export function loadRegular(storage) {
+  try {
+    const v = JSON.parse(storage?.getItem(REGULAR_KEY) ?? "null");
+    return v && typeof v.key === "string" && typeof v.name === "string" ? { key: v.key, name: v.name, teamId: typeof v.teamId === "string" ? v.teamId : "" } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {Storage | null | undefined} storage
+ * @param {{ key: string; name: string; teamId: string } | null} regular
+ */
+export function saveRegular(storage, regular) {
+  try {
+    if (regular) storage?.setItem(REGULAR_KEY, JSON.stringify(regular));
+    else storage?.removeItem(REGULAR_KEY);
+  } catch {
+    // Private mode or storage full: next week the team types its name again.
   }
 }
 

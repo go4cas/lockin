@@ -503,3 +503,15 @@ Chalkboard look on all three clients. Decisions and evidence:
   follows the venue colour; `how.js` writes this server's own address (`location.host`) into the
   `[data-address]` spots. No hosting or stack names on the page, on Cas's request.
 - No data or schema change: the page reads nothing from the server.
+
+## Returning teams and hall of fame (2026-11-29)
+
+- **Moved to MVP (Cas, 2026-11-29):** returning teams (S-23) and the hall of fame (H-21), for the pilot. The league (H-20) stays Launch. Members stay anonymous: no accounts (S-24 Later, S-25 Won't).
+- **Design Cas agreed:** the phone keeps a team key after joining and next night asks "Playing as <team> again?"; Venue settings has a Teams tab to rename, merge and retire teams; the lobby marks a new name that matches an earlier team and the host confirms with one tap ("Same team"); the hall of fame counts by team, not name.
+- **Storage (Cas, 2026-11-29):** a new SQLite table `venue_teams` and a `teams.venue_team_id` column (migration 002, TECH-SPEC 6.2a), not a plain file: phones and Quiz End write it during a night, next to the nights and results it links to. Nights saved before the migration are linked by team name once.
+- **What the hall of fame shows:** most wins, most nights played, recent winners (last 10). A night counts once it reaches Quiz End, as in History; a shared first place is a win for each team. On History, a Hall of fame tab; on the holding page, a "fame" panel (top 5 by wins, last 3 winners), skipped until a night has results.
+- **Ranking is fixed (Cas agreed, 2026-11-29):** wins, then fewer nights played, then the latest win. Points are not compared across nights (quizzes differ in length). A venue choice of ranking can come with the league (H-20).
+- **Details decided while building:** a team's name across nights is the name it last played under (a rename tonight renames it), unless the host renames it in the Teams tab; History keeps each night's own name. Retired teams keep their record in the hall of fame and can be brought back. A merge can't be undone, and is refused for two teams that played the same night or a team playing tonight. A venue file saved before this change keeps its own holding panel list, so the fame panel is off there until the host ticks it.
+- **Finding:** the engine reads venue settings at most every 2 s (`Engine.venue()` cache), so a night opened within 2 s of saving Venue settings uses the old ones. Pre-existing; the browser check waits 2.5 s.
+- **Checks:** `tests/night/roster.test.ts` (engine), `tests/night/roster-routes.test.ts` (API), `tests/server/db.test.ts` (migration and backfill), `tests/e2e/returning-teams-browser.ts` (real browser, in `tools/browser/checks.ts`).
+

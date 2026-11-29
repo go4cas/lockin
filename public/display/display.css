@@ -190,6 +190,16 @@ img.idle-mark.small { height: 14vh; }
 .prize .prize-pic { flex: none; width: 7vh; height: 7vh; object-fit: cover; border-radius: var(--radius-s); margin-right: 2vh; background: var(--smoke); }
 .prizes.big .prize .prize-pic { width: 12vh; height: 12vh; margin-right: 3vh; }
 .playing-for .prize .prize-pic { width: 5vh; height: 5vh; margin-right: 1.5vh; }
+/* Hall of fame panel (H-21): most wins beside the last winners. No flex gap (Chromium 86 baseline). */
+.fame-cols { display: flex; width: 100%; }
+.fame-cols > .col { flex: 1 1 0; min-width: 0; }
+.fame-cols > .col + .col { margin-left: 5vh; }
+.fame-list { list-style: none; margin: 0; padding: 0; counter-reset: fame; }
+.fame-list li { display: flex; align-items: baseline; font-size: var(--display-text-s); padding: 1.4vh 0; border-top: 1px solid var(--line); }
+.fame-list:not(.recent) li::before { counter-increment: fame; content: counter(fame); flex: none; width: 2.2em; font-family: var(--font-display); color: var(--venue); }
+.fame-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fame-n { flex: none; margin-left: 2vh; color: var(--venue); }
+.fame-date { flex: none; width: 5.5em; color: var(--ash); }
 
 /* ---- Round intro ------------------------------------------------------------ */
 .round-main { justify-content: center; }

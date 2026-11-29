@@ -233,3 +233,12 @@ td.move.up { color: var(--venue); }
 /* Prize pictures (UI-47): a small thumbnail and a picture button on each prize row. */
 .prize-rows .prize-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius-xs); background: var(--smoke); flex: none; }
 .prize-rows .file-btn { flex: none; }
+/* Returning teams (S-23): a regular's record, or "Same team as …?" with a one-tap confirm, under the name. */
+.team-hint { margin: 4px 0 0 40px; }
+.team-hint.likely { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--status-warning); }
+.team-hint.likely[hidden], .team-hint[hidden] { display: none; }
+/* Hall of fame (H-21) on the History page. */
+.fame-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.fame-grid[hidden] { display: none; }
+.history-tabs { align-self: flex-start; }
+.history-tabs button { flex: 0 0 auto; }

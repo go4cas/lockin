@@ -13,7 +13,7 @@ import {
 import type { EngineCommand, GuardReader } from "./guards.ts";
 import { markGroup, markTeam } from "./marking.ts";
 import { sdAsk, sdReveal, sdStart } from "./sudden-death.ts";
-import { joinPrecheck, newRoomCode, rejoinPrecheck, teamJoin, teamMoveCode, teamRejoin, teamRemove, teamRename, type JoinGuard, type MoveCodes } from "./teams.ts";
+import { joinPrecheck, newRoomCode, rejoinPrecheck, teamJoin, teamLink, teamMoveCode, teamRejoin, teamRemove, teamRename, type JoinGuard, type MoveCodes } from "./teams.ts";
 import { lockCmd, timerAdd, timerPause, timerResume, timerStart } from "./timer.ts";
 import { fail, type Actor, type TeamActor, type Work } from "./work.ts";
 
@@ -66,6 +66,7 @@ export const ENGINE_COMMANDS: { readonly [N in EngineCommand]: CommandSpec } = {
   "team.rename": { run: (w, _a, args) => teamRename(w, args) },
   "team.remove": { run: (w, _a, args) => teamRemove(w, args) },
   "team.moveCode": { run: (w, _a, args) => teamMoveCode(w, args) },
+  "team.link": { run: (w, _a, args) => teamLink(w, args) },
   "night.newRoomCode": { run: (w) => newRoomCode(w) },
   "team.join": {
     run: team(teamJoin),

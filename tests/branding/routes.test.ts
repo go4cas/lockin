@@ -212,7 +212,7 @@ describe("venue settings (5.4)", () => {
     try {
       const c = await t.signIn();
       expect(await (await t.fetch("/api/venue", { cookie: c })).json()).toEqual({
-        format: "lockin.venue/1", prizes: [], holding: { minutesBefore: 30, panels: ["countdown", "teams", "join", "install", "poster", "prizes"], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 },
+        format: "lockin.venue/1", prizes: [], holding: { minutesBefore: 30, panels: ["countdown", "teams", "join", "install", "poster", "prizes", "fame"], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 },
         quizDefaults: { rounds: 6, questionsPerRound: 5, settings: DEFAULT_QUIZ_SETTINGS },
       });
     } finally { await t.stop(); }

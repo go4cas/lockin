@@ -128,7 +128,7 @@ export interface VenueFile {
   prizes: Prize[];                             // default prizes for new nights; default []
   holding: {
     minutesBefore: number;                     // 0..120, default 30
-    panels: HoldingPanel[];                    // shown in this order; default all six
+    panels: HoldingPanel[];                    // shown in this order; default all seven
     panelSeconds: number;                      // 5..60, default 12: how long each panel stays up
     poster: string | null;                     // "assets/<file>" for the poster panel, JPEG/PNG/WebP <= 5 MB; null = the Lock-In mark
   };
@@ -148,7 +148,7 @@ export interface Prize { place: number; text: string; image?: string }   // plac
 
 /** A prize picture's reference: an upload in theme/assets (UI-47). */
 export const PRIZE_IMAGE = /^assets\/prize-[a-f0-9]{6,64}\.(jpg|png|webp)$/;
-export type HoldingPanel = "countdown" | "teams" | "join" | "install" | "poster" | "prizes";
+export type HoldingPanel = "countdown" | "teams" | "join" | "install" | "poster" | "prizes" | "fame";   // fame: hall of fame (H-21)
 
 // ---------------------------------------------------------------------------
 // Defaults and constants
@@ -169,7 +169,7 @@ export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
   closestScoring: "closest",
 };
 
-export const HOLDING_PANELS: readonly HoldingPanel[] = ["countdown", "teams", "join", "install", "poster", "prizes"];
+export const HOLDING_PANELS: readonly HoldingPanel[] = ["countdown", "teams", "join", "install", "poster", "prizes", "fame"];
 
 export function defaultTheme(): ThemeFile {
   return {

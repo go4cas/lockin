@@ -34,6 +34,8 @@ export const nav = reactive({ screen: "connecting" });
 
 export const ui = reactive({
   joinMode: /** @type {"join" | "rejoin"} */ ("join"),
+  /** S-23: the team this phone played as before, offered as "Playing as … again?"; null once declined. */
+  /** @type {{ key: string; name: string; teamId: string } | null} */ regular: L.loadRegular(storage()),
   name: "",
   room: path.roomCode,
   /** @type {{ code: string; message: string } | null} */ joinError: null,
@@ -155,6 +157,9 @@ function receive(view) {
     if (saved && saved.teamId === self.id && view.night && saved.nightId !== view.night.id) {
       L.saveTeam(storage(), { ...saved, nightId: view.night.id });
     }
+    // A rename by the quizmaster tonight is the name next week's "Playing as … again?" shows.
+    const reg = L.loadRegular(storage());
+    if (reg && reg.teamId === self.id && reg.name !== self.name) L.saveRegular(storage(), { ...reg, name: self.name });
     // After a reload or a rejoin, fill the boxes with what the server already holds.
     for (const a of view.answers) {
       if (ui.drafts[a.questionId] === undefined) ui.drafts[a.questionId] = L.draftOf(a.value);
@@ -190,10 +195,14 @@ function reloadTheme(/** @type {string} */ version) {
   if (link) link.setAttribute("href", `/theme.css?v=${encodeURIComponent(version)}`);
 }
 
-/** @param {{ teamId: string; token: string }} result */
+/** @param {{ teamId: string; token: string; teamKey?: string; team?: string }} result */
 function remember(result) {
   if (!result || typeof result.token !== "string") return;
   L.saveTeam(storage(), { nightId: page.view && page.view.night ? page.view.night.id : "", teamId: result.teamId, token: result.token });
+  // S-23: a new team's key for next time; a returning team keeps the key it has.
+  const prev = L.loadRegular(storage());
+  if (typeof result.teamKey === "string") L.saveRegular(storage(), { key: result.teamKey, name: result.team ?? "", teamId: result.teamId });
+  else if (prev && typeof result.team === "string" && ui.regular && ui.regular.key === prev.key) L.saveRegular(storage(), { ...prev, name: result.team, teamId: result.teamId });
 }
 
 /** Leaves /j/… or /m/… in the address bar once it has done its job, so a reload goes to "/". */
@@ -222,6 +231,37 @@ export function join() {
     (r) => { ui.joining = false; remember(r); forgetPath(); },
     (/** @type {CommandError} */ e) => { ui.joining = false; ui.joinError = errorOf(e); },
   );
+}
+
+/** S-23: "Yes, that's us": join as the team this phone played as before. */
+export function joinAsRegular() {
+  if (ui.joining || !ui.regular) return;
+  const room = L.cleanCode(ui.room, L.ROOM_ALPHABET, 4);
+  if (room.length !== 4) { ui.joinError = { code: "room_code", message: "The room code has 4 letters. It's on the TV." }; return; }
+  ui.joining = true;
+  ui.joinError = null;
+  const joinKey = path.joinKey && room === path.roomCode ? path.joinKey : "";
+  const teamKey = ui.regular.key;
+  client.cmd("team.join", joinKey ? { roomCode: room, teamKey, joinKey } : { roomCode: room, teamKey }).then(
+    (r) => { ui.joining = false; remember(r); forgetPath(); },
+    (/** @type {CommandError} */ e) => {
+      ui.joining = false;
+      const err = errorOf(e);
+      if (err.code === "unknown_team") {
+        // Retired or merged away on the quizmaster's list: forget it and join by name.
+        L.saveRegular(storage(), null);
+        ui.name = ui.regular ? ui.regular.name : ui.name;
+        ui.regular = null;
+      }
+      ui.joinError = err;
+    },
+  );
+}
+
+/** S-23: "No, we're a new team": the name form, with the old name to edit. The key is replaced if they join. */
+export function notRegular() {
+  ui.regular = null;
+  ui.joinError = null;
 }
 
 export function rejoin() {

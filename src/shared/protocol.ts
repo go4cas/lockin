@@ -45,7 +45,7 @@ export type CommandName =
   | "timer.start" | "timer.pause" | "timer.resume" | "timer.add" | "lock"
   | "mark.group" | "mark.team" | "reveal.start" | "reveal.next" | "leaderboard.show"
   | "sd.start" | "sd.ask" | "sd.reveal" | "final.show"
-  | "team.rename" | "team.remove" | "team.moveCode" | "night.newRoomCode"
+  | "team.rename" | "team.remove" | "team.moveCode" | "team.link" | "night.newRoomCode"
   | "display.pair" | "display.unpair" | "display.unpairAll"
   | "team.join" | "team.rejoin" | "joker.play" | "answer.submit";
 
@@ -62,7 +62,7 @@ export const COMMANDS = {
   "mark.group": { by: "host" }, "mark.team": { by: "host" },
   "reveal.start": { by: "host" }, "reveal.next": { by: "host" }, "leaderboard.show": { by: "host" },
   "sd.start": { by: "host" }, "sd.ask": { by: "host" }, "sd.reveal": { by: "host" }, "final.show": { by: "host" },
-  "team.rename": { by: "host" }, "team.remove": { by: "host" }, "team.moveCode": { by: "host" }, "night.newRoomCode": { by: "host" },
+  "team.rename": { by: "host" }, "team.remove": { by: "host" }, "team.moveCode": { by: "host" }, "team.link": { by: "host" }, "night.newRoomCode": { by: "host" },
   "display.pair": { by: "host" }, "display.unpair": { by: "host" }, "display.unpairAll": { by: "host" },
   "team.join": { by: "team" }, "team.rejoin": { by: "team" }, "joker.play": { by: "team" }, "answer.submit": { by: "team" },
 } as const satisfies Record<CommandName, { by: "host" | "team" }>;
@@ -106,11 +106,14 @@ export interface CommandArgs {
   "team.rename": { teamId: string; name: string };
   "team.remove": { teamId: string };
   "team.moveCode": { teamId: string };
+  /** S-23: the lobby's "Same team": this new team is the earlier venue team `venueTeamId` (from HostTeam.likely). */
+  "team.link": { teamId: string; venueTeamId: string };
   "night.newRoomCode": None;
   "display.pair": { code: string };
   "display.unpair": { id: string };
   "display.unpairAll": None;
-  "team.join": { roomCode: string; name: string; joinKey?: string };
+  /** S-23: a phone that played here before sends its teamKey instead of a name ("Playing as … again?"). */
+  "team.join": { roomCode: string; name: string; joinKey?: string } | { roomCode: string; teamKey: string; joinKey?: string };
   "team.rejoin": { code: string };
   "joker.play": { round: number };
   "answer.submit": { questionId: string; value: AnswerValue };
@@ -144,11 +147,13 @@ export interface CommandResults {
   "team.rename": undefined;
   "team.remove": undefined;
   "team.moveCode": { code: string; url: string };
+  "team.link": undefined;
   "night.newRoomCode": { roomCode: string };
   "display.pair": { paired: number; ip: string; connectedFor: number; id: string };
   "display.unpair": { paired: number };
   "display.unpairAll": { unpaired: number };
-  "team.join": { teamId: string; token: string; nightId: string };
+  /** teamKey: a new team's key for next time (S-23), absent when the phone joined with its key. team: the name it plays under. */
+  "team.join": { teamId: string; token: string; nightId: string; teamKey?: string; team: string };
   "team.rejoin": { teamId: string; token: string; nightId: string };
   "joker.play": undefined;
   "answer.submit": { receivedAt: number | null };
@@ -170,7 +175,7 @@ export type ErrorCode =
   | "not_allowed"      // wrong role
   | "wrong_phase" | "bad_args" | "not_found"
   | "room_code" | "name_taken" | "team_has_phone" | "joining_closed" | "night_full"
-  | "bad_code" | "too_many_tries"
+  | "bad_code" | "too_many_tries" | "unknown_team"
   | "too_late" | "question_closed"
   | "joker_used" | "joker_off" | "joker_wrong_round"
   | "quiz_not_ready" | "night_open" | "marks_pending" | "no_teams"
@@ -195,6 +200,7 @@ export interface NightInfo {
   holdingSeconds: number;          // each holding panel's time on screen (venue holding.panelSeconds)
   poster: string | null;           // URL of the venue's poster, or null for the Lock-In mark
   prizes: PrizeInfo[];
+  fame: FameSummary | null;        // H-21: the hall of fame panel, in the lobby when the venue shows it; null otherwise or before any night reached Quiz End
   roundCount: number;
   round: RoundInfo | null;         // current or upcoming round; null in lobby and ended
   joker: boolean;                  // quiz has the joker on
@@ -309,6 +315,10 @@ export interface HostTeam extends TeamChip {
   jokerRound: number | null;
   answeredCurrent: boolean;
   total: number;
+  /** S-23: the team has played here before (it joined with its phone's team key, or the host confirmed it). */
+  regular: { nights: number; wins: number } | null;
+  /** S-23: a new team whose name matches an earlier team: the lobby offers "Same team" (team.link). */
+  likely: { venueTeamId: string; name: string; nights: number; lastPlayedAt: number | null } | null;
 }
 export interface QuestionHost extends QuestionPublic {
   answer: AnswerSpec;              // the full answer (H-08)
@@ -379,4 +389,31 @@ export interface HistoryDetail {
   standings: (StandingRow & { name: string })[];
   rounds: { index: number; title: string; questions: { id: string; number: number; text: string; answerText: string }[] }[]; // index -1, title "Deadlock": sudden-death questions asked, numbered 1.. in the order asked (agreed with B1)
   answers: { teamId: string; questionId: string; display: string; mark: "correct" | "wrong" | "pending"; noAnswer?: true }[]; // no row = no record; noAnswer = a record with no answer sent, display "" (LI-006)
+}
+
+// Returning teams and the hall of fame (S-23, H-21; Cas 2026-11-29). Host API:
+// GET /api/teams, POST /api/teams/:id { name } | { retired }, POST /api/teams/merge { from, into },
+// GET /api/hall-of-fame.
+
+/** One team in the Teams tab of Venue settings. Nights and wins count nights that reached Quiz End. */
+export interface VenueTeamInfo {
+  id: string; name: string; nights: number; wins: number;
+  firstSeenAt: number; lastPlayedAt: number | null;
+  retired: boolean;
+  tonight: boolean;                // in the open night: can't be merged until it closes
+}
+export interface VenueTeamList { teams: VenueTeamInfo[] }
+
+export interface FameRow { teamId: string; name: string; wins: number; nights: number; lastPlayedAt: number | null; lastWonAt: number | null }
+/** GET /api/hall-of-fame. Top 10 of each list; a shared first place is a win for each team in it. */
+export interface FameBoard {
+  nights: number;                  // nights that reached Quiz End
+  mostWins: FameRow[];             // teams with a win: most wins, then fewer nights, then latest win
+  mostNights: FameRow[];           // most nights played, then most wins
+  recent: { nightId: string; date: number; quizTitle: string; winners: string[] }[];   // newest first
+}
+/** The holding page's hall of fame panel: top 5 by wins and the last 3 nights' winners. */
+export interface FameSummary {
+  mostWins: { name: string; wins: number }[];
+  recent: { date: number; winners: string[] }[];
 }
