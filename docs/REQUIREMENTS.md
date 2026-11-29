@@ -553,7 +553,7 @@ As a room, I want the standings after every round, so that the race stays exciti
 Done when:
 - The display shows every team's position, name, colour, total and that round's score, with a joker mark on teams whose joker was this round.
 - Positions are revealed from the bottom up.
-- It shows a `lead_change`, `big_climb` or `close_race` line when that applies (one line per leaderboard).
+- It shows one commentary line when a moment applies (T-23: lead change, close race, runaway leader, big climb and the rest in `docs/COPY.md`).
 - Up to 20 teams fit on one screen and are readable from the back of the room; 21 to 30 teams still show, by paging or a smaller size.
 
 ### T-07 Halftime (MVP · B)
@@ -603,7 +603,7 @@ Done when:
 | T-20 | League table screen (the hall of fame panel on the holding page is MVP, H-21) | Launch | B, N5 |
 | T-21 | Sound and video playback on the display (with H-24, H-25) | MVP (moved from Launch by Cas, 2026-11-29) | B, N3, C |
 | T-22 | Interaction on the display (remote control input) | Won't | N3 |
-| T-23 | Leaderboard commentary from rules, no AI: the server spots moments on the leaderboard (a runaway leader, two teams neck and neck, a team climbing fast, last place, and similar) and each moment shows a random line from its own pool in `assets/copy.en.json`, like S-10. Works offline. Shown on the display; whether phones show it too is still open (Cas, 2026-11-29) | Launch | C |
+| T-23 | Leaderboard commentary from rules, no AI: the server spots moments on the leaderboard (a runaway leader, two teams neck and neck, a team climbing fast, last place, and similar) and each moment shows a random line from its own pool in `assets/copy.en.json`, like S-10. Works offline. Shown on the display only, never on phones (Cas, 2026-11-29). Moments and pools: `docs/COPY.md` | Launch | C |
 | T-24 | AI leaderboard commentary: AI writes fresh lines for the T-23 moments using the real team names and scores. The host can switch it off; lines are moderated so nothing rude reaches the pub screen, and the T-23 pools are the fallback. Same conditions as H-32 and H-33 (optional, needs internet and an API key kept out of the repo) (Cas, 2026-11-29) | Launch | C |
 
 ---

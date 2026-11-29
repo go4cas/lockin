@@ -391,8 +391,8 @@ Unknown panel names are ignored, so more panels can be added later (H-17). A ven
 ### 5.5 Copy pools
 
 - The default pools are `assets/copy.en.json` (embedded in the binary). The theme's `copy` replaces or adds to any pool by key.
-- The engine asks for lines by **pool key**. Keys used by the engine (Design's copy review, `docs/COPY.md`): `lobby`, `team_joined`, `round_start`, `last_seconds`, `locked`, `all_locked`, `no_answer`, `joker_played`, `reveal`, `lead_change`, `lead_change_shared` (joint new leaders, `{team}` names them all), `big_climb`, `close_race`, `halftime`, `tie_breaker`, `sudden_death`, `sudden_death_again` (everyone right or everyone wrong, next question follows), `sudden_death_won` (`{team}` took the place), `sudden_death_shared` (still tied after the maximum), `winner`, `winner_shared` (`{team}` is the names joined as "A, B and C"), `last_place`, `goodbye`. The old `tiebreak` pool is gone. A missing pool gives no line (the screen shows without one).
-- **Selection rules:** a line containing `{n}` is skipped when `n < 2`. A leaderboard shows at most one line, chosen in this order: `tie_breaker` (only when the tie breaker decided 1st place), `lead_change` (1st place changed hands), `close_race` (top two within 1 point), `big_climb` (a team rose 3 or more places since the last leaderboard).
+- The engine asks for lines by **pool key**. Keys used by the engine (Design's copy review, `docs/COPY.md`): `lobby`, `team_joined`, `round_start`, `last_seconds`, `locked`, `all_locked`, `no_answer`, `joker_played`, `reveal`, `lead_change`, `lead_change_shared` (joint new leaders, `{team}` names them all), `big_climb`, `close_race`, `three_way`, `runaway_leader`, `final_round`, `round_best`, `big_drop`, `wooden_spoon` (the T-23 leaderboard moments), `halftime`, `tie_breaker`, `sudden_death`, `sudden_death_again` (everyone right or everyone wrong, next question follows), `sudden_death_won` (`{team}` took the place), `sudden_death_shared` (still tied after the maximum), `winner`, `winner_shared` (`{team}` is the names joined as "A, B and C"), `last_place`, `goodbye`. The old `tiebreak` pool is gone. A missing pool gives no line (the screen shows without one).
+- **Selection rules:** a line containing `{n}` is skipped when `n < 2`. A leaderboard shows at most one line (T-23), from the first moment that has a line, in this order: `tie_breaker`, `lead_change` (or `lead_change_shared`), `final_round`, `three_way`, `close_race`, `runaway_leader`, `big_climb`, `round_best`, `big_drop`, `wooden_spoon`. The kind shown on the previous leaderboard goes last unless it is news (`tie_breaker`, a lead change, `final_round`). The rules live in `src/server/night/commentary.ts`; thresholds are in `docs/COPY.md`. With no moment the leaderboard has no line. The leaderboard line is for the display only: team views always carry `lines.leaderboard: null` (Cas, 2026-11-29). `rules.leaderboardLine` (section 8) stays in the contract but the engine no longer uses it.
 - Lines are picked on the server (B4's `CopyPicker`, section 8.6), so the display and phones agree and "never the same line twice in a row" holds per pool for the whole night.
 
 ---
@@ -638,6 +638,9 @@ interface EngineState {
   // The clip on the display (H-24, H-25). Playing: at positionMs at server time `at`; paused: held at
   // positionMs. Dropped after every change once its question locks or leaves the display. Absent on older nights.
   clip?: { questionId: string; state: "playing" | "paused"; positionMs: number; at: number } | null;
+  // T-23: the moment behind the current leaderboard line (5.5), kept so the next leaderboard can
+  // avoid the same kind, and for T-24 AI lines. Absent on older nights and before the first leaderboard.
+  leaderboardMoment?: { key: string; teamIds: string[]; n?: number } | null;
 }
 ```
 
@@ -676,7 +679,7 @@ export interface Rules {
   resolveSuddenDeath(teamIds: string[], rightIds: string[]):
     { winner: string | null; remaining: string[] };
   leaderboardLine(before: StandingRow[] | null, after: StandingRow[]):
-    "tie_breaker" | "lead_change" | "close_race" | "big_climb" | null;   // priority order in 5.5
+    "tie_breaker" | "lead_change" | "close_race" | "big_climb" | null;   // kept in the contract; the engine uses the T-23 moments in 5.5 instead
 }
 
 export interface AnswerGroup {
@@ -1049,7 +1052,7 @@ export interface HostView extends Common {
 
 ### 10.4 Lines and flashes
 
-- **Lines** are copy lines tied to the screen the room is looking at. The engine picks a new line when a screen starts (for example `lines.locked` when a question locks: from `all_locked` if every team answered, else from `locked`) and keeps it while that screen is up, so a reconnecting display shows the same line. `lines.question` holds the `round_start` line until the first question, then the `last_seconds` line in the last 10 s. `lines.leaderboard` comes from `leaderboardLine` (priority in 5.5). `lines.lobby` is renewed every 45 s while in the lobby.
+- **Lines** are copy lines tied to the screen the room is looking at. The engine picks a new line when a screen starts (for example `lines.locked` when a question locks: from `all_locked` if every team answered, else from `locked`) and keeps it while that screen is up, so a reconnecting display shows the same line. `lines.question` holds the `round_start` line until the first question, then the `last_seconds` line in the last 10 s. `lines.leaderboard` comes from the T-23 leaderboard moments (5.5) and is null in team views. `lines.lobby` is renewed every 45 s while in the lobby.
 - **Flashes** are short events: `{ id: number; key: "team_joined" | "joker_played" | "no_answer"; line: string; teamId: string | null; at: number }`. A client shows a flash once when its `id` is new and drops it after 6 s. A `no_answer` flash is only in the view of the team concerned.
 
 ### 10.5 Command acknowledgements
