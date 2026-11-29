@@ -172,6 +172,7 @@ td.move.up { color: var(--venue); }
 .quiz-opt.not-ready { cursor: default; }
 .quiz-opt .q-title { font-weight: 600; font-size: var(--host-text-title); }
 .quiz-opt .problems { grid-column: 2 / -1; color: var(--status-warning); }
+.date-note { margin: 10px 14px 0; }
 
 .team-head { display: flex; align-items: center; gap: 10px; font-size: 20px; }
 .move { display: flex; gap: 20px; align-items: center; }

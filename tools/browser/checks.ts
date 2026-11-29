@@ -21,7 +21,9 @@
 //    waits (and still waits after a reload), Let in, Turn away, and a team still waiting at Quiz Start.
 // 7. tests/e2e/console-controls-browser.ts: the Run night "display connected" pill, the
 //    Displays dialog mid-quiz, and changing the host password from the console.
-// 8. tests/display/stress.cjs on the fixture server: 400 random phase changes per seed.
+// 8. tests/e2e/quiz-dates-browser.ts: a quiz's planned date in the builder, and the Quizzes
+//    list's Date and Last run columns and its Any date / Upcoming / Past filter.
+// 9. tests/display/stress.cjs on the fixture server: 400 random phase changes per seed.
 // Each fails on page errors, console errors, failed requests or a stuck screen. Screenshots
 // go to outDir. These are integration checks; physical phone and TV sign-off stays a
 // separate release task, and the screenshot harnesses (tests/phone/tools/render.cjs,
@@ -53,6 +55,7 @@ results.push(["returning teams", await step("returning teams", ["bun", "tests/e2
 results.push(["paper teams", await step("paper teams", ["bun", "tests/e2e/paper-browser.ts", join(OUT, "paper")])]);
 results.push(["host approval", await step("host approval", ["bun", "tests/e2e/approval-browser.ts", join(OUT, "approval")])]);
 results.push(["console controls", await step("console controls", ["bun", "tests/e2e/console-controls-browser.ts", join(OUT, "console-controls")])]);
+results.push(["quiz dates", await step("quiz dates", ["bun", "tests/e2e/quiz-dates-browser.ts", join(OUT, "quiz-dates")])]);
 
 const port = 18500 + Math.floor(Math.random() * 1000);
 const fixtures = await startFixtureServer(port, () => {});

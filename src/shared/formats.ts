@@ -11,6 +11,7 @@ export interface QuizFile {
   format: "lockin.quiz/1";
   id: string;                      // equals the folder name
   title: string;                   // 1..80 chars
+  date?: string;                   // optional planned night, a local calendar date "YYYY-MM-DD"
   updatedAt: string;               // ISO 8601, set by the server on every save
   settings: QuizSettings;
   rounds: Round[];                 // 1..20
@@ -90,6 +91,7 @@ export interface QuizDraft {
   format: "lockin.quiz/1";
   id: string;
   title: string;
+  date?: string;
   updatedAt: string;
   settings: QuizSettings;
   rounds: DraftRound[];
@@ -249,6 +251,19 @@ export interface ValidateQuizOptions {
 export const ROUND_ID = /^r-[a-z0-9]{8}$/;
 export const QUESTION_ID = /^q-[a-z0-9]{8}$/;
 export const QUIZ_ID = /^[a-z0-9-]{1,60}$/;
+
+/**
+ * A quiz's planned date (optional): a real calendar date written "YYYY-MM-DD", with no time
+ * or time zone, because it is the pub's local date. The library sorts quizzes into Upcoming
+ * and Past with it.
+ */
+export function isQuizDate(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split("-").map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return y >= 2000 && t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+export const QUIZ_DATE_PROBLEM = "The quiz's date must be a real date written like 2026-12-05.";
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 /** A media or asset file name inside a quiz's or theme's folder. */
@@ -359,6 +374,8 @@ export function validateQuiz(json: unknown, opts: ValidateQuizOptions = {}): Qui
   if (typeof title !== "string" || title.trim() === "") add("title", "The quiz has no title.");
   else if (len(title) > QUIZ_LIMITS.titleChars) add("title", `The quiz title is longer than ${QUIZ_LIMITS.titleChars} characters.`);
 
+  if (json.date !== undefined && !isQuizDate(json.date)) add("date", QUIZ_DATE_PROBLEM);
+
   const updatedAt = json.updatedAt;
   if (typeof updatedAt !== "string" || Number.isNaN(Date.parse(updatedAt))) add("updatedAt", "The quiz's saved time is missing or not a date.");
 
@@ -403,6 +420,7 @@ export function validateQuiz(json: unknown, opts: ValidateQuizOptions = {}): Qui
       format: QUIZ_FORMAT,
       id: id as string,
       title: title as string,
+      ...(json.date !== undefined ? { date: json.date as string } : {}),
       updatedAt: updatedAt as string,
       settings,
       rounds,

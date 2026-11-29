@@ -2,14 +2,14 @@
 // Idle (open a night) and lobby screens (H-05, H-06, H-15, H-17 on the console).
 import { html, reactive } from "/vendor/arrow/index.mjs";
 import { loading, spinner } from "../loading.js";
-import { cleanPrizes, hhmm, ordinal, plannedFromInput, plural, prizeRowsFrom } from "./logic.js";
+import { cleanPrizes, dayLabel, hhmm, localDay, ordinal, pickOpenQuiz, plannedFromInput, plural, prizeRowsFrom } from "./logic.js";
 import { closeDialog, enabled, getJson, openDialog, page, send, serverNow, ui } from "./state.js";
 import { lobbyTeams, waitingCard } from "./teams.js";
 import { dialogFrame, pool } from "./ui.js";
 import { pairCard } from "./pairing.js";
 import { paperEnter } from "./paper.js";
 
-/** @typedef {{ id: string, title: string, rounds: number, questions: number, updatedAt: number, ready: boolean, problems: { path: string, message: string }[] }} QuizRow */
+/** @typedef {{ id: string, title: string, rounds: number, questions: number, updatedAt: number, ready: boolean, problems: { path: string, message: string }[], date?: string | null }} QuizRow */
 
 // ---- Idle: open a night ----------------------------------------------------
 
@@ -34,10 +34,9 @@ async function loadLibrary() {
     ]);
     open.quizzes = (lib && lib.quizzes) || [];
     // The Library's "Open a night" links here with ?quiz=<id> (B3); preselect it when it is ready.
+    // Otherwise the quiz planned for today, so tonight's quiz is already picked.
     const asked = new URLSearchParams(location.search).get("quiz");
-    const wanted = open.quizzes.find((q) => q.ready && q.id === asked);
-    const firstReady = open.quizzes.find((q) => q.ready);
-    if (!open.quizId) open.quizId = wanted ? wanted.id : firstReady ? firstReady.id : "";
+    if (!open.quizId) open.quizId = pickOpenQuiz(open.quizzes, asked, localDay());
     if (!loadedOnce && venue && Array.isArray(venue.prizes)) {
       open.prizes = prizeRowsFrom(venue.prizes);
     }
@@ -52,6 +51,13 @@ async function loadLibrary() {
 /** Each time the console comes to the Open a night screen. */
 export function idleEnter() {
   loadLibrary();
+}
+
+/** A note when the picked quiz is planned for another day, else "". */
+function pickedOtherDay() {
+  const q = open.quizzes.find((x) => x.id === open.quizId);
+  if (!q || !q.date || q.date === localDay()) return "";
+  return `This quiz is planned for ${dayLabel(q.date)}, not today. You can still run it tonight.`;
 }
 
 export function idleScreen() {
@@ -76,10 +82,11 @@ export function idleScreen() {
             <input type="radio" name="quiz" value="${() => q()?.id || ""}" checked="${() => !!q() && open.quizId === q()?.id}" disabled="${() => !q()?.ready}"
               @change="${() => { const x = q(); if (x) open.quizId = x.id; }}">
             <span class="q-title">${() => q()?.title || ""}</span>
-            <span class="muted s">${() => `${plural(q()?.rounds ?? 0, "round")} · ${plural(q()?.questions ?? 0, "question")}`}</span>
+            <span class="muted s">${() => `${plural(q()?.rounds ?? 0, "round")} · ${plural(q()?.questions ?? 0, "question")}${q()?.date ? ` · ${dayLabel(/** @type {string} */ (q()?.date))}` : ""}`}</span>
             <span class="pill ok" hidden="${() => !q()?.ready}"><i></i>Ready</span><span class="pill warn" hidden="${() => !!q()?.ready}"><i></i>Not ready</span>
             <span class="problems s" hidden="${() => !!q()?.ready}">${() => (q()?.problems || []).slice(0, 2).map((p) => p.message).join(" ")}</span>
           </label></li>`)}</ul>
+        <p class="muted s date-note" hidden="${() => !pickedOtherDay()}">${() => pickedOtherDay()}</p>
       </section>
       <div class="two">
         <section class="card">

@@ -636,6 +636,18 @@ Cas picked three console items: change the password in the console, a "display c
 - **Schema:** `teams.waiting` (migration 004, TECH-SPEC 6.2c). New host commands `team.accept`, `team.decline`; bye reason `declined`; `HostView.waiting`, `HostView.joinApproval`, `TeamSelf.waiting` (TECH-SPEC 7.2, 10.3, 11.2b). Security log: `team_waiting`, `team_accepted`, `team_declined`.
 - **Checks:** `tests/night/approval.test.ts` (engine), `tests/server/db.test.ts` (migration), `tests/night/command-matrix.test.ts` (guards, fixtures rewritten for the two lobby commands), `tests/phone/logic.test.ts` with the new `team/lobby-waiting` fixture, `tests/e2e/approval-browser.ts` (real browser, in `tools/browser/checks.ts`).
 
+## Quiz dates and last run (2026-11-29)
+
+Cas asked for "Last used" in the Quizzes list, plus a date on each quiz so the list shows past and future quizzes.
+
+- **Quiz file:** `date?: "YYYY-MM-DD"`, after `title` (TECH-SPEC 5.2, `isQuizDate` in `src/shared/formats.ts`). A local calendar date with no time or time zone, since it is the pub's own date. Optional, so every existing quiz file stays valid with no migration. The builder sends `""` when the field is cleared and the server drops it. A date that is not a real day (`2026-02-30`, `5 Dec`) is refused on save (`400 invalid_quiz`, path `date`); a hand-edited bad one makes the quiz not ready and the list shows no date. A night's snapshot carries the date along unchanged.
+- **Duplicate leaves the date behind** (decided while building): a copy is usually for another night.
+- **Last run** comes from the database, not the quiz file: `MAX(started_at)` and `COUNT(*)` from `nights` per `quiz_id`, counting only nights that reached Quiz Start (one opened and closed in the lobby is not a run). Read in `services.ts` and passed to the store as `runs()`. No schema change: `nights.started_at` already existed. `GET /api/quizzes` adds `date`, `lastRun`, `runs`, `inUse` (TECH-SPEC 9.2).
+- **What "Upcoming" and "Past" mean** (decided while building): Upcoming = the planned date is today or later (the browser's local day), soonest first. Past = the planned date has gone, or the quiz has no date but has been run, most recent first. A quiz with no date that was never run shows under Any date only. A quiz reused with a new future date is Upcoming even though it ran before.
+- **Library:** a "Date" filter (Any date / Upcoming / Past) beside All / Ready / Needs work, and Date and Last run columns ("Today", "Sun 6 Dec"; "Nov 26 · 2 nights", "Running now", "Never"). Below 768 px the two columns fold into a line under the title. Rows are reordered for Upcoming and Past (keyed rows, no Arrow errors in Chromium).
+- **Run night, Open a night (Cas asked, 2026-11-29):** the planned start there is a time of day for tonight, so a quiz's date can't fill it. Instead the picker selects the ready quiz planned for today first (after the Library's `?quiz=`; `pickOpenQuiz` in `public/host/run/logic.js`), shows each quiz's date ("Today", "Sun, Dec 6"), and says so when the picked quiz is planned for another day (it can still be run).
+- **Checks:** `tests/quizzes/api.test.ts` (save, clear, field order, bad dates, hand-edited date, duplicate, last run and run count, in use), `tests/quizzes/page-helpers.test.ts` (`whenGroup`, labels) and `tests/e2e/quiz-dates-browser.ts` in `tools/browser/checks.ts` (builder sets and clears a date, library columns, filters and order, phone width, Open a night picks today's quiz and notes another day's), `pickOpenQuiz` in `tests/host-run/logic.test.ts`.
+
 ## Bonus points and clip replay (2026-11-29)
 
 - **Decisions (Cas, 2026-11-29):** H-28 bonus points moved from Later to MVP. The joker keeps
