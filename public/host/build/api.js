@@ -91,6 +91,48 @@ export async function uploadImage(id, questionId, file, name) {
   return (await call("POST", `/api/quizzes/${encodeURIComponent(id)}/media`, form)).file;
 }
 
+/**
+ * What each clip kind may be (mirrors MEDIA_RULES in src/shared/formats.ts; Cas, 2026-11-29).
+ * The server checks the file's first bytes; these give a quick answer before a long upload.
+ */
+export const CLIP_RULES = {
+  audio: { maxBytes: 10 * 1024 * 1024, accept: "audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/wav,audio/x-wav,.mp3,.m4a,.ogg,.oga,.wav",
+    exts: ["mp3", "m4a", "ogg", "oga", "wav"], label: "sound clip", formats: "an MP3, M4A, OGG or WAV sound file" },
+  video: { maxBytes: 50 * 1024 * 1024, accept: "video/mp4,video/webm,.mp4,.m4v,.webm",
+    exts: ["mp4", "m4v", "webm"], label: "video clip", formats: "an MP4 or WebM video" },
+};
+
+/**
+ * Checks a picked clip before it is uploaded: the file type by its name and the size.
+ * @param {"audio" | "video"} kind
+ * @param {File} file
+ * @returns {string} a problem to show, or "" if it may be uploaded
+ */
+export function clipProblem(kind, file) {
+  const r = CLIP_RULES[kind];
+  const ext = (/\.([a-z0-9]+)$/i.exec(file.name)?.[1] || "").toLowerCase();
+  const typeOk = file.type ? file.type.startsWith(kind === "audio" ? "audio/" : "video/") : false;
+  if (!typeOk && !r.exts.includes(ext)) return `That file is not ${r.formats}.`;
+  if (file.size > r.maxBytes) return `That ${r.label} is over ${r.maxBytes / (1024 * 1024)} MB. Try a shorter or smaller one.`;
+  return "";
+}
+
+/**
+ * Uploads a clip for a question (H-24, H-25).
+ * @param {string} id
+ * @param {string} questionId
+ * @param {"audio" | "video"} kind
+ * @param {File} file
+ * @returns {Promise<string>} the stored file name
+ */
+export async function uploadClip(id, questionId, kind, file) {
+  const form = new FormData();
+  form.set("questionId", questionId);
+  form.set("kind", kind);
+  form.set("file", file, file.name || (kind === "audio" ? "clip.mp3" : "clip.mp4"));
+  return (await call("POST", `/api/quizzes/${encodeURIComponent(id)}/media`, form)).file;
+}
+
 /** "Today, 14:02", "Yesterday", "20 Nov" or "20 Nov 2025". @param {string} iso */
 export function whenEdited(iso) {
   const d = new Date(iso);

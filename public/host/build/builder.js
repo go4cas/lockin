@@ -3,7 +3,7 @@
 // a watch() on it drives the debounced autosave (TECH-SPEC 3.4, B3).
 import { html, nextTick, reactive, watch } from "/vendor/arrow/index.mjs";
 import { loading, spinner } from "../loading.js";
-import { ApiError, getQuiz, isOffline, groupProblems, readinessLabel, saveQuiz, uploadImage } from "./api.js";
+import { ApiError, getQuiz, isOffline, groupProblems, readinessLabel, saveQuiz, uploadImage, CLIP_RULES, clipProblem, uploadClip } from "./api.js";
 import { prepareImage } from "./image.js";
 
 /** @typedef {import("./api.js").QuizDraft} QuizDraft */
@@ -73,7 +73,8 @@ export function mountBuilder(root, quizId) {
     sel: /** @type {Selection} */ ({ kind: "rounds", id: "" }),
     /** the "also accept" field being typed */
     accept: "",
-    uploading: false,
+    /** what is uploading: false, "image", "audio" or "video" */
+    uploading: /** @type {false | string} */ (false),
     uploadError: "",
   });
   /** Earlier answers per question and type, so switching type and back keeps what was typed. */
@@ -275,12 +276,32 @@ export function mountBuilder(root, quizId) {
     input.value = "";
     if (!file) return;
     ui.uploadError = "";
-    ui.uploading = true;
+    ui.uploading = "image";
     try {
       const img = await prepareImage(file);
       const name = await uploadImage(d().id, q.id, img.blob, img.name);
       const alt = q.media && q.media.alt;
       q.media = alt ? { kind: "image", file: name, alt } : { kind: "image", file: name };
+    } catch (err) {
+      ui.uploadError = err instanceof Error ? err.message : String(err);
+    } finally {
+      ui.uploading = false;
+    }
+  }
+
+  /** @param {Question} q @param {"audio" | "video"} kind @param {Event} e */
+  async function pickClip(q, kind, e) {
+    const input = /** @type {HTMLInputElement} */ (e.target);
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    ui.uploadError = clipProblem(kind, file);
+    if (ui.uploadError) return;
+    ui.uploading = kind;
+    try {
+      const name = await uploadClip(d().id, q.id, kind, file);
+      const alt = q.media && q.media.alt;
+      q.media = alt ? { kind, file: name, alt } : { kind, file: name };
     } catch (err) {
       ui.uploadError = err instanceof Error ? err.message : String(err);
     } finally {
@@ -602,25 +623,57 @@ export function mountBuilder(root, quizId) {
   };
 
   /** @param {Question} q */
+  const mediaUrl = (q) => (q.media ? `/media/quiz/${encodeURIComponent(d().id)}/${encodeURIComponent(q.media.file)}` : "");
+  /** @param {Question} q */
+  const isClip = (q) => !!q.media && (q.media.kind === "audio" || q.media.kind === "video");
+  /** @param {Question} q @param {string} v */
+  const setAlt = (q, v) => { if (q.media) { const { kind, file } = q.media; q.media = v ? { kind, file, alt: v } : { kind, file }; } };
+  /** @param {Question} q @param {"audio" | "video"} kind @param {string} label */
+  const clipButton = (q, kind, label) => html`<label class="btn ghost file-btn">${label}<input type="file" accept="${CLIP_RULES[kind].accept}" @change="${(/** @type {Event} */ e) => pickClip(q, kind, e)}"></label>`;
+
+  /** A picture (H-03) or a sound or video clip (H-24, H-25): one per question. @param {Question} q */
   const mediaEditor = (q) => html`
-    <div class="field"><span class="l">Picture</span>
+    <div class="field"><span class="l">Picture or clip</span>
       ${() => (q.media && q.media.kind === "image"
         ? html`<div class="picture">
-            <img src="${() => (q.media ? `/media/quiz/${encodeURIComponent(d().id)}/${encodeURIComponent(q.media.file)}` : "")}" alt="${() => (q.media && q.media.alt) || "The question's picture"}">
+            <img src="${() => mediaUrl(q)}" alt="${() => (q.media && q.media.alt) || "The question's picture"}">
             <div class="picture-side">
               <label class="l" for="img-alt">Description (for screen readers)</label>
               <input id="img-alt" class="input" maxlength="300" spellcheck="true" autocomplete="off" value="${() => (q.media && q.media.alt) || ""}"
-                @input="${(/** @type {Event} */ e) => { if (q.media) { const v = val(e); q.media = v ? { kind: "image", file: q.media.file, alt: v } : { kind: "image", file: q.media.file }; } }}">
+                @input="${(/** @type {Event} */ e) => setAlt(q, val(e))}">
               <div class="row">
                 <label class="btn ghost file-btn">Replace<input type="file" accept="image/jpeg,image/png,image/webp" @change="${(/** @type {Event} */ e) => pickImage(q, e)}"></label>
                 <button type="button" class="btn ghost" @click="${() => { q.media = undefined; }}">Remove picture</button>
               </div>
             </div>
           </div>`
-        : q.media
-          ? html`<p class="muted s">This question has ${q.media.kind} media, which this version of Lock-In can't show. <button type="button" class="btn ghost" @click="${() => { q.media = undefined; }}">Remove it</button></p>`
-          : html`<label class="btn ghost file-btn">Add a picture<input type="file" accept="image/jpeg,image/png,image/webp" @change="${(/** @type {Event} */ e) => pickImage(q, e)}"></label>`)}
-      <p class="muted s busy-line" hidden="${() => !ui.uploading}">${spinner()}Resizing and uploading the picture</p>
+        : isClip(q)
+          ? html`<div class="picture clip">
+              ${() => (q.media && q.media.kind === "video"
+                ? html`<video src="${() => mediaUrl(q)}" controls preload="metadata" playsinline></video>`
+                : html`<audio src="${() => mediaUrl(q)}" controls preload="metadata"></audio>`)}
+              <div class="picture-side">
+                <p class="muted s">${() => (q.media && q.media.kind === "video"
+                  ? "Plays on the display only, with sound through the pub speakers. You start it from Run night. Phones show a line telling teams to watch the screen."
+                  : "Plays through the display's sound only. You start it from Run night. Phones show a line telling teams to listen.")}</p>
+                <label class="l" for="clip-alt">Description (for screen readers)</label>
+                <input id="clip-alt" class="input" maxlength="300" spellcheck="true" autocomplete="off" value="${() => (q.media && q.media.alt) || ""}"
+                  @input="${(/** @type {Event} */ e) => setAlt(q, val(e))}">
+                <div class="row">
+                  ${() => (q.media && q.media.kind === "video" ? clipButton(q, "video", "Replace") : clipButton(q, "audio", "Replace"))}
+                  <button type="button" class="btn ghost" @click="${() => { q.media = undefined; }}">${() => (q.media && q.media.kind === "video" ? "Remove video" : "Remove sound")}</button>
+                </div>
+              </div>
+            </div>`
+          : q.media
+            ? html`<p class="muted s">This question has ${q.media.kind} media, which this version of Lock-In can't show. <button type="button" class="btn ghost" @click="${() => { q.media = undefined; }}">Remove it</button></p>`
+            : html`<div class="row media-add">
+                <label class="btn ghost file-btn">Add a picture<input type="file" accept="image/jpeg,image/png,image/webp" @change="${(/** @type {Event} */ e) => pickImage(q, e)}"></label>
+                ${clipButton(q, "video", "Add a video clip")}
+                ${clipButton(q, "audio", "Add a sound clip")}
+              </div>
+              <p class="muted s">Pictures show on the display and on phones. Clips play on the display only: video MP4 or WebM up to 50 MB, sound MP3, M4A, OGG or WAV up to 10 MB.</p>`)}
+      <p class="muted s busy-line" hidden="${() => !ui.uploading}">${spinner()}${() => (ui.uploading === "image" ? "Resizing and uploading the picture" : "Uploading the clip. Big videos can take a minute.")}</p>
       <p class="form-error" role="alert" hidden="${() => !ui.uploadError}">${() => ui.uploadError}</p>
     </div>`;
 

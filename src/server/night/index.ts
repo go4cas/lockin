@@ -6,12 +6,12 @@ import type { App } from "../app.ts";
 import { UPLOAD_CSP, errorResponse, json, readJsonBody } from "../http.ts";
 import { cleanTeamName, teamNameKey } from "./teams.ts";
 import type { RosterResult } from "../roster/store.ts";
-import { contentType } from "../static.ts";
+import { contentType, serveRanged } from "../static.ts";
 import { safely, type CommandResult, type Conn } from "../ws.ts";
 import { COALESCE_MS, Engine } from "./engine.ts";
 import { answerText as answerTextOf, valueText } from "./quiz.ts";
 import { ClockScheduler } from "./scheduler.ts";
-import { imageVersion } from "./media.ts";
+import { mediaVersion } from "./media.ts";
 import { fileSources, venueFrom } from "./sources.ts";
 import type { CommandName, HistoryDetail } from "../../shared/protocol.ts";
 import { historyList, historyNight } from "./store.ts";
@@ -171,30 +171,31 @@ export function register(app: App): void {
     scheduler.stop();
   });
 
-  // --- GET /media/q/:questionId (9.1) ----------------------------------------------
+  // --- GET /media/q/:questionId (9.1): a question's picture or clip ----------------
   app.route("GET", "/media/q/:questionId", (req, ctx) => {
     const notFound = () => errorResponse(404, "not_found", "There is nothing at this address.");
     const m = engine.m;
     if (!m) return notFound();
     const qid = ctx.params.questionId!;
     const ref = engine.qIndex.get(qid);
-    if (!ref || ref.q.media?.kind !== "image") return notFound();
+    const media = ref?.q.media;
+    if (!ref || !media) return notFound();
     const status = m.state.questions[qid]?.status;
     const shown = status === "open" || status === "locked";
     if (!shown && !ctx.hostSession) return notFound();
-    // ?v= names the night and the image (LI-003). A different version is another night's
-    // or another image's address: never answer it with this night's bytes.
+    // ?v= names the night and the file (LI-003). A different version is another night's
+    // or another file's address: never answer it with this night's bytes.
     const v = ctx.url.searchParams.get("v");
-    if (v !== null && v !== imageVersion(m.night.id, ref.q.media.file)) return notFound();
-    const path = sources.mediaPath(m.night.quizId, ref.q.media.file);
+    if (v !== null && v !== mediaVersion(m.night.id, media.file)) return notFound();
+    const path = sources.mediaPath(m.night.quizId, media.file);
     if (!path) return notFound();
+    // Only a versioned address of a shown question may be cached.
+    const cache = shown && v !== null ? "private, max-age=3600" : "private, no-store";
+    // Clips are served in byte ranges, so the display can start playing and seek (H-24, H-25).
+    if (media.kind !== "image") return serveRanged(req, path, { "Content-Security-Policy": UPLOAD_CSP, "Cache-Control": cache });
     const body = req.method === "HEAD" ? null : readFileSync(path);
     return new Response(body, {
-      headers: {
-        "Content-Type": contentType(path), "Content-Security-Policy": UPLOAD_CSP,
-        // Only a versioned address of a shown question may be cached.
-        "Cache-Control": shown && v !== null ? "private, max-age=3600" : "private, no-store",
-      },
+      headers: { "Content-Type": contentType(path), "Content-Security-Policy": UPLOAD_CSP, "Cache-Control": cache },
     });
   });
 

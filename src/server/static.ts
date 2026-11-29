@@ -44,12 +44,52 @@ export const CONTENT_TYPES: Record<string, string> = {
   jpeg: "image/jpeg",
   webp: "image/webp",
   gif: "image/gif",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  wav: "audio/wav",
+  mp4: "video/mp4",
+  webm: "video/webm",
   ico: "image/x-icon",
   woff2: "font/woff2",
   woff: "font/woff",
   ttf: "font/ttf",
   txt: "text/plain; charset=utf-8",
 };
+
+const CLIP_EXTS = new Set(["mp3", "m4a", "ogg", "wav", "mp4", "webm"]);
+
+/** Is this a sound or video clip (served in byte ranges)? */
+export function isClipFile(path: string): boolean {
+  return CLIP_EXTS.has(path.toLowerCase().split(".").pop() ?? "");
+}
+
+/**
+ * Serves a file from disk with byte ranges (RFC 9110 14), for sound and video clips: browsers
+ * ask for ranges to start playing before the whole file is in and to seek (H-24, H-25). One
+ * range per request; anything else gets the whole file. Not read into memory.
+ */
+export function serveRanged(req: Request, path: string, extraHeaders: Record<string, string> = {}): Response {
+  const file = Bun.file(path);
+  const size = file.size;
+  const headers: Record<string, string> = { "Content-Type": contentType(path), "Accept-Ranges": "bytes", ...extraHeaders };
+  const head = req.method === "HEAD";
+  const range = req.headers.get("range");
+  const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
+  if (range && m && (m[1] !== "" || m[2] !== "")) {
+    let start: number, end: number;
+    if (m[1] === "") { start = Math.max(0, size - Number(m[2])); end = size - 1; }   // the last N bytes
+    else { start = Number(m[1]); end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1); }
+    if (start >= size || start > end) {
+      return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${size}` } });
+    }
+    return new Response(head ? null : file.slice(start, end + 1), {
+      status: 206,
+      headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": String(end - start + 1) },
+    });
+  }
+  return new Response(head ? null : file, { headers: { ...headers, "Content-Length": String(size) } });
+}
 
 export function contentType(path: string): string {
   const ext = path.toLowerCase().split(".").pop() ?? "";

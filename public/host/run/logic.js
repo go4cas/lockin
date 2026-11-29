@@ -454,3 +454,21 @@ export function pairedDisplayLine(d, index, now) {
   const where = d.connected ? `connected now${d.ip ? ` from ${d.ip}` : ""}` : `last seen ${agoText(now - d.lastSeenAt)}`;
   return `Display ${index + 1} · ${where} · paired ${agoText(now - d.pairedAt)}`;
 }
+
+/**
+ * Where a clip is now, in ms (H-24, H-25): from where it was at server time `at` while playing,
+ * held at the clip's length once it is known.
+ * @param {{ state: string, positionMs: number, at: number | null }} play
+ * @param {number} now  server time
+ * @param {number | null} durationMs
+ */
+export function clipPosition(play, now, durationMs) {
+  const p = play.state === "playing" && play.at !== null ? play.positionMs + Math.max(0, now - play.at) : play.positionMs;
+  return durationMs === null ? p : Math.min(p, durationMs);
+}
+
+/** "1:05" for 65 000 ms. @param {number} ms */
+export function clipTime(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}

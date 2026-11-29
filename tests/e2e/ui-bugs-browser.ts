@@ -450,7 +450,7 @@ async function main() {
     await rnd.click('[role=tab]:has-text("Sudden death")');
     await rnd.click('text=+ Add sudden-death question');
     await rnd.waitForSelector("#q-text", { timeout: 5000 });
-    const sdPicture = await rnd.evaluate(() => [...document.querySelectorAll(".b-pane .field .l")].some((l) => l.textContent?.trim() === "Picture"));
+    const sdPicture = await rnd.evaluate(() => [...document.querySelectorAll(".b-pane .field .l")].some((l) => l.textContent?.trim() === "Picture or clip"));
     const sdBack = await rnd.evaluate(() => document.querySelector(".b-pane .b-back")?.textContent?.trim());
     check(sdPicture && sdBack === "← Sudden death", `UI-62 sudden-death question has a Picture field ${sdPicture}, back link "${sdBack}"`);
     await rnd.close();

@@ -134,3 +134,6 @@ body.builder-open .host-main { padding: 0; max-width: none; }
   .lib th:nth-child(2) { display: none; }
 }
 .b-pane > .btn { align-self: flex-start; }
+.picture.clip video { width: 320px; max-width: 100%; border-radius: var(--radius-m); background: #000; }
+.picture.clip audio { width: 320px; max-width: 100%; }
+.media-add { flex-wrap: wrap; }

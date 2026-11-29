@@ -23,6 +23,7 @@ import type { CopyPicker, Rules, StandingRow, SuddenDeathOutcome } from "../../s
 import { sha256, type Clock } from "../auth.ts";
 import type { CommandResult } from "../ws.ts";
 import { upcomingRound } from "./answers.ts";
+import { settleClip } from "./clip.ts";
 import { ENGINE_COMMANDS, isEngineCommand, type PrecheckContext } from "./commands.ts";
 import { LOBBY_LINE_MS, naturalEnd } from "./flow.ts";
 import { HOST_COMMANDS, blocked, type GuardReader } from "./guards.ts";
@@ -296,6 +297,7 @@ export class Engine implements GuardReader {
     if (!result.ok) { restore(); return result; }
     const rosterTouched = this.dirty.roster.length > 0 || this.dirty.results !== null || this.dirty.teams.size > 0;
     if (this.model) {
+      settleClip(this, this.model.state);   // a clip stops once its question locks or leaves the display
       this.model.state.seq++;
       try {
         flush(this.d.db, this.model, this.dirty);

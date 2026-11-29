@@ -60,6 +60,8 @@ Support has three tiers:
 
 The display page does not need casting software of its own: Cast tab mirrors a Chrome tab, so it inherits the 1 to 2 s lag that T-04 already allows for.
 
+**Sound and video clips on the display (H-24, H-25, T-21; Cas, 2026-11-29).** Browsers refuse to start sound until someone has pressed something on the page (Chrome's autoplay rule; an Android TV browser built on WebView may require the press for every play). The display does not depend on it: when `play()` is refused (`NotAllowedError`) the clip box shows a large **Press OK to play the clip** button, focused so the remote's OK presses it, and the clip then plays from where it was (the display keeps how long it waited, so the start is not skipped). When the night's quiz has clips, the lobby and holding page show a focused note asking for one press of OK, which is enough for Chrome-based browsers for the rest of the page's life. The display has no other input (T-22 still holds). One media element is kept outside Arrow and moved into the screen's clip slot, so view updates never restart it; it follows the server's `ClipPlay` and seeks when it is more than 1.2 s out. MP4 (H.264 + AAC) video and MP3 sound are the formats to use for a TV; WebM, OGG and WAV play in Chromium browsers. A clip's sound goes wherever the TV's sound goes (the pub speakers through HDMI or the TV's own); on Cast tab the sound is cast with the picture.
+
 ### 1.3 Platforms and local mode (S-01, S-02)
 
 **Local mode is Later (Cas, 2026-11-23).** It does not hold up the pilot or the launch. Until then Lock-In is built for one platform, **Linux x64**, and runs only in hosted mode on a VPS. The design keeps local mode possible: the server is one process with no dependency on the VPS or Cloudflare, so adding it later is the extra work listed in 4.8, not a redesign.
@@ -305,8 +307,8 @@ export interface Question {
 }
 
 export type Media =
-  | { kind: "image"; file: string; alt?: string };   // file is relative to media/, e.g. "q-ab12cd34.jpg"
-  // Launch adds { kind: "audio" | "video"; file: string } (H-24, H-25)
+  | { kind: "image"; file: string; alt?: string }    // file is relative to media/, e.g. "q-ab12cd34-<hash>.jpg"
+  | { kind: "audio" | "video"; file: string; alt?: string };   // a clip (H-24, H-25): plays on the display only
 
 export type AnswerSpec =
   | { type: "text"; accepted: string[] }             // 1..50; accepted[0] is the answer shown at reveal
@@ -323,6 +325,7 @@ Rules:
 - **Readiness (H-01).** A quiz is ready when it validates, has at least one round, every round has at least one question, every question has text and a complete answer, and every media file exists. `validateQuiz(json)` returns `{ ok: true, quiz } | { ok: false, problems: { path: string; message: string }[] }`; messages are plain English ("Round 2, question 4 has no answer").
 - **Forward compatibility.** An unknown `media.kind` or `answer.type` makes the quiz "not ready" with a message naming it; it never crashes the server. A breaking change bumps `format` to `lockin.quiz/2` and the server reads both.
 - **Images (H-03).** The builder resizes images **in the browser** (canvas) to at most 1920×1080 and re-encodes them as JPEG (quality 0.85) or keeps PNG when the image has transparency, so the server needs no image library. The server checks the file's first bytes (JPEG, PNG or WebP), caps uploads at 5 MB, and names the file after the question id plus 16 hex characters of the content's SHA-256 (`q-ab12cd34-9f3a07c2d1e4b5a6.jpg`). An existing file at that name is reused only when its bytes are identical; otherwise a numbered name (`…-2.jpg`) is used. Older 4-character names stay valid. Each draft save removes builder-made pictures (`q-…-<hex>.<ext>`) that no question refers to and that are over an hour old, so an upload whose save is still on its way is kept; a quiz in use by a night cannot be saved, so a running night never loses a picture (code review LI-004, audit SA-20).
+- **Sound and video clips (H-24, H-25; Cas, 2026-11-29).** A question has at most one media item: a picture or a clip. `MEDIA_RULES` in `formats.ts` is the one list of what each kind may be: sound is MP3, M4A (AAC), OGG or WAV up to 10 MB; video is MP4 (H.264/AAC is the safe choice for TV browsers) or WebM up to 50 MB (sizes chosen by Cas). The upload sends `kind`; the server checks the container from the file's first bytes (ID3 or an MPEG frame, `ftyp`, `OggS`, RIFF `WAVE`, EBML) and names the file like a picture, with the extension for its kind (an `ftyp` file is `.m4a` as sound, `.mp4` as video). Readiness also checks that a clip's file name has an extension of its kind. Clips are not transcoded or trimmed: the builder says which formats work. A clip plays **on the display only**, through the pub's speakers, when the host presses Play (section 7.2 `clip.*`); phones show a line from copy pools `clip_video` / `clip_audio` instead and never get the clip's address. Pictures still show on phones.
 - **Accepted answers added while marking (H-10)** are appended to `accepted` in the quiz file and in the running night's snapshot. The file stops growing at 50 (the snapshot keeps any further ones for that night's marking).
 - **One set of limits (code review LI-009).** `QUIZ_LIMITS`, the id patterns and `validateSettings` in `formats.ts` are used by both readiness and the builder's draft check (`src/server/quizzes/draft.ts`), so a ready quiz always opens and saves in the builder. A draft may be incomplete (empty text, no correct option, unknown kinds), but never beyond a limit. A hand-made file with more than 50 accepted answers is not ready, with a message saying so (before, it played but the builder refused it). The builder's side has its own type, `QuizDraft` (with `DraftQuestion`, `DraftAnswer` and `FutureAnswer` for an answer type from a newer version): numbers may be `null`, text `""`, `correct` `-1`. The quiz store reads and writes `QuizDraft`; only `validateQuiz` produces a `QuizFile`, which is what the engine takes.
 
@@ -568,6 +571,9 @@ In the engine (`src/server/night/`), `commands.ts` has one entry per engine comm
 | `timer.pause` / `timer.resume` | `{}` | while a timer runs / is paused | H-08 |
 | `timer.add` | `{ seconds: 15 }` | while a timer runs or is paused | Adds 15 s (the only value in `v1.0.0`). |
 | `lock` | `{}` | asking, sudden_death | Locks now: the current question (per-question) or every open question (per-round, and only after the last is shown). Same as the timer running out. |
+| `clip.play` | `{ questionId }` | asking or sudden_death, while that question is on the display, open, and has a clip | Plays the clip on the display (H-24, H-25), from where it was paused, else from the start. |
+| `clip.pause` | `{}` | while a clip plays | Holds the clip where it is. |
+| `clip.restart` | `{ questionId }` | as `clip.play` | Plays the clip again from the start. |
 | `round.finish` | `{}` | asking, every question shown and locked | Goes to marking. |
 | `mark.group` | `{ questionId, key, mark: "correct" \| "wrong" }` | asking (locked questions), marking, and later until ended | Marks every team whose normalised answer is `key`. For "correct" on a text question, adds the group's display answer to the accepted answers (snapshot and quiz file). |
 | `mark.team` | `{ questionId, teamId, mark: "correct" \| "wrong" }` | as above | Marks one team; after the first mark this is a dispute change and is logged (H-13). |
@@ -612,7 +618,8 @@ interface EngineState {
   phase: Phase;
   round: number;                    // 0-based current or upcoming round
   shown: number;                    // questions shown in this round so far
-  questions: Record<string, { status: "hidden" | "open" | "locked"; openedAt?: number; lockedAt?: number }>;
+  questions: Record<string, { status: "hidden" | "open" | "locked"; openedAt?: number; lockedAt?: number;
+    clipLine?: string | null }>;     // a question with a clip: the phones' clip_video / clip_audio line, picked when it opens
   timer: TimerState;
   revealIndex: number;
   halftimeShown: boolean;
@@ -628,6 +635,9 @@ interface EngineState {
   lines: Record<string, Line | null>; // current line per screen slot (10.4)
   flash: Flash | null;
   seq: number;                      // increases on every change
+  // The clip on the display (H-24, H-25). Playing: at positionMs at server time `at`; paused: held at
+  // positionMs. Dropped after every change once its question locks or leaves the display. Absent on older nights.
+  clip?: { questionId: string; state: "playing" | "paused"; positionMs: number; at: number } | null;
 }
 ```
 
@@ -764,7 +774,7 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `GET /theme/assets/:file` | B4 | Theme assets |
 | `GET /manifest.webmanifest` | B7 | Web app manifest with venue name and logo |
 | `GET /sw.js` | B7 | Service worker (caches the app shell, never answers) |
-| `GET /media/q/:questionId` | B1 | A question's image for the open night: served to anyone only once the question has been shown; to host sessions always (so images cannot leak answers early). The view's address carries `?v=`, a hash of the night id and the image file name; a different `v` is a 404, and only a versioned address of a shown question may be cached (`private, max-age=3600`); anything else is `no-store` (code review LI-003) |
+| `GET /media/q/:questionId` | B1 | A question's picture or clip for the open night (clips in byte ranges, `Accept-Ranges: bytes`, so the display can start at once and seek): served to anyone only once the question has been shown; to host sessions always (so images cannot leak answers early). The view's address carries `?v=`, a hash of the night id and the image file name; a different `v` is a 404, and only a versioned address of a shown question may be cached (`private, max-age=3600`); anything else is `no-store` (code review LI-003) |
 | `GET /media/quiz/:quizId/:file` | B3 | Quiz media for the builder; host only |
 | `GET /qr/join.svg` | B8 | QR code for the join URL with the room code. Host session, or a paired display's token as `?d=<token>` (12.6); anyone else gets 404 |
 | `GET /qr/display.svg` | B8 | QR code for the display address (host only) |
@@ -786,7 +796,7 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `PUT /api/quizzes/:id` | B3 | `{ quiz: QuizFile, baseUpdatedAt }` → `{ quiz, ready, problems }`; `409 edited_elsewhere` if `baseUpdatedAt` is stale; `423 quiz_in_use` while a night uses it (H-02) |
 | `POST /api/quizzes/:id/duplicate` | B3 | `{ title }` → `{ quiz }` |
 | `DELETE /api/quizzes/:id` | B3 | → `{ ok: true }`; `423` while in use. Moves the folder to `quizzes/.trash/` rather than deleting it. |
-| `POST /api/quizzes/:id/media` | B3 | multipart `file`, `questionId` → `{ file }` |
+| `POST /api/quizzes/:id/media` | B3 | multipart `file`, `questionId`, `kind` (`image` when left out, `audio`, `video`) → `{ file }` |
 | `GET /api/theme` | B4 | → `{ theme: ThemeFile, version, countdownStyles: CountdownStyle[], problems }` |
 | `PUT /api/theme` | B4 | `{ theme: ThemeFile }` → `{ theme, version }` |
 | `POST /api/theme/assets` | B4 | multipart `file`, `kind: "logo" \| "displayBackground" \| "poster" \| "prize"` → `{ file: "assets/<name>" }` |
@@ -832,6 +842,7 @@ export type CommandName =
   | "night.open" | "night.update" | "night.close" | "quiz.start" | "quiz.end"
   | "round.start" | "round.finish" | "round.next" | "question.next"
   | "timer.start" | "timer.pause" | "timer.resume" | "timer.add" | "lock"
+  | "clip.play" | "clip.pause" | "clip.restart"
   | "mark.group" | "mark.team" | "reveal.start" | "reveal.next" | "leaderboard.show"
   | "sd.start" | "sd.ask" | "sd.reveal" | "final.show"
   | "team.rename" | "team.remove" | "team.moveCode" | "team.link" | "night.newRoomCode"   // newRoomCode: 11.2a (D1); team.link: S-23
@@ -891,6 +902,7 @@ export interface NightInfo {
   lockMode: "question" | "round";
   teamCount: number;
   started: boolean;                // after Quiz Start
+  clips: boolean;                  // the quiz has clips: the display asks for one press of OK in the lobby
 }
 export interface RoundInfo { index: number; title: string; questionCount: number; isHalftimeRound: boolean; isLast: boolean }
 
@@ -902,6 +914,12 @@ export interface QuestionPublic {
   number: number;                  // 1-based within the round, or the sudden-death question number
   text: string;
   image: string | null;            // "/media/q/<id>?v=<night and image version>" (LI-003)
+  clip: {                          // a sound or video clip (H-24, H-25), else null
+    kind: "audio" | "video";
+    url: string | null;            // display and host; null on phones (clips play on the display only)
+    line: string | null;           // phones: the clip_video / clip_audio line
+    play: { state: "stopped" | "playing" | "paused"; positionMs: number; at: number | null };
+  } | null;
   input:
     | { type: "text" }
     | { type: "choice"; options: string[] }
@@ -1113,7 +1131,7 @@ The repo is public, and Lock-In runs on the open internet. Threats that matter: 
 - **Session lifetime (SA-12):** use renews a session by 7 days, but never past 30 days from sign-in. Host socket messages (the console pings every 25 s) renew it too, at most one write a minute, so a console left open through a night does not expire. Once a minute the server sends `bye { reason: "signed_out" }` to host sockets whose session has ended, unpairs displays paired by it (12.6) and deletes ended rows.
 - **Sign-in limits (SA-08):** 5 wrong passwords (or setup codes) a minute per client IP, then a wait that doubles each time: 1 minute, 2, 4, 8, then 15 at most. A good sign-in resets it; strikes are forgotten a day after the last block ends. The limiter keeps at most 10,000 keys and drops the oldest first. There is no global lock-out (it would let a stranger lock the host out). At most 2 password hashes run at once with 8 waiting; past that the answer is `429 busy` "Lock-In is busy. Try again in a moment.", which is not counted as a wrong try.
 - **Client IP (SA-06):** `CF-Connecting-IP` is used only when the peer is loopback (`cloudflared` on the same machine) and the value is an IP address; otherwise the socket's peer address. Every per-IP limit keys on this. At start, if `bind` is not loopback and `publicUrl` is `https`, the log says "This port is open to the network. Lock-In expects to sit behind the tunnel on 127.0.0.1."
-- Request bodies are counted in bytes as they are read and refused with `413` as soon as they pass the route's limit (SA-02): 4 KB for `/api/auth/*`, 64 KB for theme, venue and quiz-title routes, 2 MB for `PUT /api/quizzes/:id`, 5 MB plus 64 KB for a question picture and 6 MB for a theme asset. `Content-Length` is only used to refuse early. `Bun.serve` has `maxRequestBodySize` = 6 MB + 64 KB as an outer bound.
+- Request bodies are counted in bytes as they are read and refused with `413` as soon as they pass the route's limit (SA-02): 4 KB for `/api/auth/*`, 64 KB for theme, venue and quiz-title routes, 2 MB for `PUT /api/quizzes/:id`, 5 MB plus 64 KB for a question picture, 10 MB for a sound clip and 50 MB for a video clip (the media route reads up to 50 MB plus 64 KB, signed in only, then checks the kind's limit), and 6 MB for a theme asset. `Content-Length` is only used to refuse early. `Bun.serve` has `maxRequestBodySize` = 50 MB + 64 KB as an outer bound (was 6 MB + 64 KB before clips).
 - Logout deletes the session. A password change or reset deletes all sessions.
 
 ### 12.3 Teams

@@ -202,3 +202,7 @@ input[type="date"].input, input[type="time"].input { -webkit-appearance: none; a
 }
 /* The server's version after the credit (UI-28). */
 .credit .app-version { letter-spacing: 0.04em; text-transform: none; }
+
+/* A question's clip plays on the display only (H-24, H-25); the phone says so. */
+.qclip { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius-l); background: var(--smoke); color: var(--bone); font-size: 17px; line-height: 1.3; }
+.qclip-icon { flex: none; display: flex; color: var(--venue); }

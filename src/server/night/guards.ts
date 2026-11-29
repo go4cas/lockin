@@ -5,6 +5,7 @@
 import type { CommandName, ErrorCode, Phase } from "../../shared/protocol.ts";
 import { COMMANDS } from "../../shared/protocol.ts";
 import type { DisplayCommand } from "../display/index.ts";
+import { clipQuestionOnScreen } from "./clip.ts";
 import { live as sdLive } from "./sudden-death.ts";
 import type { NightReader } from "./work.ts";
 
@@ -66,6 +67,8 @@ export function blocked(r: GuardReader, name: EngineCommand): ErrorCode | null {
       }
       if (p !== "asking") return "wrong_phase";
       return perRound ? (s.shown === qs.length ? null : "wrong_phase") : (s.shown > 0 ? null : "wrong_phase");
+    case "clip.play": case "clip.restart": return clipQuestionOnScreen(r) ? null : "wrong_phase";
+    case "clip.pause": return s.clip?.state === "playing" && clipQuestionOnScreen(r) === s.clip.questionId ? null : "wrong_phase";
     case "round.finish":
       return p === "asking" && s.shown === qs.length && qs.every((q) => s.questions[q.id]?.status === "locked") ? null : "wrong_phase";
     case "mark.group": case "mark.team": return MARK_PHASES.has(p) ? null : "wrong_phase";

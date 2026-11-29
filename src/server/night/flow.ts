@@ -3,6 +3,7 @@
 // LI-016); each function is one host command run inside the engine's unit of work.
 
 import { PRIZE_IMAGE, type Prize } from "../../shared/formats.ts";
+import { pickClipLine } from "./clip.ts";
 import { randomCode } from "../auth.ts";
 import type { CommandResult } from "../ws.ts";
 import { halftimeRound, joinNames, timerSecondsOf } from "./quiz.ts";
@@ -148,6 +149,7 @@ export function questionNext(w: Work): CommandResult {
   const q = w.read.roundQuestions()[s.shown]!;
   s.shown++;
   s.questions[q.id] = { status: "open", openedAt: w.now() };
+  pickClipLine(w, q.id);
   s.lines.locked = null;
   if (w.quiz.settings.lockMode === "question") {
     s.timer = idleTimer(timerSecondsOf(w.quiz, q) * 1000);

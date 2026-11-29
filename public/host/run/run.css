@@ -242,3 +242,11 @@ td.move.up { color: var(--venue); }
 .fame-grid[hidden] { display: none; }
 .history-tabs { align-self: flex-start; }
 .history-tabs button { flex: 0 0 auto; }
+
+/* Clips (H-24, H-25): played on the display, controlled here. */
+.clip-box { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--smoke); }
+.clip-head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.clip-state { font-variant-numeric: tabular-nums; }
+.clip-state.playing { color: var(--venue); }
+.clip-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.clip-meta { display: none; }

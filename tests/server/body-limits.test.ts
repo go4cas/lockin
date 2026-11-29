@@ -83,13 +83,13 @@ describe("routes refuse oversize bodies with 413", () => {
     expect(res.status).toBe(413);
   });
 
-  test("a chunked multipart picture upload over 5 MB is refused without a Content-Length", async () => {
+  test("a chunked multipart upload over the 50 MB clip limit is refused without a Content-Length", async () => {
     const quiz = await (await s.fetch("/api/quizzes", { method: "POST", cookie, body: JSON.stringify({ title: "Big" }) })).json();
     const boundary = "----lockin";
     const head = new TextEncoder().encode(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n`);
     const body = new ReadableStream<Uint8Array>({
       start(c) { c.enqueue(head); },
-      pull: (() => { let n = 0; const chunk = new Uint8Array(64 * 1024); return (c: ReadableStreamDefaultController<Uint8Array>) => { if (n++ > 100) c.close(); else c.enqueue(chunk); }; })(),
+      pull: (() => { let n = 0; const chunk = new Uint8Array(64 * 1024); return (c: ReadableStreamDefaultController<Uint8Array>) => { if (n++ > 820) c.close(); else c.enqueue(chunk); }; })(),
     });
     const st = await statusOf(s.fetch(`/api/quizzes/${quiz.quiz.id}/media`, {
       method: "POST", cookie, body, duplex: "half", headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
@@ -108,9 +108,9 @@ describe("routes refuse oversize bodies with 413", () => {
     expect(res.status).toBe(200);
   });
 
-  test("the server-wide ceiling fits the largest upload", () => {
-    expect(MAX_REQUEST_BODY).toBeGreaterThanOrEqual(6 * 1024 * 1024);
-    expect(MAX_REQUEST_BODY).toBeLessThan(8 * 1024 * 1024);
+  test("the server-wide ceiling fits the largest upload (a 50 MB video clip) and no more", () => {
+    expect(MAX_REQUEST_BODY).toBeGreaterThanOrEqual(50 * 1024 * 1024);
+    expect(MAX_REQUEST_BODY).toBeLessThan(51 * 1024 * 1024);
   });
 });
 
