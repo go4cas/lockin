@@ -306,7 +306,9 @@ export function teamView(e: Engine, teamId: string | null): TeamView {
     answers,
     standings: publicStandings(e),
     suddenDeath: sdv,
-    lines: lines(e),
+    // T-23 (Cas, 2026-11-29): leaderboard commentary is for the display only. It can tease a team
+    // (a big drop, the wooden spoon), and a phone is that team's own screen.
+    lines: { ...lines(e), leaderboard: null },
   };
 }
 

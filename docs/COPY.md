@@ -9,7 +9,7 @@
 - **`{n}` lines are skipped when n is less than 2**, so no screen says "1 teams in". (S-10 already skips a line whose placeholder has no value.)
 - **`{team}` with several teams** (shared winner) is the names joined as "A, B and C".
 - **One line per screen.** Where several pools could apply, the order below decides.
-- **No line on a phone that is teasing a team about something that went wrong for it** (no answer, last place), because the phone is the team's own screen.
+- **No line on a phone that is teasing a team about something that went wrong for it** (no answer, last place, a big drop), because the phone is the team's own screen. Leaderboard lines are not on phones at all (T-23).
 
 ## Where each pool appears
 
@@ -25,10 +25,16 @@
 | `no_answer` | | | **Not used in `v1.0.0`.** See below. |
 | `joker_played` | Round intro footer | | Each time a team plays its joker |
 | `reveal` | Marking screen footer; first reveal screen | Waiting screen | Once per round |
-| `lead_change` | Leaderboard footer | Score screen of the new leader | Leader changed since the last leaderboard (not after round 1) |
+| `lead_change` | Leaderboard footer | | Leader changed since the last leaderboard (not after round 1) |
 | `close_race` | Leaderboard footer | | Top two within 1 point |
-| `lead_change_shared` | Leaderboard footer, instead of `lead_change` | Score screen of each new leader | The lead changed to joint leaders; `{team}` names them all (UI-09) |
-| `big_climb` | Leaderboard footer | Score screen of that team | A team rose 3 or more places since the last leaderboard |
+| `three_way` | Leaderboard footer | | Top three within 2 points; `{team}` names all three (T-23) |
+| `runaway_leader` | Leaderboard footer | | One leader, 5 or more points clear and at least a quarter of their own total; `{n}` is the gap (T-23) |
+| `final_round` | Leaderboard footer | | The next round is the last; one leader with points; `{team}` is the leader (T-23) |
+| `round_best` | Leaderboard footer | | 3 or more teams; one team alone scored most this round and it isn't the leader; `{n}` is its round score (T-23) |
+| `big_drop` | Leaderboard footer | | A team fell 3 or more places since the last leaderboard; `{n}` is the places; not said when that team also gets the wooden spoon (T-23) |
+| `wooden_spoon` | Leaderboard footer | | 4 or more teams, one team alone in last, not on the first leaderboard or after the last round (final standings has `last_place`) (T-23) |
+| `lead_change_shared` | Leaderboard footer, instead of `lead_change` | | The lead changed to joint leaders; `{team}` names them all (UI-09) |
+| `big_climb` | Leaderboard footer | | A team rose 3 or more places since the last leaderboard; `{n}` is the places |
 | `halftime` | Halftime | Halftime | Once |
 | `tie_breaker` | Leaderboard footer | | The tie breaker decided 1st place |
 | `sudden_death` | Deadlock intro | | Once per sudden death |
@@ -42,7 +48,16 @@
 | `clip_video` | | Question screen, instead of the clip | A question with a video clip opens (the clip plays on the display only) |
 | `clip_audio` | | Question screen, instead of the clip | A question with a sound clip opens (it plays through the pub speakers) |
 
-Leaderboard order, when more than one applies: `tie_breaker`, `lead_change`, `close_race`, `big_climb`.
+## Leaderboard commentary (T-23)
+
+Rules, no AI, works offline. Code: `src/server/night/commentary.ts`.
+
+- **One line per leaderboard**, from the first moment that has a line, in this order: `tie_breaker`, `lead_change` (or `lead_change_shared`), `final_round`, `three_way`, `close_race`, `runaway_leader`, `big_climb`, `round_best`, `big_drop`, `wooden_spoon`.
+- **No same kind twice running:** the kind shown on the previous leaderboard goes to the back of the list, unless it is news (`tie_breaker`, a lead change, `final_round`). If it is the only moment, it still shows.
+- **Fallback:** a moment whose pool is missing (a venue theme can remove one) or whose lines are all skipped gives way to the next. No moment, no line.
+- **Display only** (Cas, 2026-11-29): the leaderboard line shows in the display footer and never on phones, since a phone is the team's own screen and some moments tease (`big_drop`, `wooden_spoon`).
+- **Gentle digs:** `big_drop` and `wooden_spoon` lines encourage rather than mock, and a team gets at most one of them per leaderboard.
+- **T-24 (AI, later)** writes lines for the same moments and falls back to these pools.
 
 ## Changes made
 

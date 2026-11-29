@@ -329,7 +329,6 @@ const scoreScreen = () => html`
           ${() => (L.myRow(page.view)?.jokerThisRound ? html`<div style="margin-top:12px"><span class="joker-tag">JOKER</span> <span class="small">doubled this round</span></div>` : "")}
         </section>`;
       }}
-      ${voice(() => v().lines.leaderboard)}
       ${() => { const s = L.jokerStatus(page.view); return s ? html`<div class="row between small"><span>Joker</span><span class="muted">${() => L.jokerStatus(page.view) ?? ""}</span></div>` : ""; }}
       ${jokerCard()}
     </main>

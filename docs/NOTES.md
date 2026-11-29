@@ -553,6 +553,30 @@ Chalkboard look on all three clients. Decisions and evidence:
   moment pools and the moment rules belong in `assets/copy.en.json` and the docs in the same
   change.
 
+## T-23 leaderboard commentary built (2026-11-29)
+
+- **Decision (Cas, 2026-11-29):** the commentary shows on the **display only**. Phones get no
+  leaderboard line any more (they used to show the `lead_change` / `close_race` line too), because
+  some moments tease a team (a big drop, the wooden spoon) and a phone is that team's own screen.
+- **Where:** `src/server/night/commentary.ts` (pure: spots the moments), called from
+  `showLeaderboard` in `flow.ts`. Moments, thresholds and pools: `docs/COPY.md`, "Leaderboard
+  commentary".
+- **Six new pools** in `assets/copy.en.json`: `three_way`, `runaway_leader`, `final_round`,
+  `round_best`, `big_drop`, `wooden_spoon`. The four older leaderboard pools stay as they are.
+- **No repeats:** the moment behind the line is kept in the night state (`leaderboardMoment`), and
+  the next leaderboard puts that kind last, unless it is news (tie breaker, lead change, one round
+  to go). So a runaway leader doesn't get a "runaway" line after every round.
+- **Fallback:** when a moment's pool is missing, or all its lines are skipped (a `{n}` below 2),
+  the next moment is tried. With no moment there is no line.
+- **Fix found while building:** a leaderboard with nothing to say kept the previous round's line
+  (for example "New leaders: X" a round later). It now shows no line.
+- **Contract kept:** `rules.leaderboardLine` (TECH-SPEC 8, a Cas-agreed contract) is unchanged and
+  still exported, but the engine no longer calls it. Removing it is a contract change for later.
+- **Data:** no SQLite change. `nights.state` is JSON and gets one optional field,
+  `leaderboardMoment` (absent on older nights, read as none).
+- **For T-24:** the AI layer can take `leaderboardMoment` (key, team ids, number) plus the
+  standings, write a line, and fall back to these pools when it is off, offline or refused.
+
 ## Returning teams and hall of fame (2026-11-29)
 
 - **Moved to MVP (Cas, 2026-11-29):** returning teams (S-23) and the hall of fame (H-21), for the pilot. The league (H-20) stays Launch. Members stay anonymous: no accounts (S-24 Later, S-25 Won't).
