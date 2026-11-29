@@ -356,7 +356,7 @@ Cas commissioned an external security audit (`docs/SECURITY-AUDIT.md`) and code 
 - **D3 (yes):** an unbound phone gets only phase, venue, `night.started` and the lobby line. Built here.
 - **D4 (yes):** keep the 8-character password minimum and change the setup hint to say "use a passphrase". Later (Batch 2, with SA-08).
 - **D5 (yes):** a display opened from the signed-in console is paired by the session, with no stored token. Later (Batch 2, with SA-11).
-- **D6 (yes):** `LICENSE` and `SECURITY.md` before the repo is announced. Later.
+- **D6 (yes):** `LICENSE` and `SECURITY.md` before the repo is announced. Done: `LICENSE` and `SECURITY.md` in Batch 3; supported versions and scope refreshed 2026-11-29; private vulnerability reporting confirmed on (2026-11-29).
 
 What was built, and what was found on the way:
 
@@ -413,7 +413,7 @@ Audit Batch 3 (`docs/SECURITY-AUDIT.md`): SA-13 to SA-21, and decision D6 (Cas c
 - **SA-20.** Already fixed with LI-004 (code review PR #21): 16 hex characters, a byte check on an existing name, and unreferenced pictures swept on a draft save. Status line updated only.
 - **SA-21 (confirmed).** `fillLine` used inherited properties (`{constructor}` printed `function Object()…`), now `Object.hasOwn`. `?fixture=` is passed to `/ws` and skips the service worker only on `localhost`/`127.0.0.1` (`LockIn.isFixtureHost`). Theme assets named `.jpeg` are served as `image/jpeg`. `historyList` is one query (subqueries for the team count and winners) with `LIMIT 500` (`HISTORY_LIMIT`); the shape is unchanged.
 - **D6.** `LICENSE` is the verbatim AGPL-3.0 text (from choosealicense.com, front matter removed); `package.json` `license: "AGPL-3.0-only"`; README has Licence and Security sections; `SECURITY.md` asks for private reports through GitHub's private vulnerability reporting (no personal email), with aims, not promises, for response times.
-- **For Cas (repository settings, not code):** turn on private vulnerability reporting (Settings, Security, "Private vulnerability reporting"), secret scanning and push protection (SA-16 item 6). Until private reporting is on, the link in `SECURITY.md` does not work.
+- **For Cas (repository settings, not code):** turn on private vulnerability reporting (Settings, Security, "Private vulnerability reporting"), secret scanning and push protection (SA-16 item 6). Private reporting was confirmed on 2026-11-29, so the link in `SECURITY.md` works.
 - **Source link (Cas agreed 2026-11-24).** AGPL section 13 asks a *modified* version run as a service to offer its source to users. The "Powered by Lock-In" credit on the phone and a new credit footer on every console page link to `LockIn.SOURCE_URL`, set in one place, `public/shared/source.js` (also in the service worker's shell). A fork changes that one line. The display's credit stays text (nobody clicks a TV); the branding preview's credit stays text too. Screenshots: project files `source-link/`.
 - **Not done (outside Batch 3):** the libraries table's suggestion to extend `tests/browser-baseline.test.ts` against Arrow `.innerHTML` bindings and view-built `href`/`src`/`style`, and a provenance record for the bundled fonts. Both are small; ask before adding.
 - **For the Release thread (run sheet):** log retention for the security lines (SA-17); the three repository settings above; the first tag tests `release.yml`; `bun run build -- --baseline` for a VPS without AVX2; remove the old cookie name after `v1.0.0`.
