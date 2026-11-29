@@ -42,6 +42,7 @@
 // UI-60: options that wrap in a settings card each fill their line, with the card's padding round them.
 // UI-61: the team cap is called "Team limit".
 // UI-62: a sudden-death question can have a picture (builder; display and phones show it).
+// UI-65: Run night shows the credit footer, under the console when a night is open.
 // UI-64: the outline column grows with the page gutter, so wide screens keep the round titles.
 // UI-63: in-page "#" links (the builder outline, back links) never ask "Leave without saving?".
 // UI-02: a phone that has joined does not show the lobby pool ("Name your team...") on its
@@ -126,6 +127,14 @@ async function main() {
     check(!row.problems.includes("[object Object]") && row.problems.trim().length > 0, `UI-01 not-ready reason is text: "${row.problems}"`);
     check(row.counts === "1 round · 2 questions", `UI-01 counts read "${row.counts}"`);
 
+    // UI-65: Run night shows the console's credit footer like every other console page
+    const creditShown = () => host.evaluate(() => {
+      const c = document.querySelector<HTMLElement>(".host-credit");
+      return !!c && c.offsetParent !== null && c.getBoundingClientRect().height > 0;
+    });
+    const creditBefore = await creditShown();
+    check(creditBefore, `UI-65 Run night (no night open) shows the credit footer: ${creditBefore}`);
+
     // a paired display (the TV)
     const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
     watch("display", tv);
@@ -143,6 +152,13 @@ async function main() {
     await phone.goto(`${PUBLIC}${new URL(night.hostView().night!.joinUrl).pathname}`);
     const joinLine = await phone.waitForSelector(".voice", { timeout: 5000 }).then(() => true, () => false);
     check(joinLine, `UI-02 the join page shows a lobby line (room ${roomCode})`);
+
+    await host.waitForSelector("body.night-open", { timeout: 5000 });
+    await host.waitForTimeout(300);
+    const creditLive = await creditShown();
+    const creditTop = await host.evaluate(() => Math.round(document.querySelector(".host-credit")!.getBoundingClientRect().top + scrollY));
+    await host.screenshot({ path: join(OUT, "ui-65-run-night-footer.png"), fullPage: true });
+    check(creditLive && creditTop >= 900, `UI-65 Run night with a night open shows the credit under the console (top ${creditTop} px): ${creditLive}`);
 
     // UI-28: the version shows after the credit on the phone and the display
     const version = (await (await fetch(`${PUBLIC}/api/ping`)).json() as { version: string }).version;

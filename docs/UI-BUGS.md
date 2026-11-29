@@ -139,6 +139,13 @@ Method: `tests/e2e/ui-audit.ts` opens 22 screens on a real server (home, Quizzes
 |---|---|---|---|
 | UI-64 | Builder, left nav | Still only the round numbers, no titles (screenshot). Only on wide screens: the outline was a fixed 300 px column with the page gutter as its left padding, and since UI-38 the gutter grows with the screen (about 200 px at 1,600 px wide), so titles got 6 px at 1,600 and none at 1,920. My checks ran at 1,280, where it fitted. | Fixed: the outline column is the gutter plus 252 px (210 px under 1,024), and the editor ends at the page column like the head. Checked at 1,280, 1,600, 1,920 and 2,560. |
 
+## Host console review on v0.3.7 (Cas, 2026-11-29)
+
+| # | Where | Finding | Status |
+|---|---|---|---|
+| UI-65 | Run night | No site footer ("Powered by Lock-In", the AGPL source link and the version); the Last Call rework had hidden it on Run night. | Fixed: shown like on every console page; with a night open it sits under the console, below the fold. |
+| UI-66 | How Lock-In works | Should say the team phone app is a PWA (Cas: yes). | Added a "Team phones" note: no download, can be added to the home screen (the phone shows how), opens full screen, optional. |
+
 Kept as they are, on purpose:
 
 - Page titles are 44 px (title-l), not the design system's 64 px title-xl for Library and Marking: one title size for every console page was agreed in UI-36.

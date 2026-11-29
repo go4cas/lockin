@@ -6,7 +6,6 @@ body.host.run { font-size: var(--host-text-body); }
 .run-app { min-height: calc(100vh - 64px); display: flex; flex-direction: column; }
 body.night-open .host-nav { display: none; }
 body.night-open .run-app { min-height: 100vh; }
-body.run .host-credit { display: none; }
 
 .empty { margin: 8px 0; }
 .label-s { display: block; font-size: var(--host-text-small); color: var(--ash); margin-bottom: 4px; }
