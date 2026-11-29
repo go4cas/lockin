@@ -3,6 +3,7 @@
 // (code review LI-016).
 
 import type { StandingRow, SuddenDeathOutcome } from "../../shared/rules-api.ts";
+import { pickClipLine } from "./clip.ts";
 import type { CommandResult } from "../ws.ts";
 import { joinNames, timerSecondsOf } from "./quiz.ts";
 import { idleTimer } from "./state.ts";
@@ -69,6 +70,7 @@ export function sdAsk(w: Work, need: () => { position: number; teamIds: string[]
   sd.asked++;
   sd.current = { questionId: q.id, status: "open" };
   s.questions[q.id] = { status: "open", openedAt: w.now() };
+  pickClipLine(w, q.id);
   s.timer = idleTimer(timerSecondsOf(w.quiz, q) * 1000);
   const seq = (w.m.sd[w.m.sd.length - 1]?.seq ?? 0) + 1;
   w.m.sd.push({ seq, position: sd.position, teamIds: [...sd.teamIds], questionId: q.id, rightIds: null });

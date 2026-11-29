@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkDraft } from "../../src/server/quizzes/draft.ts";
-import { slugify, sniffImage } from "../../src/server/quizzes/store.ts";
+import { mediaExtension, slugify, sniffClip, sniffImage } from "../../src/server/quizzes/store.ts";
 import type { QuizFile } from "../../src/shared/formats.ts";
 import { startTestServer, type TestServer } from "../helpers/server.ts";
 
@@ -382,6 +382,99 @@ describe("POST /api/quizzes/:id/media and GET /media/quiz/* (H-03)", () => {
     const body = await (await save(q)).json();
     expect(body.ready).toBe(false);
     expect(body.problems[0].message).toContain("is missing from the quiz's media folder");
+  });
+});
+
+describe("sound and video clips (H-24, H-25; Cas, 2026-11-29)", () => {
+  const MP3 = new Uint8Array([...new TextEncoder().encode("ID3"), 4, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const MP3_FRAME = new Uint8Array([0xff, 0xfb, 0x90, 0x64, 0, 0, 0, 0]);
+  const MP4 = new Uint8Array([0, 0, 0, 0x18, ...new TextEncoder().encode("ftypisom"), 0, 0, 2, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  const WEBM = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4]);
+  const OGG = new Uint8Array([...new TextEncoder().encode("OggS"), 0, 2, 3, 4]);
+  const WAV = new Uint8Array([...new TextEncoder().encode("RIFF"), 0, 0, 0, 0, ...new TextEncoder().encode("WAVEfmt ")]);
+  async function upload(id: string, bytes: Uint8Array<ArrayBuffer>, kind: string, questionId = "q-abcdefgh") {
+    const form = new FormData();
+    form.set("questionId", questionId);
+    form.set("kind", kind);
+    form.set("file", new Blob([bytes]), "upload.bin");
+    return api(`/api/quizzes/${id}/media`, { method: "POST", body: form });
+  }
+
+  test("sniffs clip containers by their first bytes", () => {
+    expect(sniffClip(MP3)).toBe("mp3");
+    expect(sniffClip(MP3_FRAME)).toBe("mp3");
+    expect(sniffClip(MP4)).toBe("mp4");
+    expect(sniffClip(WEBM)).toBe("webm");
+    expect(sniffClip(OGG)).toBe("ogg");
+    expect(sniffClip(WAV)).toBe("wav");
+    expect(sniffClip(PNG)).toBeNull();
+    expect(sniffClip(new TextEncoder().encode("<html>"))).toBeNull();
+    expect(mediaExtension("audio", MP4)).toBe("m4a");
+    expect(mediaExtension("video", MP4)).toBe("mp4");
+    expect(mediaExtension("video", MP3)).toBeNull();
+    expect(mediaExtension("audio", WEBM)).toBeNull();
+  });
+
+  test("stores sound and video clips by kind and first bytes; refuses the wrong kind", async () => {
+    const q = await create("Clips");
+    expect((await (await upload(q.id, MP3, "audio")).json()).file).toMatch(/^q-abcdefgh-[0-9a-f]{16}\.mp3$/);
+    expect((await (await upload(q.id, MP4, "audio")).json()).file).toMatch(/\.m4a$/);
+    expect((await (await upload(q.id, WAV, "audio")).json()).file).toMatch(/\.wav$/);
+    expect((await (await upload(q.id, OGG, "audio")).json()).file).toMatch(/\.ogg$/);
+    expect((await (await upload(q.id, MP4, "video")).json()).file).toMatch(/^q-abcdefgh-[0-9a-f]{16}\.mp4$/);
+    expect((await (await upload(q.id, WEBM, "video")).json()).file).toMatch(/\.webm$/);
+    const wrong = await upload(q.id, MP3, "video");
+    expect(wrong.status).toBe(415);
+    expect((await wrong.json()).error.message).toBe("That file is not an MP4 or WebM video.");
+    expect((await upload(q.id, PNG, "audio")).status).toBe(415);
+    expect((await upload(q.id, MP3, "smell")).status).toBe(400);
+  });
+
+  test("size limits: 10 MB for sound, 50 MB for video (Cas)", async () => {
+    const q = await create("Big clips");
+    const sound = new Uint8Array(10 * 1024 * 1024 + 1);
+    sound.set(MP3);
+    const r = await upload(q.id, sound, "audio");
+    expect(r.status).toBe(413);
+    expect((await r.json()).error.message).toBe("That sound clip is over 10 MB. Try a smaller one.");
+    const okVideo = new Uint8Array(12 * 1024 * 1024);
+    okVideo.set(MP4);
+    expect((await upload(q.id, okVideo, "video")).status).toBe(200);
+    const video = new Uint8Array(50 * 1024 * 1024 + 1);
+    video.set(MP4);
+    expect((await upload(q.id, video, "video")).status).toBe(413);
+  });
+
+  test("a clip is served to the host in byte ranges, and a quiz with a clip can be ready", async () => {
+    const q = complete(await create("Ranged"));
+    const qid = q.rounds[0]!.questions[0]!.id;
+    const bytes = new Uint8Array(1000);
+    bytes.set(MP4);
+    for (let i = 40; i < 1000; i++) bytes[i] = i % 251;
+    const file = (await (await upload(q.id, bytes, "video", qid)).json()).file;
+    const whole = await api(`/media/quiz/${q.id}/${file}`);
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get("content-type")).toBe("video/mp4");
+    expect(whole.headers.get("accept-ranges")).toBe("bytes");
+    expect(whole.headers.get("content-security-policy")).toContain("sandbox");
+    expect(new Uint8Array(await whole.arrayBuffer())).toEqual(bytes);
+    const part = await api(`/media/quiz/${q.id}/${file}`, { headers: { Range: "bytes=100-199" } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe("bytes 100-199/1000");
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(bytes.slice(100, 200));
+    const tail = await api(`/media/quiz/${q.id}/${file}`, { headers: { Range: "bytes=-10" } });
+    expect(new Uint8Array(await tail.arrayBuffer())).toEqual(bytes.slice(990));
+    expect((await api(`/media/quiz/${q.id}/${file}`, { headers: { Range: "bytes=5000-" } })).status).toBe(416);
+
+    q.rounds[0]!.questions[0]!.media = { kind: "video", file };
+    const body = await (await save(q)).json();
+    expect(body.ready).toBe(true);
+    // A clip must have a clip's file type.
+    const next = body.quiz as QuizFile;
+    next.rounds[0]!.questions[0]!.media = { kind: "audio", file };
+    const bad = await (await save(next)).json();
+    expect(bad.ready).toBe(false);
+    expect(bad.problems[0].message).toContain("must be an MP3, M4A, OGG or WAV sound file");
   });
 });
 

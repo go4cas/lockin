@@ -7,7 +7,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { QUIZ_LIMITS, validateQuiz, type Problem, type QuizDefaults, type QuizDraft } from "../../shared/formats.ts";
+import { MEDIA_KINDS, MEDIA_RULES, QUIZ_LIMITS, validateQuiz, type Problem, type QuizDefaults, type QuizDraft } from "../../shared/formats.ts";
 import { writeJsonAtomic } from "../files.ts";
 import { MEDIA_FILE, QUESTION_ID, QUIZ_ID, checkDraft, newQuiz } from "./draft.ts";
 
@@ -35,14 +35,22 @@ export class QuizError extends Error {
   }
 }
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = MEDIA_RULES.image.maxBytes;
+/** The largest upload of any media kind (the video limit), for reading the request body. */
+export const MAX_MEDIA_BYTES = Math.max(...Object.values(MEDIA_RULES).map((r) => r.maxBytes));
+
+/** "That video clip is over 50 MB. Try a smaller one." */
+export function tooLargeMessage(kind: MediaKind): string {
+  const r = MEDIA_RULES[kind];
+  return `That ${r.label} is over ${r.maxBytes / (1024 * 1024)} MB. Try a smaller one.`;
+}
 export const TRASH = ".trash";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Question pictures the builder made (saveMedia): question id, content hash, optional number. */
-const BUILDER_MEDIA = /^q-[a-z0-9]{8}-[0-9a-f]{4,16}(?:-\d+)?\.(?:jpg|png|webp)$/;
+const BUILDER_MEDIA = /^q-[a-z0-9]{8}-[0-9a-f]{4,16}(?:-\d+)?\.(?:jpg|png|webp|mp3|m4a|ogg|wav|mp4|webm)$/;
 /** An unreferenced picture is removed on a draft save once it is this old (SA-20). */
 const MEDIA_SWEEP_AFTER_MS = 60 * 60_000;
 
@@ -78,6 +86,31 @@ export function sniffImage(b: Uint8Array): "jpg" | "png" | "webp" | null {
   if (b.length >= 12 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WEBP") return "webp";
   return null;
 }
+
+/**
+ * A clip's container from its first bytes (H-24, H-25), else null: MP3 (an ID3 tag or an MPEG
+ * audio frame), MP4/M4A (an "ftyp" box), Ogg, WAV (RIFF WAVE) or WebM/Matroska (EBML).
+ */
+export function sniffClip(b: Uint8Array): "mp3" | "mp4" | "ogg" | "wav" | "webm" | null {
+  const ascii = (from: number, to: number) => (b.length >= to ? String.fromCharCode(...b.subarray(from, to)) : "");
+  if (ascii(0, 3) === "ID3") return "mp3";
+  if (b.length >= 2 && b[0] === 0xff && (b[1]! & 0xe0) === 0xe0 && (b[1]! & 0x06) !== 0) return "mp3";   // frame sync, layer set
+  if (ascii(4, 8) === "ftyp") return "mp4";
+  if (ascii(0, 4) === "OggS") return "ogg";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WAVE") return "wav";
+  if (b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return "webm";
+  return null;
+}
+
+/** The stored extension for an upload of `kind`, from its first bytes; null if it is not that kind. */
+export function mediaExtension(kind: MediaKind, b: Uint8Array): string | null {
+  if (kind === "image") return sniffImage(b);
+  const c = sniffClip(b);
+  if (kind === "audio") return c === "mp4" ? "m4a" : c === "mp3" || c === "ogg" || c === "wav" ? c : null;
+  return c === "mp4" || c === "webm" ? c : null;
+}
+
+export type MediaKind = (typeof MEDIA_KINDS)[number];
 
 export class QuizStore {
   constructor(private readonly opts: QuizStoreOptions) {
@@ -228,14 +261,19 @@ export class QuizStore {
     renameSync(this.folder(id), target);
   }
 
-  /** Stores an uploaded image for a question (H-03); returns its file name in media/. */
-  saveMedia(id: string, questionId: unknown, bytes: Uint8Array): string {
+  /**
+   * Stores an uploaded picture (H-03) or clip (H-24, H-25) for a question; returns its file name
+   * in media/. The type comes from the file's first bytes; the size limits are MEDIA_RULES.
+   */
+  saveMedia(id: string, questionId: unknown, bytes: Uint8Array, kind: unknown = "image"): string {
     this.readRaw(id);
     if (this.opts.inUse(id)) throw new QuizError(423, "quiz_in_use", "A night is using this quiz, so it can't be changed until the night ends.");
-    if (typeof questionId !== "string" || !QUESTION_ID.test(questionId)) throw new QuizError(400, "bad_question", "The picture is not linked to a question.");
-    if (bytes.length > MAX_IMAGE_BYTES) throw new QuizError(413, "too_large", "That picture is over 5 MB. Try a smaller one.");
-    const ext = sniffImage(bytes);
-    if (!ext) throw new QuizError(415, "not_an_image", "That file is not a JPEG, PNG or WebP picture.");
+    if (typeof kind !== "string" || !(MEDIA_KINDS as readonly string[]).includes(kind)) throw new QuizError(400, "bad_kind", "Say whether this is a picture, a sound clip or a video clip.");
+    const rule = MEDIA_RULES[kind as MediaKind];
+    if (typeof questionId !== "string" || !QUESTION_ID.test(questionId)) throw new QuizError(400, "bad_question", `The ${rule.label} is not linked to a question.`);
+    if (bytes.length > rule.maxBytes) throw new QuizError(413, "too_large", tooLargeMessage(kind as MediaKind));
+    const ext = mediaExtension(kind as MediaKind, bytes);
+    if (!ext) throw new QuizError(415, kind === "image" ? "not_an_image" : "wrong_type", `That file is not ${rule.formats}.`);
     // 16 hex characters of the content's SHA-256 (code review LI-004, audit SA-20). A file already at
     // that name is reused only if its bytes are the same; otherwise a numbered name is used, so an
     // upload never reports success while keeping another picture.

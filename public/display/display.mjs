@@ -14,6 +14,7 @@ import {
 import { recovery } from "/static/shared/parts.mjs";
 import { countdown } from "/static/shared/countdown.mjs";
 import { lockup, mark } from "/static/shared/mark.mjs";
+import { createClipPlayer, soundAllowed } from "./clip.mjs";
 
 /** @typedef {import("../../src/shared/protocol").DisplayView} DisplayView */
 /** @typedef {import("../../src/shared/protocol").TeamChip} TeamChip */
@@ -135,6 +136,7 @@ function createDisplay(root, now) {
     endStage: "winner",
     qr: "",           // the join QR as a data: URL (SA-11: fetched with the token in a header, never in a URL)
     chipsMore: 0,     // lobby team chips that did not fit (UI-05)
+    soundHint: false, // the quiz has clips and nobody has pressed OK yet (autoplay rules)
   });
 
   let lbKey = "";
@@ -189,7 +191,34 @@ function createDisplay(root, now) {
     const stage = endStage(view && screen === "ended" ? view.final : null, t);
     if (page.endStage !== stage) page.endStage = stage;
     if (page.screen !== screen) page.screen = screen;
+    const hint = !!(view && view.night && view.night.clips) && !pressed && !soundAllowed(window) && (screen === "lobby" || screen === "holding");
+    if (page.soundHint !== hint) {
+      page.soundHint = hint;
+      // Focused, so the remote's OK presses it.
+      if (hint) nextTick(function () { const b = /** @type {HTMLElement | null} */ (document.querySelector(".sound-hint")); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* old browser */ } } });
+    }
+    syncClip();
+    nextTick(syncClip);   // the screen's clip slot may only be drawn after this change
   }
+
+  // ---------------------------------------------------------------- clips
+  // A question's sound or video clip plays here only, when the host presses Play (H-24, H-25).
+  const player = createClipPlayer(document);
+  /** Someone pressed something on the page, so the browser may allow sound (autoplay rules). */
+  let pressed = false;
+  const onPress = function () { pressed = true; };
+  window.addEventListener("keydown", onPress, true);
+  window.addEventListener("pointerdown", onPress, true);
+  /** The clip of the question on screen, if any. */
+  function clipNow() {
+    const view = /** @type {DisplayView | null} */ (page.view);
+    if (!view) return null;
+    if (page.screen === "question" && view.question) return view.question.clip;
+    if (page.screen === "dl-question" && view.suddenDeath && view.suddenDeath.question) return view.suddenDeath.question.clip;
+    return null;
+  }
+  function syncClip() { if (!disposedClip) player.sync(clipNow(), now()); }
+  let disposedClip = false;
 
   // ---------------------------------------------------------------- moves
   // Leaderboard rows are keyed by team id, so a re-order (a dispute changed a
@@ -293,7 +322,7 @@ function createDisplay(root, now) {
 
   /** Stand-ins used for one last redraw of a screen whose data just left the view. */
   /** @type {QuestionPublic} */
-  const EMPTY_Q = { id: "", roundIndex: 0, number: 0, text: "", image: null, input: { type: "text" }, status: "locked", timer: { state: "done", durationMs: 1, locksAt: null, remainingMs: null }, answered: 0, answeredIds: [], of: 0 };
+  const EMPTY_Q = { id: "", roundIndex: 0, number: 0, text: "", image: null, clip: null, input: { type: "text" }, status: "locked", timer: { state: "done", durationMs: 1, locksAt: null, remainingMs: null }, answered: 0, answeredIds: [], of: 0 };
   /** @type {NonNullable<DisplayView["suddenDeath"]>} */
   const EMPTY_SD = { position: 1, teams: [], out: [], questionNumber: 0, maxQuestions: 0, question: null, status: "waiting", rightIds: null, outcome: null };
 
@@ -535,7 +564,7 @@ function createDisplay(root, now) {
 
   /** 5 or 6 options: everything steps down a size and the countdown shrinks (UI-03). */
   const manyOpts = () => q().input.type === "choice" && /** @type {{ options: string[] }} */ (q().input).options.length > 4;
-  const compact = () => !!q().image || manyOpts();
+  const compact = () => !!q().image || !!q().clip || manyOpts();
 
   /** The venue's countdown on the TV. @param {() => any} timer */
   function tvCountdown(timer) {
@@ -543,8 +572,9 @@ function createDisplay(root, now) {
   }
 
   function questionScreen() {
-    return html`<div class="${() => "display-main row question-main" + (q().image ? " with-image" : "") + (compact() ? " compact" : "")}">
+    return html`<div class="${() => "display-main row question-main" + (q().image || q().clip ? " with-image" : "") + (compact() ? " compact" : "")}">
       ${() => (q().image ? html`<div class="q-img"><img src="${() => q().image || ""}" alt=""></div>` : "")}
+      <div class="q-img q-clip" data-clip-slot hidden="${() => !q().clip}"></div>
       <div class="grow col q-body">
         <div class="${() => "q-text t-" + questionSize(q().text, compact())}">${() => q().text}</div>
         ${() => (q().input.type === "choice" ? html`<div class="${() => "opts" + (manyOpts() ? " many" : "")}">${() => options(-1)}</div>` : "")}
@@ -796,8 +826,9 @@ function createDisplay(root, now) {
     return html`<div class="display-main col dl-question">
       <div class="row grow dl-q-row">
         ${() => (sdq().image ? html`<div class="q-img dl-img"><img src="${() => sdq().image || ""}" alt=""></div>` : "")}
+        <div class="q-img dl-img q-clip" data-clip-slot hidden="${() => !sdq().clip}"></div>
         <div class="grow col">
-          <div class="${() => "q-text t-" + questionSize(sdq().text, many() || !!sdq().image)}">${() => sdq().text}</div>
+          <div class="${() => "q-text t-" + questionSize(sdq().text, many() || !!sdq().image || !!sdq().clip)}">${() => sdq().text}</div>
           ${() => (sdq().input.type === "choice" ? html`<div class="${() => "opts" + (many() ? " many" : "")}">${() => { const qq = sdq(); return qq.input.type === "choice" ? qq.input.options.map(function (o, i) { return html`<div class="opt"><b>${letter(i)}</b><span class="opt-text">${o}</span></div>`.key(i); }) : []; }}</div>` : "")}
         </div>
         <div class="q-cd dl-cd"><div class="q-cd-in">${tvCountdown(() => sdq().timer)}</div></div>
@@ -952,6 +983,7 @@ function createDisplay(root, now) {
       </div>
     </div>
     ${() => (page.status === "offline" ? html`<div class="reconnect" role="status"><i></i>Reconnecting…</div>` : "")}
+    <button type="button" class="sound-hint" hidden="${() => !page.soundHint}" @click="${() => { pressed = true; update(); }}">Tonight has clips. Press OK on the remote once so they play with sound.</button>
   </div>`;
 
   app(root);
@@ -969,6 +1001,10 @@ function createDisplay(root, now) {
     /** Before a remount: stops this tree's pending swap and late QR answers changing anything. */
     dispose: function () {
       disposed = true;
+      disposedClip = true;
+      player.dispose();
+      window.removeEventListener("keydown", onPress, true);
+      window.removeEventListener("pointerdown", onPress, true);
       if (pending) { clearTimeout(pending); pending = null; }
       qrKey = "\u0000disposed";
     },

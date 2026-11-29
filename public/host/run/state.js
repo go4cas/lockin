@@ -23,6 +23,9 @@ export const page = reactive({
 });
 
 export const ui = reactive({
+  /** The clip whose length is known (clip.js): its address and its length in ms. */
+  clipUrl: "",
+  clipMs: 0,
   /** Commands waiting for their ack: name -> true. */
   busy: /** @type {Record<string, boolean>} */ ({}),
   /** Last error from a command or a fetch, shown in a bar until closed. */

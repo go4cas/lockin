@@ -39,6 +39,8 @@
 | `winner_shared` | Winner screen | | Shared first place; `{team}` names them all |
 | `last_place` | Final standings | | 3 or more teams, and last place is not shared |
 | `goodbye` | Final standings | End screen | At Quiz End |
+| `clip_video` | | Question screen, instead of the clip | A question with a video clip opens (the clip plays on the display only) |
+| `clip_audio` | | Question screen, instead of the clip | A question with a sound clip opens (it plays through the pub speakers) |
 
 Leaderboard order, when more than one applies: `tie_breaker`, `lead_change`, `close_race`, `big_climb`.
 

@@ -44,8 +44,30 @@ export interface Question {
 }
 
 export type Media =
-  | { kind: "image"; file: string; alt?: string };   // file is relative to media/, e.g. "q-ab12cd34.jpg"
-  // Launch adds { kind: "audio" | "video"; file: string } (H-24, H-25)
+  | { kind: "image"; file: string; alt?: string }    // file is relative to media/, e.g. "q-ab12cd34-<hash>.jpg"
+  | { kind: "audio" | "video"; file: string; alt?: string };   // a clip (H-24, H-25): plays on the display only, started by the host
+
+/** A clip's kind: plays on the display only (Cas, 2026-11-29). */
+export type ClipKind = "audio" | "video";
+export const MEDIA_KINDS = ["image", "audio", "video"] as const;
+
+/**
+ * What each media kind may be (Cas, 2026-11-29): the file types the server accepts (by their
+ * first bytes, never the name) and the largest upload. The builder mirrors these.
+ */
+export const MEDIA_RULES = {
+  image: { exts: ["jpg", "png", "webp"], maxBytes: 5 * 1024 * 1024, label: "picture", formats: "a JPEG, PNG or WebP picture" },
+  audio: { exts: ["mp3", "m4a", "ogg", "wav"], maxBytes: 10 * 1024 * 1024, label: "sound clip", formats: "an MP3, M4A, OGG or WAV sound file" },
+  video: { exts: ["mp4", "webm"], maxBytes: 50 * 1024 * 1024, label: "video clip", formats: "an MP4 or WebM video" },
+} as const satisfies Record<(typeof MEDIA_KINDS)[number], { exts: readonly string[]; maxBytes: number; label: string; formats: string }>;
+
+/** Does a media file's extension fit its kind? Pictures are not checked (any name was always allowed). */
+export function mediaFileFits(kind: string, file: string): boolean {
+  if (kind === "image") return true;
+  const rule = (MEDIA_RULES as Record<string, { exts: readonly string[] }>)[kind];
+  const ext = /\.([a-z0-9]+)$/i.exec(file)?.[1]?.toLowerCase() ?? "";
+  return !!rule && rule.exts.includes(ext);
+}
 
 export type AnswerSpec =
   | { type: "text"; accepted: string[] }             // 1+; accepted[0] is the answer shown at reveal
@@ -88,7 +110,7 @@ export interface DraftQuestion {
   answer: DraftAnswer | FutureAnswer;
 }
 
-/** `kind` may be one a newer Lock-In added; readiness accepts only "image". */
+/** `kind` may be one a newer Lock-In added; readiness accepts "image", "audio" and "video". */
 export interface DraftMedia { kind: string; file: string; alt?: string }
 
 export type DraftAnswer =
@@ -226,7 +248,7 @@ export const QUIZ_LIMITS = {
   roundTitleChars: 60,
   questionsPerRound: 30,
   suddenDeath: 20,
-  textChars: 300,      // question text, host note, image description
+  textChars: 300,      // question text, host note, media description
   answerChars: 100,    // each accepted answer and each option
   accepted: 50,        // accepted answers per typed question, also when marking adds them
   options: 6,
@@ -458,11 +480,12 @@ function validateQuestion(v: unknown, path: string, label: string, seen: Set<str
   if (v.media !== undefined) {
     const m = v.media;
     if (!isObj(m)) err(`${path}.media`, `${label}'s media is not a JSON object.`);
-    else if (m.kind !== "image") err(`${path}.media.kind`, `${label} uses media of kind "${String(m.kind)}", which this version of Lock-In cannot show.`);
-    else if (typeof m.file !== "string" || !SAFE_FILE.test(m.file)) err(`${path}.media.file`, `${label}'s image file name is missing or not allowed.`);
-    else if (m.alt !== undefined && (typeof m.alt !== "string" || len(m.alt) > 300)) err(`${path}.media.alt`, `${label}'s image description must be text of at most 300 characters.`);
-    else if (opts.mediaExists && !opts.mediaExists(m.file)) err(`${path}.media.file`, `${label}'s image "${m.file}" is missing from the quiz's media folder.`);
-    else media = m.alt === undefined ? { kind: "image", file: m.file } : { kind: "image", file: m.file, alt: m.alt as string };
+    else if (!oneOf(m.kind, MEDIA_KINDS)) err(`${path}.media.kind`, `${label} uses media of kind "${String(m.kind)}", which this version of Lock-In cannot show.`);
+    else if (typeof m.file !== "string" || !SAFE_FILE.test(m.file)) err(`${path}.media.file`, `${label}'s ${MEDIA_RULES[m.kind].label} file name is missing or not allowed.`);
+    else if (!mediaFileFits(m.kind, m.file)) err(`${path}.media.file`, `${label}'s ${MEDIA_RULES[m.kind].label} must be ${MEDIA_RULES[m.kind].formats}.`);
+    else if (m.alt !== undefined && (typeof m.alt !== "string" || len(m.alt) > 300)) err(`${path}.media.alt`, `${label}'s ${MEDIA_RULES[m.kind].label} description must be text of at most 300 characters.`);
+    else if (opts.mediaExists && !opts.mediaExists(m.file)) err(`${path}.media.file`, `${label}'s ${MEDIA_RULES[m.kind].label} "${m.file}" is missing from the quiz's media folder.`);
+    else media = m.alt === undefined ? { kind: m.kind, file: m.file } : { kind: m.kind, file: m.file, alt: m.alt as string };
   }
 
   const answer = validateAnswer(v.answer, `${path}.answer`, label, err);

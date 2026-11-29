@@ -1,5 +1,7 @@
 // HTTP router, JSON helpers and web hardening (TECH-SPEC sections 9 and 12.4).
 
+import { MEDIA_RULES } from "../shared/formats.ts";
+
 export type Method = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 
 export interface RequestContext {
@@ -48,8 +50,12 @@ export class BodyTooLarge extends Error {
   constructor(readonly maxBytes: number) { super(`Request body is over ${maxBytes} bytes.`); }
 }
 
-/** Bun's server-wide body ceiling: the largest upload (a 6 MB theme asset) plus multipart overhead (SA-02). */
-export const MAX_REQUEST_BODY = 6 * 1024 * 1024 + 64 * 1024;
+/**
+ * Bun's server-wide body ceiling: the largest upload (a 50 MB video clip, host only; Cas,
+ * 2026-11-29) plus multipart overhead (SA-02). Every route still counts its own body and stops
+ * at its own, much smaller, limit; only the signed-in media upload reads this far.
+ */
+export const MAX_REQUEST_BODY = MEDIA_RULES.video.maxBytes + 64 * 1024;
 /** Body limits by route (SA-02): sign-in and setup are tiny; settings and titles small; a whole quiz up to 2 MB. */
 export const AUTH_BODY_MAX = 4 * 1024;
 export const SMALL_BODY_MAX = 64 * 1024;

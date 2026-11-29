@@ -503,3 +503,35 @@ Chalkboard look on all three clients. Decisions and evidence:
   follows the venue colour; `how.js` writes this server's own address (`location.host`) into the
   `[data-address]` spots. No hosting or stack names on the page, on Cas's request.
 - No data or schema change: the page reads nothing from the server.
+
+## Sound and video clips (2026-11-29)
+
+- **Decision (Cas, 2026-11-29):** build sound and video clips (H-24, H-25, T-21) before 1.0, not
+  at Launch. Clips play **on the display only**, through the pub speakers; the host starts them
+  from the console (Play, Pause, Restart). Pictures may still show on phones. Phones show a
+  quirky line per clip type instead (copy pools `clip_video`, `clip_audio`).
+- **Limits (Cas, 2026-11-29, decision card):** video 50 MB, sound 10 MB. Video MP4 or WebM; sound
+  MP3, M4A, OGG or WAV. No transcoding: the server checks the container by first bytes only.
+- **Schema:** `Media.kind` is now `"image" | "audio" | "video"` (quiz files stay
+  `lockin.quiz/1`: older Lock-In versions already treated an unknown kind as "not ready", never
+  a crash). Engine state gains `clip` (where the clip is) and `questions[id].clipLine`; views gain
+  `QuestionPublic.clip` and `NightInfo.clips`; commands `clip.play`, `clip.pause`,
+  `clip.restart`. TECH-SPEC 1.2, 5.2, 7.2, 7.5, 9, 10.3 and 12.2 are updated.
+- **Where the clip is** is kept on the server (playing from `positionMs` at server time `at`, or
+  paused), so a display that reconnects carries on from the right place, and the console shows
+  the position. The engine drops it after any change once its question locks or leaves the
+  display, so a clip never plays over the lock screen or the next question.
+- **Autoplay on the TV:** browsers refuse sound before a press on the page. The display asks for
+  one press of OK in the lobby (only when the quiz has clips), and if `play()` is still refused it
+  shows a focused "Press OK to play the clip" button. The clip then starts from where it was when
+  it was refused, not from where the server's clock has got to. The console can't see that the
+  display is waiting; the host sees it on the TV (the console's clip box says so).
+- **Body limit:** `maxRequestBodySize` rises from 6 MB + 64 KB to 50 MB + 64 KB so a video upload
+  can arrive. Every route still stops reading at its own limit (SA-02); only the signed-in media
+  upload reads up to 50 MB. Cloudflare's free plan caps uploads at 100 MB, so this fits.
+- **Clips are served in byte ranges** (`serveRanged` in `static.ts`, from disk, not read into
+  memory), on `/media/q/:id` and the builder's `/media/quiz/:quiz/:file`.
+- **Not in this change:** replaying a clip at the reveal, a clip on a phone, trimming or start
+  times, and the display telling the console it is waiting for OK. Each can follow if wanted.
+- Browser check: `tests/e2e/clips-browser.ts` (in `tools/browser/checks.ts`). Headless Chromium
+  ignores `--autoplay-policy`, so the check puts the strict rule in the page.
