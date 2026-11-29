@@ -4,7 +4,8 @@
 // which also answers for the open night (TECH-SPEC 9.2, agreed with Cas 2026-11-24).
 import { html, reactive } from "/vendor/arrow/index.mjs";
 import { loading } from "../loading.js";
-import { moveMark, ordinal, plural } from "./logic.js";
+import { moveMark, ordinal, plural, pointsNote } from "./logic.js";
+import { clipBox } from "./clip.js";
 import { stepsLine } from "./asking.js";
 import { enabled, getJson, openDialog, page, send, ui } from "./state.js";
 import { dialogFrame, dot, pool } from "./ui.js";
@@ -96,7 +97,8 @@ export function revealScreen() {
   return html`<div class="stage">
     ${stepsLine()}
     <p class="qbig">${() => r()?.question.text || ""}</p>
-    <p class="ans"><b>${() => r()?.answerText || ""}</b> <span class="s">${() => (r() ? `· ${r()?.rightCount} of ${page.view?.teams.length || 0} right` : "")}</span></p>
+    <p class="ans"><b>${() => r()?.answerText || ""}</b> <span class="s">${() => (r() ? `· ${r()?.rightCount} of ${page.view?.teams.length || 0} right${pointsNote(r()?.question.points)}` : "")}</span></p>
+    ${clipBox(() => r()?.question, { replay: true })}
     <p class="muted s" hidden="${() => !hist.problem}">${() => `Team answers could not be loaded: ${hist.problem}`}</p>
     <table class="answers-table">
       <thead><tr><th>Team</th><th>Answer</th><th>Mark</th></tr></thead>

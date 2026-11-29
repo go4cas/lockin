@@ -487,3 +487,11 @@ export function clipTime(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/**
+ * H-28: " · 3 points" after a bonus question's place or tally; "" for a 1-point question.
+ * @param {number | undefined} points
+ */
+export function pointsNote(points) {
+  return points && points > 1 ? ` · ${points} points` : "";
+}

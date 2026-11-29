@@ -531,8 +531,9 @@ Chalkboard look on all three clients. Decisions and evidence:
   upload reads up to 50 MB. Cloudflare's free plan caps uploads at 100 MB, so this fits.
 - **Clips are served in byte ranges** (`serveRanged` in `static.ts`, from disk, not read into
   memory), on `/media/q/:id` and the builder's `/media/quiz/:quiz/:file`.
-- **Not in this change:** replaying a clip at the reveal, a clip on a phone, trimming or start
-  times, and the display telling the console it is waiting for OK. Each can follow if wanted.
+- **Not in this change:** a clip on a phone, trimming or start times, and the display telling the
+  console it is waiting for OK. Each can follow if wanted. (Replay at the reveal followed the same
+  day: see "Bonus points and clip replay".)
 - Browser check: `tests/e2e/clips-browser.ts` (in `tools/browser/checks.ts`). Headless Chromium
   ignores `--autoplay-policy`, so the check puts the strict rule in the page.
 
@@ -620,3 +621,39 @@ Cas picked three console items: change the password in the console, a "display c
 - **Which sessions end (decided while building):** every other session, not this one. Deleting all sessions would also unpair a display opened from this laptop (D5) in the middle of a night. Other consoles get `bye signed_out` at once (through `Auth.onSessionsDeleted`, as with sign-out). The session is kept rather than rotated: the request proved the password, and rotating would unpair the session's display. Displays paired by code are not touched.
 - **Schema:** no new data. `auth.json` keeps `{ passwordHash, setAt }`; `setAt` is shown on the page as "Last set …" (`GET /api/auth/password`). TECH-SPEC 9.2, 12.1, 12.2, 12.6 and the security log events, REQUIREMENTS S-03 and the RUN-SHEET are updated.
 - **Checks:** `tests/server/password-change.test.ts` (session needed, wrong current password and the limit, rules, other sessions and their sockets signed out while this one carries on, old password refused, Origin check, page gate), `displayStatus` in `tests/host-run/logic.test.ts`, and `tests/e2e/console-controls-browser.ts` in `tools/browser/checks.ts` (pill in the lobby and mid-quiz, warning when every display closes, Unpair from the dialog mid-quiz, password change in a real browser with a second signed-in browser sent to the login page).
+
+## Bonus points and clip replay (2026-11-29)
+
+- **Decisions (Cas, 2026-11-29):** H-28 bonus points moved from Later to MVP. The joker keeps
+  doubling everything a team scores in its joker round, bonus points included (a right 3-point
+  question scores 6). Clips can be replayed at the reveal: host-started, display only.
+- **Schema:** quiz files gain an optional `Question.points` (whole number 1 to 10; missing = 1),
+  still `lockin.quiz/1`. An older Lock-In ignores the field and scores the question 1. The
+  builder writes `points` only when it is above 1. No SQLite change: the night's quiz snapshot
+  carries the points, and `results.round_scores` already stores points, not answer counts.
+  Contract changes (agreed as part of the feature): `ScoreInput.points` (optional map, rules
+  8.3), `QuestionPublic.points`, `HistoryDetail` round questions gain `points`. TECH-SPEC 5.2,
+  7.2 (`clip.*`), 8, 8.3, 9.2 and 10.3 and REQUIREMENTS H-24 and H-28 are updated.
+- **Sudden-death questions** have no points field in the builder and are scored 1 in views (they
+  never add to totals). A file that sets `points` on one is valid; it is ignored.
+- **What else reads points:** round wins, the tie breaker, the hall of fame (wins) and the T-23
+  commentary all read standings, so they follow bonus points with no change. Commentary
+  thresholds (a runaway leader is 5+ points clear, a three-way fight is within 2) stay as they
+  are; with big bonuses they fire a little less often.
+- **Closest** questions give their points to every team marked right; with a paper team typed in,
+  the closest marking runs again for everyone as before.
+- **Where points show:** display "Bonus · 3 points" pill over the question and "· 3 points each"
+  on the reveal's tally; phone "Bonus: 3 points" (", 6 with your joker" when the team's joker is
+  on this round); console after the question's place ("· 3 points") and on the reveal; builder
+  round page lists bonus questions and the round's total; printed answer sheets mark bonus lines
+  ("3 pts").
+- **Clip replay at reveal:** `clipQuestionOnScreen` also returns the question being revealed when
+  it has a clip, so `clip.play`, `clip.pause` and `clip.restart` work there. The reveal starts
+  with the clip stopped (a clip from asking is always dropped at the lock), and moving to the next
+  answer drops it. The display shows the clip slot beside the answer only once the host has played
+  it, so reveals without a replay look as before. The console's clip box on the reveal says "Play
+  again on display".
+- Tests: `tests/night/bonus-points.test.ts` (real rules: joker x bonus, closest bonus, paper team),
+  `tests/rules/standings.test.ts`, `tests/quizzes/draft-ready.test.ts`, the replay test in
+  `tests/night/clips.test.ts`, and `tests/e2e/clips-browser.ts` (bonus pill on display and phone,
+  builder Points, Play again at the reveal plays beside the answer and stops on the next answer).

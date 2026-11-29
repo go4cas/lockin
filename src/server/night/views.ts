@@ -12,6 +12,7 @@ import { answerText, halftimeRound, inputOf, timerSecondsOf, valueKey, valueText
 import { LINE_SLOTS } from "./state.ts";
 import { mediaUrl } from "./media.ts";
 import { clipPlay } from "./clip.ts";
+import { questionPoints } from "../../shared/formats.ts";
 import { assetUrl } from "../branding/derive.ts";
 
 function common(e: Engine): Omit<Common, "flash"> {
@@ -109,6 +110,7 @@ function questionPublic(e: Engine, qid: string): QuestionPublic {
     roundIndex: ref.round,
     number: ref.round === -1 ? sdNumber : ref.index + 1,
     text: q.text,
+    points: ref.round === -1 ? 1 : questionPoints(q),
     image: q.media?.kind === "image" && e.m ? mediaUrl(e.m.night.id, q.id, q.media.file) : null,
     clip: (q.media?.kind === "audio" || q.media?.kind === "video") && e.m ? {
       kind: q.media.kind, url: mediaUrl(e.m.night.id, q.id, q.media.file),

@@ -120,6 +120,9 @@ function checkQuestion(q: unknown, path: string, label: string, seen: Set<string
   if (q.timerSeconds !== undefined && !(isInt(q.timerSeconds) && q.timerSeconds >= 10 && q.timerSeconds <= 300)) {
     bad(".timerSeconds", `${label}'s timer must be a whole number of seconds from 10 to 300.`);
   }
+  if (q.points !== undefined && !(isInt(q.points) && q.points >= 1 && q.points <= L.maxPoints)) {
+    bad(".points", `${label}'s points must be a whole number from 1 to ${L.maxPoints}.`);
+  }
   let media: DraftMedia | undefined;
   if (q.media !== undefined) {
     const m = q.media;
@@ -136,6 +139,7 @@ function checkQuestion(q: unknown, path: string, label: string, seen: Set<string
     text: text as string,
     ...(q.note !== undefined ? { note: q.note as string } : {}),
     ...(q.timerSeconds !== undefined ? { timerSeconds: q.timerSeconds as number } : {}),
+    ...(q.points !== undefined ? { points: q.points as number } : {}),
     ...(media ? { media } : {}),
     answer,
   };

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   acceptedList, agoText, answerValueText, can, displayStatus, pairedDisplayLine, cleanPrizes, clockText, displayNow, endAction, ordinal, pickMarkingQuestion,
-  HIDE_ANSWERS_KEY, moveMark, plannedFromInput, primaryAction, sortGroups, steps, timerLeft, topTitle,
+  HIDE_ANSWERS_KEY, moveMark, plannedFromInput, pointsNote, primaryAction, sortGroups, steps, timerLeft, topTitle,
 } from "../../public/host/run/logic.js";
 import { COMMAND_NAMES, PHASES, type CommandName, type HostView } from "../../src/shared/protocol.ts";
 import { NOW, textGroups, timer } from "../fixtures/views/_data.ts";
@@ -279,5 +279,13 @@ describe("displayStatus (display connected pill)", () => {
     expect(displayStatus({ night: {}, displays: { connected: 0 } })).toEqual({ connected: 0, text: "No display connected", tone: "warn" });
     expect(displayStatus({ night: {}, displays: { connected: 1 } })).toEqual({ connected: 1, text: "Display connected", tone: "ok" });
     expect(displayStatus({ night: {}, displays: { connected: 3 } })).toEqual({ connected: 3, text: "3 displays connected", tone: "ok" });
+  });
+});
+
+describe("pointsNote (H-28 bonus points)", () => {
+  test("only bonus questions get a note", () => {
+    expect(pointsNote(1)).toBe("");
+    expect(pointsNote(undefined)).toBe("");
+    expect(pointsNote(3)).toBe(" · 3 points");
   });
 });

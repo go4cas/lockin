@@ -141,3 +141,31 @@ describe("QuizDraft is its own type (LI-009)", () => {
     expect(ready(d)).toBe(false);
   });
 });
+
+describe("H-28 bonus points: draft and ready agree", () => {
+  const withPoints = (points: unknown): QuizFile => {
+    const q = base(["Red"]);
+    (q.rounds[0]!.questions[0] as unknown as Record<string, unknown>).points = points;
+    return q;
+  };
+  for (const p of [1, 3, QUIZ_LIMITS.maxPoints]) {
+    test(`${p} points: ready and saves, and the points are kept`, () => {
+      const r = validateQuiz(withPoints(p));
+      expect(r.ok && r.quiz.rounds[0]!.questions[0]!.points).toBe(p);
+      const d = checkDraft(withPoints(p));
+      expect(d.ok && d.quiz.rounds[0]!.questions[0]!.points).toBe(p);
+    });
+  }
+  for (const p of [0, 11, 2.5, "3"]) {
+    test(`${JSON.stringify(p)} points: neither`, () => {
+      const r = validateQuiz(withPoints(p));
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.problems[0]!.message).toBe("Round 1, question 1's points must be a whole number from 1 to 10.");
+      expect(saves(withPoints(p))).toBe(false);
+    });
+  }
+  test("no points: 1 point, nothing written", () => {
+    const r = validateQuiz(base(["Red"]));
+    expect(r.ok && "points" in r.quiz.rounds[0]!.questions[0]!).toBe(false);
+  });
+});

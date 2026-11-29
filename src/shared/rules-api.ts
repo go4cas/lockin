@@ -40,6 +40,7 @@ export interface ScoreInput {
   rounds: { questionIds: string[] }[];
   teams: { id: string; jokerRound: number | null }[];
   correct: Set<string>;           // `${teamId}:${questionId}` marked correct
+  points?: Map<string, number>;   // H-28: questionId -> points for a right answer; a question not in it scores 1
 }
 export interface ScoreResult {
   teams: { id: string; roundScores: number[]; total: number; roundWins: number }[];

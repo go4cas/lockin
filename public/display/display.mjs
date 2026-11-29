@@ -215,6 +215,7 @@ function createDisplay(root, now) {
     if (!view) return null;
     if (page.screen === "question" && view.question) return view.question.clip;
     if (page.screen === "dl-question" && view.suddenDeath && view.suddenDeath.question) return view.suddenDeath.question.clip;
+    if (page.screen === "reveal" && view.reveal) return view.reveal.question.clip;
     return null;
   }
   function syncClip() { if (!disposedClip) player.sync(clipNow(), now()); }
@@ -322,7 +323,7 @@ function createDisplay(root, now) {
 
   /** Stand-ins used for one last redraw of a screen whose data just left the view. */
   /** @type {QuestionPublic} */
-  const EMPTY_Q = { id: "", roundIndex: 0, number: 0, text: "", image: null, clip: null, input: { type: "text" }, status: "locked", timer: { state: "done", durationMs: 1, locksAt: null, remainingMs: null }, answered: 0, answeredIds: [], of: 0 };
+  const EMPTY_Q = { id: "", roundIndex: 0, number: 0, text: "", points: 1, image: null, clip: null, input: { type: "text" }, status: "locked", timer: { state: "done", durationMs: 1, locksAt: null, remainingMs: null }, answered: 0, answeredIds: [], of: 0 };
   /** @type {NonNullable<DisplayView["suddenDeath"]>} */
   const EMPTY_SD = { position: 1, teams: [], out: [], questionNumber: 0, maxQuestions: 0, question: null, status: "waiting", rightIds: null, outcome: null };
 
@@ -602,6 +603,7 @@ function createDisplay(root, now) {
       ${() => (q().image ? html`<div class="q-img"><img src="${() => q().image || ""}" alt=""></div>` : "")}
       <div class="q-img q-clip" data-clip-slot hidden="${() => !q().clip}"></div>
       <div class="grow col q-body">
+        <div class="q-points" hidden="${() => q().points <= 1}">${() => `Bonus · ${q().points} points`}</div>
         <div class="${() => "q-text t-" + questionSize(q().text, compact())}">${() => q().text}</div>
         ${() => (q().input.type === "choice" ? html`<div class="${() => "opts" + (manyOpts() ? " many" : "")}">${() => options(-1)}</div>` : "")}
         <div class="answered-row">${() => answeredBubbles(q())}<span class="answered"><b>${() => q().answered}</b> of ${() => q().of} in</span></div>
@@ -668,12 +670,17 @@ function createDisplay(root, now) {
     const isChoice = () => rq().input.type === "choice";
     const many = () => isChoice() && /** @type {{ options: string[] }} */ (rq().input).options.length > 4;
     const of = () => withNight((n) => n.teamCount, v().teams.length);
-    return html`<div class="display-main col reveal-main">
+    // Clip replay at reveal (Cas, 2026-11-29): once the host plays it again, the clip sits beside the answer.
+    const replaying = () => { const c = rq().clip; return !!c && c.play.state !== "stopped"; };
+    return html`<div class="${() => "display-main row reveal-main" + (replaying() ? " with-clip" : "")}">
+      <div class="q-img q-clip reveal-clip" data-clip-slot hidden="${() => !replaying()}"></div>
+      <div class="grow col reveal-body">
       <div class="${() => "q-text reveal-q t-" + (isChoice() ? (many() ? "s" : "m") : "m")}">${() => rq().text}</div>
       ${() => (isChoice()
         ? html`<div class="${() => "opts reveal-in" + (many() ? " many" : "")}">${() => { const qq = rq(); const opts = qq.input.type === "choice" ? qq.input.options : []; return revealOptions(opts, choiceIndex(opts, r().answerText)); }}</div>`
         : html`<div class="answer reveal-in"><span class="answer-text">${() => r().answerText}</span><span class="verdict">${tick()}Right</span></div>`)}
-      <div class="tally reveal-in"><span class="${() => (Math.min(of(), 30) > 15 ? "dots small" : "dots")}">${() => tallyDots(r().rightCount, of())}</span><span><b>${() => r().rightCount + " of " + of()}</b> ${() => (of() === 1 ? "team got it" : "teams got it")}</span></div>
+      <div class="tally reveal-in"><span class="${() => (Math.min(of(), 30) > 15 ? "dots small" : "dots")}">${() => tallyDots(r().rightCount, of())}</span><span><b>${() => r().rightCount + " of " + of()}</b> ${() => (of() === 1 ? "team got it" : "teams got it")}</span><span class="tally-points" hidden="${() => rq().points <= 1}">${() => `· ${rq().points} points each`}</span></div>
+      </div>
     </div>`;
   }
 

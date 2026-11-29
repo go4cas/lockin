@@ -287,5 +287,6 @@ td.move.up { color: var(--venue); }
   .print-sheets .sheet-lines li { display: flex; align-items: flex-end; gap: 6px; height: 8mm; font-size: 10pt; }
   .print-sheets .sheet-lines .n { width: 1.6em; text-align: right; }
   .print-sheets .sheet-lines .line { flex: 1; border-bottom: 1px solid #999; }
+  .print-sheets .sheet-lines .pts { flex: none; font-size: 8pt; color: #555; }
   .print-sheets .sheet-tie h2 { font-weight: 400; font-style: italic; }
 }
