@@ -4,8 +4,9 @@
 import type { ScoreInput, ScoreResult, StandingRow, SuddenDeathOutcome } from "../../shared/rules-api.ts";
 
 /**
- * 8.3: 1 point per correct answer, a team's joker round (0-based) counts
- * double, total is the sum. A round win goes to every team on the top score
+ * 8.3: each correct answer scores its question's points (1 unless `input.points`
+ * says more, H-28), a team's joker round (0-based) counts double (bonus points
+ * included: a right 3-point question in the joker round scores 6), total is the sum. A round win goes to every team on the top score
  * of the round, joker included, if that score is above 0.
  * Teams come back in the order given.
  */
@@ -13,7 +14,7 @@ export function score(input: ScoreInput): ScoreResult {
   const teams = input.teams.map((t) => {
     const roundScores = input.rounds.map((r, i) => {
       let n = 0;
-      for (const q of r.questionIds) if (input.correct.has(`${t.id}:${q}`)) n++;
+      for (const q of r.questionIds) if (input.correct.has(`${t.id}:${q}`)) n += input.points?.get(q) ?? 1;
       return t.jokerRound === i ? n * 2 : n;
     });
     return { id: t.id, roundScores, total: roundScores.reduce((a, b) => a + b, 0), roundWins: 0 };

@@ -3,7 +3,7 @@
 // answer and note, timer controls and the answered count.
 import { html } from "/vendor/arrow/index.mjs";
 import { countdown, countdownNow } from "/static/shared/countdown.mjs";
-import { acceptedList, plural, steps } from "./logic.js";
+import { acceptedList, plural, pointsNote, steps } from "./logic.js";
 import { clipBox } from "./clip.js";
 import { markingPanel } from "./marking.js";
 import { page, toggleHideAnswers, ui } from "./state.js";
@@ -49,7 +49,7 @@ function questionWhere(q) {
   const r = page.view?.night?.round;
   if (!r || !q) return "";
   const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
-  return `Round ${r.index + 1} — ${r.title} · ${pad(q.number)} / ${pad(r.questionCount)}`;
+  return `Round ${r.index + 1} — ${r.title} · ${pad(q.number)} / ${pad(r.questionCount)}${pointsNote(q.points)}`;
 }
 
 /**

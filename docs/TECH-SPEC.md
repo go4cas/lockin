@@ -303,6 +303,7 @@ export interface Question {
   text: string;                    // 1..300 chars
   note?: string;                   // host-only, 0..300 chars
   timerSeconds?: number;           // 10..300, overrides settings.timerSeconds
+  points?: number;                 // H-28 bonus points: 1..10 for a right answer, default 1; ignored on sudden-death questions (they are not scored)
   media?: Media;
   answer: AnswerSpec;
 }
@@ -593,7 +594,7 @@ In the engine (`src/server/night/`), `commands.ts` has one entry per engine comm
 | `timer.pause` / `timer.resume` | `{}` | while a timer runs / is paused | H-08 |
 | `timer.add` | `{ seconds: 15 }` | while a timer runs or is paused | Adds 15 s (the only value in `v1.0.0`). |
 | `lock` | `{}` | asking, sudden_death | Locks now: the current question (per-question) or every open question (per-round, and only after the last is shown). Same as the timer running out. |
-| `clip.play` | `{ questionId }` | asking or sudden_death, while that question is on the display, open, and has a clip | Plays the clip on the display (H-24, H-25), from where it was paused, else from the start. |
+| `clip.play` | `{ questionId }` | asking or sudden_death, while that question is on the display, open, and has a clip; or reveal, for the question being revealed, if it has a clip (replay at reveal, Cas 2026-11-29) | Plays the clip on the display (H-24, H-25), from where it was paused, else from the start. At the reveal the display shows it beside the answer; it stops when the reveal moves on. |
 | `clip.pause` | `{}` | while a clip plays | Holds the clip where it is. |
 | `clip.restart` | `{ questionId }` | as `clip.play` | Plays the clip again from the start. |
 | `round.finish` | `{}` | asking, every question shown and locked | Goes to marking. |
@@ -718,6 +719,7 @@ export interface ScoreInput {
   rounds: { questionIds: string[] }[];
   teams: { id: string; jokerRound: number | null }[];
   correct: Set<string>;           // `${teamId}:${questionId}` marked correct
+  points?: Map<string, number>;   // H-28: questionId -> points for a right answer; a question not in it scores 1
 }
 export interface ScoreResult {
   teams: { id: string; roundScores: number[]; total: number; roundWins: number }[];
@@ -751,7 +753,7 @@ After `mark.group` with `correct`, the group's `display` is added to `accepted`,
 
 ### 8.3 Scoring (S-06)
 
-- Points for a team in a round = number of its correct answers in that round, ×2 if `jokerRound` is that round.
+- Points for a team in a round = the sum of the points of the questions it got right in that round (each question's `points`, default 1; H-28), ×2 if `jokerRound` is that round. The joker doubles bonus points too: a right 3-point question in the joker round scores 6 (Cas, 2026-11-29). The night's points come from its quiz snapshot, so editing the quiz file mid-night changes nothing.
 - Total = sum of round points. Sudden-death questions never add points.
 - **Round win:** the team or teams with the highest points in that round, **if that score is above 0**. (REQUIREMENTS defines a round win as the top score; this spec adds that a round where everyone scores 0 has no winner, so it cannot decide a tie.)
 
@@ -846,7 +848,7 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `POST /api/teams/:id` | S-23 | `{ name }` (1..30 after cleaning, 11.1) or `{ retired: boolean }` → `VenueTeamList`; `404` for an unknown or merged team |
 | `POST /api/teams/merge` | S-23 | `{ from, into }` → `VenueTeamList`; `409 same_night` / `409 playing_tonight`, `404` (6.2a). Can't be undone. |
 | `GET /api/hall-of-fame` | H-21 | → `FameBoard`: `{ nights, mostWins, mostNights, recent }`, top 10 of each (6.2a) |
-| `GET /api/history/:nightId` | B1 | → `HistoryDetail` (`src/shared/protocol.ts`): `{ night, standings, rounds, answers }`. Also answers for the night that is open now, so the console can change marks on earlier rounds (H-13; agreed with Cas 2026-11-24). `answers` has one row per team per question answered, with its display text and mark, plus a row with `noAnswer: true` and `display: ""` for each team that sent nothing but has a mark record (the lock's automatic Wrong, or the host's Right for an answer given in person; code review LI-006, Cas 2026-11-24). |
+| `GET /api/history/:nightId` | B1 | → `HistoryDetail` (`src/shared/protocol.ts`): `{ night, standings, rounds, answers }`; each round question carries its `points` (H-28; 1 for sudden death). Also answers for the night that is open now, so the console can change marks on earlier rounds (H-13; agreed with Cas 2026-11-24). `answers` has one row per team per question answered, with its display text and mark, plus a row with `noAnswer: true` and `display: ""` for each team that sent nothing but has a mark record (the lock's automatic Wrong, or the host's Right for an answer given in person; code review LI-006, Cas 2026-11-24). |
 
 Upload limits: images 5 MB, logo 2 MB, fonts 2 MB. Files are checked by their first bytes, stored under generated names, and served with `X-Content-Type-Options: nosniff`.
 
@@ -953,6 +955,7 @@ export interface QuestionPublic {
   roundIndex: number;              // -1 for sudden death
   number: number;                  // 1-based within the round, or the sudden-death question number
   text: string;
+  points: number;                  // H-28: points for a right answer before any joker (1 = a normal question); always 1 in sudden death
   image: string | null;            // "/media/q/<id>?v=<night and image version>" (LI-003)
   clip: {                          // a sound or video clip (H-24, H-25), else null
     kind: "audio" | "video";

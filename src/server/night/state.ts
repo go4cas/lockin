@@ -26,7 +26,7 @@ export interface QuestionState {
 /**
  * The clip on the display (H-24, H-25): the host plays, pauses and restarts it. Playing: it was at
  * `positionMs` at server time `at`. Paused: it stopped at `positionMs`. Only for the question on
- * screen while it is open; the engine drops it when that question locks or leaves the screen.
+ * screen while it is open, or while it is being revealed (replay at reveal); the engine drops it when that question locks or leaves the screen.
  */
 export interface ClipState {
   questionId: string;

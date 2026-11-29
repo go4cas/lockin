@@ -159,4 +159,37 @@ describe("clip playback (H-24, H-25)", () => {
     expect((await s.fetch(`/media/q/${view(host).round.questions[1].id}`)).status).toBe(404);
     void video;
   });
+
+  test("replay at reveal: the host plays the clip again beside the answer; it stops when the reveal moves on (Cas, 2026-11-29)", async () => {
+    const { clock, host, display, phone, video, audio, plain } = await setup();
+    for (let i = 0; i < 3; i++) { await ok(host, "question.next"); await ok(host, "lock"); }
+    await ok(host, "round.finish");
+    await ok(host, "reveal.start");
+    await settle();
+    // The first question is revealed with its clip stopped (the asking play was dropped at the lock).
+    expect(view(display).reveal.question.id).toBe(video.id);
+    expect(view(display).reveal.question.clip.play.state).toBe("stopped");
+    expect(view(host).can["clip.play"]).toBe(true);
+    expect(await refused(host, "clip.play", { questionId: audio.id })).toBe("question_closed");
+    await ok(host, "clip.play", { questionId: video.id });
+    await settle();
+    expect(view(display).reveal.question.clip.play).toEqual({ state: "playing", positionMs: 0, at: clock.now() });
+    clock.advance(3_000);
+    await ok(host, "clip.pause");
+    await ok(host, "clip.restart", { questionId: video.id });
+    await settle();
+    expect(view(display).reveal.question.clip.play.positionMs).toBe(0);
+    // Phones never get the clip's address, at the reveal either.
+    expect(JSON.stringify(view(phone))).not.toContain("/media/q/");
+    await ok(host, "reveal.next");
+    await settle();
+    expect(view(display).reveal.question.id).toBe(audio.id);
+    expect(view(display).reveal.question.clip.play.state).toBe("stopped");
+    await ok(host, "clip.play", { questionId: audio.id });
+    await ok(host, "reveal.next");
+    await settle();
+    expect(view(display).reveal.question.id).toBe(plain.id);
+    expect(view(host).can["clip.play"]).toBe(false);
+    expect(await refused(host, "clip.play", { questionId: plain.id })).toBe("wrong_phase");
+  });
 });

@@ -248,6 +248,7 @@ export function printSheets(venue, quiz, joker, rounds, names) {
       for (const q of r.questions) {
         const li = el("li", "");
         li.append(el("span", "n", String(q.number)), el("span", "line", ""));
+        if (q.points > 1) li.append(el("span", "pts", `${q.points} pts`));   // H-28: bonus questions
         list.append(li);
       }
       block.append(list);
