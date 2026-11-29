@@ -7,7 +7,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { MEDIA_KINDS, MEDIA_RULES, QUIZ_LIMITS, validateQuiz, type Problem, type QuizDefaults, type QuizDraft } from "../../shared/formats.ts";
+import { MEDIA_KINDS, MEDIA_RULES, QUIZ_LIMITS, isQuizDate, validateQuiz, type Problem, type QuizDefaults, type QuizDraft } from "../../shared/formats.ts";
 import { writeJsonAtomic } from "../files.ts";
 import { MEDIA_FILE, QUESTION_ID, QUIZ_ID, checkDraft, newQuiz } from "./draft.ts";
 
@@ -19,6 +19,20 @@ export interface QuizSummary {
   updatedAt: string;
   ready: boolean;
   problems: Problem[];
+  /** The planned date "YYYY-MM-DD", or null when the quiz has none (or a hand-edited bad one). */
+  date: string | null;
+  /** When a night with this quiz last started (Quiz Start, epoch ms), or null if never. */
+  lastRun: number | null;
+  /** How many nights with this quiz have started. */
+  runs: number;
+  /** True while an open night uses the quiz. */
+  inUse: boolean;
+}
+
+/** Nights that started with one quiz: how many, and the latest Quiz Start (epoch ms). */
+export interface QuizRuns {
+  runs: number;
+  lastRun: number;
 }
 
 /** A quiz for the builder: the draft (possibly unfinished) and whether it is ready to play (LI-009). */
@@ -63,6 +77,8 @@ export interface QuizStoreOptions {
   log?: (message: string) => void;
   /** What a new quiz starts with: the venue's quiz defaults (UI-33). Missing = the built-in ones. */
   quizDefaults?: () => QuizDefaults;
+  /** Night history per quiz id, from the database (the library's "Last run"). Missing = none. */
+  runs?: () => Map<string, QuizRuns>;
 }
 
 /** Makes a folder id from a title (TECH-SPEC 5.2): "Friday Classics!" -> "friday-classics". */
@@ -152,6 +168,7 @@ export class QuizStore {
   /** Every quiz in the folder, newest edit first. Unreadable files are listed as not ready. */
   list(): QuizSummary[] {
     const out: QuizSummary[] = [];
+    const history = this.opts.runs?.() ?? new Map<string, QuizRuns>();
     for (const entry of readdirSync(this.opts.dir, { withFileTypes: true })) {
       if (!entry.isDirectory() || !this.exists(entry.name)) continue;
       const id = entry.name;
@@ -162,7 +179,12 @@ export class QuizStore {
         const questions = rounds.reduce((n: number, x) => n + (isObj(x) && Array.isArray(x.questions) ? x.questions.length : 0), 0);
         const title = typeof r.title === "string" && r.title.trim() !== "" ? r.title : id;
         const { ready, problems } = parseError ? { ready: false, problems: [{ path: "", message: parseError }] } : this.readiness(id, raw);
-        out.push({ id, title, rounds: rounds.length, questions, updatedAt, ready, problems });
+        const date = isQuizDate(r.date) ? r.date : null;
+        const h = history.get(id);
+        out.push({
+          id, title, rounds: rounds.length, questions, updatedAt, ready, problems,
+          date, lastRun: h ? h.lastRun : null, runs: h ? h.runs : 0, inUse: this.opts.inUse(id),
+        });
       } catch (e) {
         this.opts.log?.(`Quiz "${id}" could not be read: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -244,7 +266,9 @@ export class QuizStore {
     mkdirSync(join(this.folder(newId), "media"), { recursive: true });
     if (existsSync(media)) cpSync(media, join(this.folder(newId), "media"), { recursive: true });
     // Round and question ids stay as they are: media files are named after them, and a night keeps its own snapshot.
-    const copy: QuizDraft = { ...quiz, id: newId, title: t, updatedAt: this.stamp() };
+    // The planned date is not copied: a copy is usually for another night.
+    const { date: _date, ...rest } = quiz;
+    const copy: QuizDraft = { ...rest, id: newId, title: t, updatedAt: this.stamp() };
     this.write(newId, copy);
     return copy;
   }

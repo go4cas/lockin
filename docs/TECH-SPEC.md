@@ -275,6 +275,7 @@ export interface QuizFile {
   format: "lockin.quiz/1";
   id: string;                      // equals the folder name
   title: string;                   // 1..80 chars
+  date?: string;                   // optional planned night, a local calendar date "YYYY-MM-DD"
   updatedAt: string;               // ISO 8601, set by the server on every save
   settings: QuizSettings;
   rounds: Round[];                 // 1..20
@@ -822,7 +823,7 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `GET /api/auth/password` | Console password | → `{ setAt: number \| null }`: when the password was last set (from `auth.json`) |
 | `POST /api/auth/password` | Console password | `{ current, password }` → `{ ok: true, signedOut }`: changes the password from the console (12.1). `403 bad_password` when `current` is wrong (counts against the sign-in limit), `400 weak_password` under 8 characters, `400 same_password`, `429` while blocked |
 | `GET /api/server` | B8 | → `{ version, dataDir, publicUrl, displayUrl, joinUrl }` |
-| `GET /api/quizzes` | B3 | → `{ quizzes: { id, title, rounds, questions, updatedAt, ready, problems }[] }` |
+| `GET /api/quizzes` | B3 | → `{ quizzes: { id, title, rounds, questions, updatedAt, ready, problems, date, lastRun, runs, inUse }[] }`. `date` is the planned date or null; `lastRun` is the latest Quiz Start (epoch ms) of a night with this quiz, or null; `runs` counts nights that reached Quiz Start; `inUse` is true while an open night uses it |
 | `POST /api/quizzes` | B3 | `{ title }` → `{ quiz: QuizFile }` (shape and settings from the venue's `quizDefaults`, 5.4; built in: 6 rounds of 5 empty questions, default settings) |
 | `GET /api/quizzes/:id` | B3 | → `{ quiz: QuizFile, ready, problems }` |
 | `PUT /api/quizzes/:id` | B3 | `{ quiz: QuizFile, baseUpdatedAt }` → `{ quiz, ready, problems }`; `409 edited_elsewhere` if `baseUpdatedAt` is stale; `423 quiz_in_use` while a night uses it (H-02) |

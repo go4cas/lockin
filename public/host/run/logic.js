@@ -489,6 +489,44 @@ export function clipTime(ms) {
 }
 
 /**
+ * The console's local date as "YYYY-MM-DD", like a quiz's planned date. (The builder has its
+ * own copy in build/api.js; Run night imports only its own modules.)
+ * @param {Date} [now]
+ */
+export function localDay(now = new Date()) {
+  const p = (/** @type {number} */ n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+/**
+ * A quiz's planned date: "Today", "Tomorrow", or "Sat 5 Dec" (with the year when not this year).
+ * @param {string} date "YYYY-MM-DD"
+ * @param {Date} [now]
+ */
+export function dayLabel(date, now = new Date()) {
+  const [y, m, d] = date.split("-").map(Number);
+  const day = new Date(/** @type {number} */ (y), /** @type {number} */ (m) - 1, d);
+  const diff = Math.round((day.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  return day.toLocaleDateString(undefined, day.getFullYear() === now.getFullYear()
+    ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * Which quiz Open a night picks first: the one the Library asked for (?quiz=), else a ready quiz
+ * planned for today, else the first ready one (Cas, 2026-11-29). "" when none is ready.
+ * @param {{ id: string, ready: boolean, date?: string | null }[]} quizzes
+ * @param {string | null} asked
+ * @param {string} today "YYYY-MM-DD", the console's local date
+ */
+export function pickOpenQuiz(quizzes, asked, today) {
+  const ready = quizzes.filter((q) => q.ready);
+  const pick = ready.find((q) => q.id === asked) || ready.find((q) => q.date === today) || ready[0];
+  return pick ? pick.id : "";
+}
+
+/**
  * H-28: " · 3 points" after a bonus question's place or tally; "" for a 1-point question.
  * @param {number | undefined} points
  */

@@ -296,6 +296,71 @@ describe("423 while a night uses the quiz (H-02)", () => {
   });
 });
 
+describe("planned date and last run (Cas, 2026-11-29)", () => {
+  const listed = async (id: string) => ((await (await api("/api/quizzes")).json()).quizzes as { id: string; date: string | null; lastRun: number | null; runs: number; inUse: boolean }[]).find((x) => x.id === id)!;
+
+  test("a quiz has no date until one is set; an empty date clears it", async () => {
+    const q = await create("Dated quiz");
+    expect(q.date).toBeUndefined();
+    expect((await listed(q.id)).date).toBeNull();
+    const res = await save({ ...q, date: "2026-12-05" });
+    expect(res.status).toBe(200);
+    const saved = (await res.json()).quiz as QuizFile;
+    expect(saved.date).toBe("2026-12-05");
+    expect(Object.keys(readQuiz(q.id)).slice(0, 5)).toEqual(["format", "id", "title", "date", "updatedAt"]);
+    expect((await listed(q.id)).date).toBe("2026-12-05");
+    const cleared = await save({ ...saved, date: "" });
+    expect(cleared.status).toBe(200);
+    expect("date" in readQuiz(q.id)).toBe(false);
+    expect((await listed(q.id)).date).toBeNull();
+  });
+
+  test("a date that is not a real calendar date is refused", async () => {
+    const q = await create("Bad date");
+    for (const date of ["2026-02-30", "5 Dec", "2026-12-05T20:00", 20261205]) {
+      const res = await save({ ...q, date } as unknown as QuizFile);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.problems[0].path).toBe("date");
+    }
+  });
+
+  test("a hand-edited bad date makes the quiz not ready and lists no date", async () => {
+    const q = await create("Hand dated");
+    const ok = (await (await save(complete(q))).json()).quiz as QuizFile;
+    writeFileSync(join(quizDir(q.id), "quiz.json"), JSON.stringify({ ...ok, date: "soon" }));
+    const row = (await (await api("/api/quizzes")).json()).quizzes.find((x: { id: string }) => x.id === q.id);
+    expect(row.ready).toBe(false);
+    expect(row.date).toBeNull();
+    expect(row.problems.map((p: { path: string }) => p.path)).toContain("date");
+  });
+
+  test("duplicating leaves the date behind", async () => {
+    const q = await create("Date to copy");
+    await save({ ...q, date: "2026-12-12" });
+    const copy = (await (await send("POST", `/api/quizzes/${q.id}/duplicate`, { title: "Date copy" })).json()).quiz;
+    expect(copy.date).toBeUndefined();
+  });
+
+  test("last run is the latest Quiz Start; nights never started don't count", async () => {
+    const q = await create("Run before");
+    expect(await listed(q.id)).toMatchObject({ lastRun: null, runs: 0, inUse: false });
+    const add = (id: string, startedAt: number | null, status = "ended") => s.app.db.run(
+      "INSERT INTO nights (id, quiz_id, quiz_title, quiz_snapshot, room_code, status, opened_at, started_at, state) VALUES (?, ?, 'T', '{}', 'BCDF', ?, 0, ?, '{}')",
+      [id, q.id, status, startedAt],
+    );
+    add("n-run-1", 1_700_000_000_000);
+    add("n-run-2", 1_750_000_000_000);
+    add("n-run-3", null);
+    expect(await listed(q.id)).toMatchObject({ lastRun: 1_750_000_000_000, runs: 2, inUse: false });
+    add("n-run-4", null, "open");
+    try {
+      expect(await listed(q.id)).toMatchObject({ lastRun: 1_750_000_000_000, runs: 2, inUse: true });
+    } finally {
+      s.app.db.run("UPDATE nights SET status = 'ended' WHERE id = 'n-run-4'");
+    }
+  });
+});
+
 describe("POST /api/quizzes/:id/duplicate and DELETE", () => {
   test("duplicate copies the quiz and its media under a new id and title", async () => {
     const q = complete(await create("Dup source"));

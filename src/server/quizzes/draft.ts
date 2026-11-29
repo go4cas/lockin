@@ -8,7 +8,7 @@
 // every object in the format's field order, so files diff cleanly (5.1).
 
 import {
-  MEDIA_FILE, QUESTION_ID, QUIZ_FORMAT, QUIZ_LIMITS, ROUND_ID, defaultQuizDefaults, validateSettings,
+  MEDIA_FILE, QUESTION_ID, QUIZ_DATE_PROBLEM, QUIZ_FORMAT, isQuizDate, QUIZ_LIMITS, ROUND_ID, defaultQuizDefaults, validateSettings,
   type DraftAnswer, type DraftMedia, type DraftQuestion, type DraftRound, type FutureAnswer, type Problem, type QuizDefaults, type QuizDraft, type QuizSettings,
 } from "../../shared/formats.ts";
 
@@ -61,6 +61,10 @@ export function checkDraft(v: unknown): { ok: true; quiz: QuizDraft } | { ok: fa
   if (title === "") add("title", "The quiz needs a title.");
   else if (len(title) > L.titleChars) add("title", `The quiz title can be at most ${L.titleChars} characters.`);
 
+  // No date, or an empty one from the builder's cleared field, means no planned date.
+  const date = v.date === undefined || v.date === "" || v.date === null ? undefined : v.date;
+  if (date !== undefined && !isQuizDate(date)) add("date", QUIZ_DATE_PROBLEM);
+
   const settings = checkSettings(v.settings, add);
   const seen = new Set<string>();
 
@@ -96,7 +100,7 @@ export function checkDraft(v: unknown): { ok: true; quiz: QuizDraft } | { ok: fa
   });
 
   if (problems.length > 0) return { ok: false, problems };
-  return { ok: true, quiz: { format: QUIZ_FORMAT, id: "", title, updatedAt: "", settings, rounds, suddenDeath } };
+  return { ok: true, quiz: { format: QUIZ_FORMAT, id: "", title, ...(date !== undefined ? { date: date as string } : {}), updatedAt: "", settings, rounds, suddenDeath } };
 }
 
 function checkSettings(v: unknown, add: (p: string, m: string) => void): QuizSettings {

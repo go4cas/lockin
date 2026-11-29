@@ -1,6 +1,6 @@
 // B3 browser helpers that have no DOM: readiness labels, problem grouping, image sizing.
 import { describe, expect, test } from "bun:test";
-import { ApiError, groupProblems, isOffline, readinessLabel } from "../../public/host/build/api.js";
+import { ApiError, groupProblems, isOffline, lastRunLabel, localDate, plannedLabel, readinessLabel, whenGroup } from "../../public/host/build/api.js";
 import { fitSize } from "../../public/host/build/image.js";
 
 describe("readinessLabel", () => {
@@ -44,5 +44,33 @@ describe("isOffline (autosave retry, code review LI-019)", () => {
     expect(isOffline(new ApiError(0, "offline", "Any other wording at all"))).toBe(true);
     expect(isOffline(new ApiError(500, "server_error", "Can't reach the server."))).toBe(false);
     expect(isOffline(new Error("Can't reach the server."))).toBe(false);
+  });
+});
+
+describe("quiz dates in the library (Cas, 2026-11-29)", () => {
+  const now = new Date(2026, 10, 29, 21, 30);   // Sun 29 Nov 2026, local time
+
+  test("localDate is the local calendar day", () => {
+    expect(localDate(now)).toBe("2026-11-29");
+    expect(localDate(new Date(2026, 0, 5, 0, 1))).toBe("2026-01-05");
+  });
+
+  test("Upcoming is today or later; Past is a gone date, or no date but run before", () => {
+    const today = "2026-11-29";
+    expect(whenGroup({ date: "2026-11-29", lastRun: null }, today)).toBe("upcoming");
+    expect(whenGroup({ date: "2026-12-05", lastRun: 1 }, today)).toBe("upcoming");
+    expect(whenGroup({ date: "2026-11-28", lastRun: null }, today)).toBe("past");
+    expect(whenGroup({ date: null, lastRun: 1 }, today)).toBe("past");
+    expect(whenGroup({ date: null, lastRun: null }, today)).toBeNull();
+  });
+
+  test("labels", () => {
+    expect(plannedLabel("2026-11-29", now)).toBe("Today");
+    expect(plannedLabel("2026-11-30", now)).toBe("Tomorrow");
+    expect(plannedLabel("2026-12-04", now)).toContain("4");
+    expect(plannedLabel("2027-01-08", now)).toContain("2027");
+    expect(lastRunLabel(new Date(2026, 10, 29, 20).getTime(), now)).toBe("Today");
+    expect(lastRunLabel(new Date(2026, 10, 28, 20).getTime(), now)).toBe("Yesterday");
+    expect(lastRunLabel(new Date(2025, 10, 20, 20).getTime(), now)).toContain("2025");
   });
 });

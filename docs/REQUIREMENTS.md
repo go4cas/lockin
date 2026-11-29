@@ -271,6 +271,7 @@ As a QM, I want a list of my quizzes, so that I can write one a few days ahead a
 
 Done when:
 - The host console lists saved quizzes with title, round count and last-edited date.
+- A quiz can have an optional planned date (Settings tab). The list shows each quiz's date and when it was last run, and filters by Any date, Upcoming (date today or later) and Past (date gone, or no date but run before) (Cas, 2026-11-29).
 - The QM can create, open, duplicate, rename and delete a quiz. Delete asks for confirmation.
 - A quiz with missing answers or empty rounds is marked as not ready, and cannot be used to open a night until fixed.
 

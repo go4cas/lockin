@@ -5,7 +5,7 @@
 /** @typedef {import("../../../src/shared/formats").Problem} Problem */
 /**
  * @typedef {{ id: string, title: string, rounds: number, questions: number, updatedAt: string,
- *   ready: boolean, problems: Problem[] }} QuizSummary
+ *   ready: boolean, problems: Problem[], date: string | null, lastRun: number | null, runs: number, inUse: boolean }} QuizSummary
  */
 
 /** An error from the server, with its code and plain-English message. */
@@ -143,6 +143,54 @@ export function whenEdited(iso) {
   const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   if (diff === 0) return `Today, ${time}`;
   if (diff === 1) return `Yesterday, ${time}`;
+  return d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Today's local date as "YYYY-MM-DD", like a quiz's planned date. @param {Date} [now] */
+export function localDate(now = new Date()) {
+  const p = (/** @type {number} */ n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+/**
+ * Where a quiz sits in the library's When filter. Upcoming: its planned date is today or later.
+ * Past: its planned date has gone, or it has no date and has been run. Anything else is in All only.
+ * @param {{ date: string | null, lastRun: number | null }} q
+ * @param {string} today from localDate()
+ * @returns {"upcoming" | "past" | null}
+ */
+export function whenGroup(q, today) {
+  if (q.date) return q.date >= today ? "upcoming" : "past";
+  return q.lastRun !== null ? "past" : null;
+}
+
+/**
+ * A planned date for the library: "Today", "Tomorrow", "Fri 5 Dec", or with the year when it is
+ * not this year.
+ * @param {string} date "YYYY-MM-DD"
+ * @param {Date} [now]
+ */
+export function plannedLabel(date, now = new Date()) {
+  const [y, m, d] = date.split("-").map(Number);
+  const day = new Date(/** @type {number} */ (y), /** @type {number} */ (m) - 1, d);
+  const diff = Math.round((day.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  return day.toLocaleDateString(undefined, day.getFullYear() === now.getFullYear()
+    ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * When a quiz was last run: "Today", "Yesterday", "22 Nov" or "22 Nov 2025".
+ * @param {number} ms
+ * @param {Date} [now]
+ */
+export function lastRunLabel(ms, now = new Date()) {
+  const d = new Date(ms);
+  const day = (/** @type {Date} */ x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
   return d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
 }
 

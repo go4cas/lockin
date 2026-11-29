@@ -72,12 +72,16 @@ export function createServices(deps: ServiceDeps, overrides: ServiceOverrides = 
   const copyPicker = overrides.copyPicker ?? createCopyPicker(() => mergePools(defaults, branding.theme().copy), () => branding.venueName());
 
   const inUse = deps.db.query<{ one: number }, [string]>("SELECT 1 AS one FROM nights WHERE quiz_id = ? AND status = 'open' LIMIT 1");
+  // A night counts as a run once it reached Quiz Start; one opened and closed in the lobby does not.
+  const quizRuns = deps.db.query<{ quiz_id: string; runs: number; last_run: number }, []>(
+    "SELECT quiz_id, COUNT(*) AS runs, MAX(started_at) AS last_run FROM nights WHERE started_at IS NOT NULL GROUP BY quiz_id");
   const quizStore = new QuizStore({
     dir: join(deps.dataDir, "quizzes"),
     now: () => deps.clock.now(),
     inUse: (id) => inUse.get(id) !== null,
     log: deps.log,
     quizDefaults: () => branding.venue().quizDefaults,
+    runs: () => new Map(quizRuns.all().map((r) => [r.quiz_id, { runs: r.runs, lastRun: r.last_run }])),
   });
 
   const services: Services = {
