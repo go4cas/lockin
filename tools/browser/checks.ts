@@ -17,7 +17,9 @@
 //    the hall of fame panel, Venue settings Teams and History's Hall of fame (S-23, H-21).
 // 6. tests/e2e/paper-browser.ts: paper teams (H-29): add one in the lobby, play its joker, print
 //    answer sheets, tick and type in its answers while marking.
-// 7. tests/display/stress.cjs on the fixture server: 400 random phase changes per seed.
+// 7. tests/e2e/console-controls-browser.ts: the Run night "display connected" pill, the
+//    Displays dialog mid-quiz, and changing the host password from the console.
+// 8. tests/display/stress.cjs on the fixture server: 400 random phase changes per seed.
 // Each fails on page errors, console errors, failed requests or a stuck screen. Screenshots
 // go to outDir. These are integration checks; physical phone and TV sign-off stays a
 // separate release task, and the screenshot harnesses (tests/phone/tools/render.cjs,
@@ -47,6 +49,7 @@ results.push(["ui bugs", await step("ui bugs", ["bun", "tests/e2e/ui-bugs-browse
 results.push(["clips", await step("clips", ["bun", "tests/e2e/clips-browser.ts", join(OUT, "clips")])]);
 results.push(["returning teams", await step("returning teams", ["bun", "tests/e2e/returning-teams-browser.ts", join(OUT, "returning-teams")])]);
 results.push(["paper teams", await step("paper teams", ["bun", "tests/e2e/paper-browser.ts", join(OUT, "paper")])]);
+results.push(["console controls", await step("console controls", ["bun", "tests/e2e/console-controls-browser.ts", join(OUT, "console-controls")])]);
 
 const port = 18500 + Math.floor(Math.random() * 1000);
 const fixtures = await startFixtureServer(port, () => {});

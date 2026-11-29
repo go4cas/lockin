@@ -8,6 +8,7 @@ import type { Clock } from "./auth.ts";
 /** Events this server logs. Names are stable so a log search can rely on them. */
 export type SecurityEvent =
   | "signed_in" | "sign_in_failed" | "signed_out" | "setup_code_wrong" | "password_set"
+  | "password_changed" | "password_change_failed"
   | "limiter_tripped" | "connection_refused"
   | "display_paired" | "display_unpaired" | "displays_unpaired_all"
   | "team_joined" | "team_rejoined" | "team_moved" | "team_removed";

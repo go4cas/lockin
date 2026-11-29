@@ -25,6 +25,13 @@ function displaysLine() {
   return parts.join(" · ");
 }
 
+/** Clears the last pairing note and any open confirm, so a dialog opened later starts clean. */
+export function resetPairCard() {
+  pair.note = "";
+  pair.confirmOne = "";
+  pair.confirmUnpair = false;
+}
+
 const pairReady = (/** @type {string} */ name) => page.status === "online" && !ui.busy[name];
 
 /**

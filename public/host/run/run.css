@@ -161,6 +161,7 @@ td.move.up { color: var(--venue); }
 .paired-list { list-style: none; margin: 8px 0; padding: 0; }
 .paired-list li { gap: 8px; padding: 6px 0; flex-wrap: wrap; border-top: 1px solid var(--line); }
 .paired-list li[hidden] { display: none; }
+.dialog .pair-card { margin-top: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 
 /* Open a night */
 .open-form { max-width: 900px; }
