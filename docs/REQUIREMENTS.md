@@ -138,6 +138,7 @@ Done when:
 - A signed-in host stays signed in on that device for the night (at least 24 hours) without re-entering the password.
 - The password is never stored in plain text and never written to the repo.
 - A host who forgets the password can reset it from the machine running Lock-In, with steps written in the release run sheet.
+- A signed-in host can change the password in the console by typing the current one; every other signed-in browser is signed out (Cas, 2026-11-29).
 
 ### S-04 Strict server-side lock (MVP · N4)
 

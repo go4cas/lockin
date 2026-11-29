@@ -6,8 +6,9 @@ import { loading } from "../loading.js";
 import { lockup } from "/static/shared/mark.mjs";
 import { askingScreen, roundIntroScreen } from "./asking.js";
 import { deadlockScreen } from "./deadlock.js";
-import { displayNow, endAction, phaseSteps, primaryAction, prizeRowsFrom, topTitle } from "./logic.js";
+import { displayNow, displayStatus, endAction, phaseSteps, primaryAction, prizeRowsFrom, topTitle } from "./logic.js";
 import { idleEnter, idleScreen, lobbyEnter, lobbyScreen, openDisplay, prizesDialog } from "./lobby.js";
+import { pairCard, resetPairCard } from "./pairing.js";
 import { markingScreen, pendingNote } from "./marking.js";
 import { disputeDialog, endedScreen, halftimeScreen, leaderboardScreen, loadDetail, revealScreen } from "./results.js";
 import { closeDialog, enabled, openDialog, page, send, setClient, toggleHideAnswers, ui } from "./state.js";
@@ -45,6 +46,7 @@ const DIALOGS = {
   menu: menuDialog,
   confirmEnd: confirmEndDialog,
   closeNight: closeNightDialog,
+  displays: displaysDialog,
 };
 
 // ---- Top bar, side panel, banners --------------------------------------------
@@ -56,6 +58,8 @@ function topBar() {
     <span class="${() => `title${page.view?.phase === "sudden_death" ? " deadlock-word" : ""}`}">${() => t().title}</span>
     <span class="room">Room <b class="code">${() => page.view?.night?.roomCode || ""}</b></span>
     <span class="pill warn" hidden="${() => !(page.view?.marking && page.view.marking.pendingTotal > 0 && (page.view.phase === "marking" || page.view.phase === "asking"))}"><i></i>${() => `${page.view?.marking?.pendingTotal || 0} left to mark`}</span>
+    <button type="button" class="${() => `pill ${displayStatus(page.view)?.tone || "warn"} as-btn display-pill`}" hidden="${() => !displayStatus(page.view)}"
+      title="Pair, check or unpair displays" @click="${() => { resetPairCard(); openDialog("displays"); }}"><i></i>${() => displayStatus(page.view)?.text || ""}</button>
     <button type="button" class="pill warn as-btn" hidden="${() => !offlineCount()}" @click="${() => openDialog("teams")}"><i></i>${() => `${offlineCount()} team${offlineCount() === 1 ? "" : "s"} offline`}</button>
     <nav class="phase-steps" aria-label="Where the night is">${PHASE_STEPS.map((label, i) => html`<span class="${() => (phaseSteps(page.view) === i ? "now" : phaseSteps(page.view) > i ? "done" : "")}">${label}</span>`)}</nav>
     <button type="button" class="btn menu-btn" aria-haspopup="menu" aria-expanded="${() => String(ui.dialog === "menu")}" @click="${() => (ui.dialog === "menu" ? closeDialog() : openDialog("menu"))}">Night menu ▾</button>
@@ -94,6 +98,7 @@ function menuDialog() {
   return html`<div class="menu-layer" @click="${(/** @type {Event} */ e) => { if (e.target === e.currentTarget) closeDialog(); }}">
     <div class="menu night-menu" role="menu" aria-label="Night menu">
       <button type="button" role="menuitem" hidden="${() => !page.view?.night}" @click="${() => { closeDialog(); openDisplay(); }}">Open display in a new window</button>
+      <button type="button" role="menuitem" hidden="${() => !page.view?.night}" @click="${() => { resetPairCard(); openDialog("displays"); }}">Displays: pair, check or unpair</button>
       <button type="button" role="menuitem" hidden="${() => !page.view?.night}" @click="${() => openDialog("teams")}">Teams: rename, move to a new phone, remove</button>
       <button type="button" role="menuitem" hidden="${() => !(page.view?.night && enabled("night.update"))}" @click="${() => openDialog("prizes", { prizes: prizeRowsFrom(page.view?.night?.prizes || []) })}">Prizes tonight</button>
       <button type="button" role="menuitemcheckbox" aria-checked="${() => (ui.hideAnswers ? "true" : "false")}" @click="${toggleHideAnswers}">Hide answers on this screen<span class="${() => (ui.hideAnswers ? "mini-switch on" : "mini-switch")}" aria-hidden="true"></span></button>
@@ -115,6 +120,12 @@ function confirmEndDialog() {
   html`<button type="button" class="btn ghost" @click="${closeDialog}">Keep going</button>
     <button type="button" class="${() => (early() ? "btn danger-fill" : "btn primary")}" disabled="${() => !enabled("quiz.end")}"
       @click="${async () => { const x = a(); if ((await send("quiz.end", x ? x.args : {})).ok) closeDialog(); }}">${() => (early() ? "End the quiz now" : "End the quiz")}</button>`);
+}
+
+/** Pair, check or unpair displays at any point of the night (the lobby card, in a dialog). */
+function displaysDialog() {
+  return dialogFrame("Displays", html`<p class="muted s" hidden="${() => (displayStatus(page.view)?.connected ?? 0) > 0}">No display is connected. Check the TV is on and showing Lock-In, pair it again with the code it shows, or press "Open display" in the Night menu.</p>
+    ${pairCard()}`, null);
 }
 
 function closeNightDialog() {

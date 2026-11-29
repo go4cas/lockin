@@ -456,6 +456,21 @@ export function pairedDisplayLine(d, index, now) {
 }
 
 /**
+ * The console's "display connected" pill (Cas, 2026-11-29): shown on every Run night screen
+ * while a night is open, so a TV that drops off mid-quiz is noticed. Counts every display
+ * connected and paired now, by code or opened from a signed-in console. Null when no night is
+ * open or the server sent no display counts.
+ * @param {{ night?: unknown, displays?: { connected: number } } | null | undefined} view
+ * @returns {{ connected: number, text: string, tone: "ok" | "warn" } | null}
+ */
+export function displayStatus(view) {
+  if (!view || !view.night || !view.displays) return null;
+  const n = Math.max(0, view.displays.connected | 0);
+  if (n === 0) return { connected: 0, text: "No display connected", tone: "warn" };
+  return { connected: n, text: n === 1 ? "Display connected" : `${n} displays connected`, tone: "ok" };
+}
+
+/**
  * Where a clip is now, in ms (H-24, H-25): from where it was at server time `at` while playing,
  * held at the clip's length once it is known.
  * @param {{ state: string, positionMs: number, at: number | null }} play

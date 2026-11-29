@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  acceptedList, agoText, answerValueText, can, pairedDisplayLine, cleanPrizes, clockText, displayNow, endAction, ordinal, pickMarkingQuestion,
+  acceptedList, agoText, answerValueText, can, displayStatus, pairedDisplayLine, cleanPrizes, clockText, displayNow, endAction, ordinal, pickMarkingQuestion,
   HIDE_ANSWERS_KEY, moveMark, plannedFromInput, primaryAction, sortGroups, steps, timerLeft, topTitle,
 } from "../../public/host/run/logic.js";
 import { COMMAND_NAMES, PHASES, type CommandName, type HostView } from "../../src/shared/protocol.ts";
@@ -266,5 +266,18 @@ describe("paired display list (SA-11)", () => {
       .toBe("Display 1 · connected now from 203.0.113.7 · paired 2 days ago");
     expect(pairedDisplayLine({ id: "0123abce", pairedAt: now - 9 * 86_400_000, lastSeenAt: now - 3 * 3_600_000, connected: false, ip: null }, 1, now))
       .toBe("Display 2 · last seen 3 hours ago · paired 9 days ago");
+  });
+});
+
+describe("displayStatus (display connected pill)", () => {
+  test("hidden with no night or no display counts", () => {
+    expect(displayStatus(null)).toBeNull();
+    expect(displayStatus({ night: null, displays: { connected: 1 } })).toBeNull();
+    expect(displayStatus({ night: {} })).toBeNull();
+  });
+  test("warns when none is connected, counts when several are", () => {
+    expect(displayStatus({ night: {}, displays: { connected: 0 } })).toEqual({ connected: 0, text: "No display connected", tone: "warn" });
+    expect(displayStatus({ night: {}, displays: { connected: 1 } })).toEqual({ connected: 1, text: "Display connected", tone: "ok" });
+    expect(displayStatus({ night: {}, displays: { connected: 3 } })).toEqual({ connected: 3, text: "3 displays connected", tone: "ok" });
   });
 });

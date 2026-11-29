@@ -48,9 +48,11 @@ Follow the console: it always shows the next step (ask, lock, mark, reveal, lead
 | The pub's internet drops | Phones on mobile data carry on. The laptop and TV reconnect when it is back, and nothing is lost: the night is saved on the server. A laptop can share a phone's mobile data (hotspot) to carry on. |
 | Lock-In itself restarts (rare) | Every screen reconnects within seconds and the night carries on from where it was. |
 | The TV shows **This browser is too old** | Use the casting device, or a laptop on HDMI (extend, not mirror). |
-| The TV shows a 6-digit code mid-quiz | It lost its pairing, and pairing is only offered before the quiz starts. Carry on from the laptop: in the same browser as the console, open `quiz.example.com/display` in a new window and drag it to the TV (extend, not mirror). Pair the TV again before the next night. |
-| A display you do not recognise is paired | Unpair it on the console: Venue settings, Displays (any time), or the list under Pair a display on Run night (before the quiz starts). To be safe, **Unpair all**: every display goes back to a code and you pair the pub's again. |
+| The TV shows a 6-digit code mid-quiz | It lost its pairing. Tap the display pill in the console's top bar (or Night menu, Displays) and type the code: it is paired again and picks up the night. Or open `quiz.example.com/display` from the laptop in a new window and drag it to the TV (extend, not mirror). |
+| A display you do not recognise is paired | Unpair it on the console: Venue settings, Displays (any time), or the display pill in the Run night top bar (any time during a night). To be safe, **Unpair all**: every display goes back to a code and you pair the pub's again. |
 | You forgot the host password | Whoever looks after the server runs `lockin reset-password` (see RELEASE.md) and gives you a setup code to choose a new one. Already signed-in consoles are signed out. |
+| The top bar says "No display connected" | Check the TV is on and showing Lock-In. Tap the pill: if the TV shows a 6-digit code, type it there to pair it again. Or use Night menu, Open display, from the laptop. |
+| You want a new host password | Console, Password (beside Sign out). Type the current one and the new one. Every other signed-in browser is signed out; yours stays signed in. |
 
 ## After the night
 

@@ -78,6 +78,50 @@ export function registerAuthRoutes(app: App, limiter: RateLimiter): void {
     return json({ ok: true });
   });
 
+  // Change the password from the console (Cas, 2026-11-29). Needs the current password as well
+  // as a session, so an unattended signed-in laptop cannot be used to lock the host out. Wrong
+  // current passwords count against the same per-IP limit as sign-in. Every other session is
+  // signed out; this one stays.
+  app.route("GET", "/api/auth/password", () => json({ setAt: app.auth.passwordSetAt() }), { host: true });
+
+  app.route("POST", "/api/auth/password", async (req, ctx) => {
+    const session = ctx.hostSession!;
+    if (limiter.blocked(ctx.ip)) return tooMany(app, limiter, ctx.ip);
+    const body = await readJsonBody(req, AUTH_BODY_MAX);
+    if (!body || typeof body.current !== "string" || typeof body.password !== "string" || body.current.length > 200) {
+      return errorResponse(400, "bad_request", "That request was not understood.");
+    }
+    const password = body.password;
+    if ([...password].length < MIN_PASSWORD) {
+      return errorResponse(400, "weak_password", `The new password must be at least ${MIN_PASSWORD} characters. A passphrase of a few words is easiest to remember.`);
+    }
+    if (password.length > 200) return errorResponse(400, "bad_request", "That password is too long.");
+    let right: boolean;
+    try {
+      right = await app.auth.verifyPassword(body.current);
+    } catch (e) {
+      if (e instanceof Busy) return busy(app, ctx.ip);
+      throw e;
+    }
+    if (!right) {
+      limiter.fail(ctx.ip);
+      app.security.event("password_change_failed", ctx.ip);
+      return errorResponse(403, "bad_password", "Your current password is not right.");
+    }
+    if (password === body.current) return errorResponse(400, "same_password", "The new password is the same as the current one. Choose a different one.");
+    let signedOut: number;
+    try {
+      signedOut = await app.auth.changePassword(password, session);
+    } catch (e) {
+      if (e instanceof Busy) return busy(app, ctx.ip);
+      throw e;
+    }
+    limiter.succeed(ctx.ip);
+    app.log("Host password changed from the console.");
+    app.security.event("password_changed", ctx.ip, `${signedOut} other session${signedOut === 1 ? "" : "s"} signed out`);
+    return json({ ok: true, signedOut });
+  }, { host: true });
+
   app.route("POST", "/api/auth/logout", (req, ctx) => {
     const { token } = app.auth.readSessionCookie(req.headers.get("cookie"));
     if (token) app.auth.deleteSession(token);

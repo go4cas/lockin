@@ -200,6 +200,29 @@ export class Auth {
     this.deleteAllSessions();
   }
 
+  /**
+   * Changes the password from the console (Cas, 2026-11-29): writes the new hash, then signs out
+   * every other session. The session that changed it stays signed in, so a display it opened
+   * (D5) stays paired mid-night. Returns how many other sessions were signed out.
+   */
+  async changePassword(password: string, keepSession: string): Promise<number> {
+    const passwordHash = await this.hashGate.run(() => this.hasher.hash(password));   // Busy when full (SA-08)
+    writeJsonAtomic(this.authPath, { passwordHash, setAt: this.clock.now() } satisfies AuthFile, 0o600);
+    const others = this.db.query<{ token_hash: string }, [string]>("SELECT token_hash FROM host_sessions WHERE token_hash != ?")
+      .all(keepSession).map((r) => r.token_hash);
+    if (others.length > 0) {
+      this.db.query("DELETE FROM host_sessions WHERE token_hash != ?").run(keepSession);
+      this.onSessionsDeleted?.(others);
+    }
+    return others.length;
+  }
+
+  /** When the password was last set (auth.json setAt), or null before setup. */
+  passwordSetAt(): number | null {
+    const file = this.readAuthFile();
+    return file && typeof file.setAt === "number" ? file.setAt : null;
+  }
+
   async verifyPassword(password: string): Promise<boolean> {
     const file = this.readAuthFile();
     if (!file) return false;

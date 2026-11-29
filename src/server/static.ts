@@ -162,6 +162,7 @@ export const HOST_SECTIONS = {
   run: "Run night",       // B5
   history: "History",     // B5
   how: "How Lock-In works", // connections diagram (Cas, 2026-11-28), linked from home and Displays
+  password: "Change password", // console password change (Cas, 2026-11-29), linked from the nav
 } as const;
 
 export function registerStatic(app: App): void {

@@ -79,6 +79,14 @@
   room.hidden = true;
   nav.appendChild(room);
 
+  // Change password (Cas, 2026-11-29): a quiet link beside Sign out, not a main section.
+  const pw = document.createElement("a");
+  pw.href = "/host/password";
+  pw.className = "host-password";
+  pw.textContent = "Password";
+  if (current === "password") pw.setAttribute("aria-current", "page");
+  nav.appendChild(pw);
+
   const out = document.createElement("button");
   out.type = "button";
   out.className = "host-signout";

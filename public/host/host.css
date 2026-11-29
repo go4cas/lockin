@@ -55,6 +55,22 @@ body.host-auth {
 }
 .host-nav .nav-room:not([hidden]) + .host-signout { margin-left: 0; }
 .host-signout:hover { background: var(--raised); color: var(--bone); }
+/* "Password" sits before Sign out and takes the push to the right; Sign out follows it. */
+.host-password {
+  margin-left: auto; height: 40px; padding: 0 14px; border-radius: var(--radius-m); display: inline-flex; align-items: center;
+  color: var(--fog); font-size: var(--host-text-body); text-decoration: none; white-space: nowrap;
+}
+.host-password:hover { background: var(--raised); color: var(--bone); }
+.host-password + .host-signout { margin-left: -16px; }
+.host-nav .nav-room:not([hidden]) + .host-password { margin-left: 0; }
+.host-password[aria-current="page"] { color: var(--bone); }
+.pw-card form { display: flex; flex-direction: column; margin: 12px 0 20px; }
+.pw-card form > .form-error, .pw-card form > .pw-done { margin-top: 12px; }
+.pw-card form > .row { margin-top: 20px; }
+.pw-card .field { margin: 0; }
+.pw-card .field label { display: block; font-size: var(--host-text-small); color: var(--fog); margin-bottom: 6px; }
+.pw-card .field .input { width: 100%; max-width: 360px; }
+.pw-done { color: var(--status-success); margin: 0; font-size: var(--host-text-small); }
 .host-main { flex: 1 1 auto; padding: var(--host-top) var(--host-gutter); min-width: 0; width: 100%; }
 .placeholder { color: var(--ash); }
 
@@ -324,7 +340,7 @@ button.primary:not(.btn):disabled { background: var(--status-disabled-tint); col
   .host-nav { gap: 16px; overflow-x: auto; overflow-y: hidden; }
   .host-nav ul { gap: 14px; }
   .host-brand { flex: none; font-size: 18px; }
-  .host-signout { flex: none; }
+  .host-signout, .host-password { flex: none; }
 }
 
 /* ---- Page head and settings cards, shared by Venue settings and the quiz builder ----
