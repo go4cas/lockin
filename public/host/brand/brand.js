@@ -123,6 +123,8 @@ const venue = reactive({
   afterSeconds: "15",
   /** H-37: a new team's phone waits until the host lets it in */
   joinApproval: false,
+  /** H-37: phones that played here before skip the wait */
+  regularsStraightIn: true,
 });
 
 /** Save and upload feedback, per tab. */
@@ -181,6 +183,7 @@ function draftFromVenue(v) {
   venue.afterMode = v.afterWinner.mode;
   venue.afterSeconds = String(v.afterWinner.seconds);
   venue.joinApproval = v.joinApproval === true;
+  venue.regularsStraightIn = v.regularsStraightIn !== false;
   const qd = v.quizDefaults;
   venue.qdRounds = String(qd.rounds);
   venue.qdQuestions = String(qd.questionsPerRound);
@@ -230,6 +233,7 @@ function venueFromDraft() {
       },
     },
     joinApproval: venue.joinApproval,
+    regularsStraightIn: venue.regularsStraightIn,
   };
 }
 
@@ -781,7 +785,11 @@ function joiningCard() {
         <input type="checkbox" class="switch" id="join-approval" checked="${() => venue.joinApproval}" @change="${(/** @type {Event} */ e) => { venue.joinApproval = /** @type {HTMLInputElement} */ (e.target).checked; }}">
         <label class="name" for="join-approval">Ask me before a new team joins</label>
       </div>
-      <p class="hint" style="margin-top:6px">A new team's phone shows "Waiting for the host to let you in" until you press Let in or Turn away in the lobby. Use it if the room code may get out of the pub. Teams whose phone played here before, and paper teams, come straight in. A phone that reconnects is never asked again. Teams still waiting at the start are turned away.</p>
+      <div class="${() => (venue.joinApproval ? "panel-row" : "panel-row is-off")}">
+        <input type="checkbox" class="switch" id="regulars-straight-in" checked="${() => venue.regularsStraightIn}" disabled="${() => !venue.joinApproval}" @change="${(/** @type {Event} */ e) => { venue.regularsStraightIn = /** @type {HTMLInputElement} */ (e.target).checked; }}">
+        <label class="name" for="regulars-straight-in">Teams that played here before come straight in</label>
+      </div>
+      <p class="hint" style="margin-top:6px">A new team's phone shows "Waiting for the host to let you in" until you press Let in or Turn away in the lobby. Use it if the room code may get out of the pub. A team whose phone played here before ("Playing as … again?") skips the wait unless you turn that off. Paper teams always come straight in. A phone that reconnects is never asked again. Teams still waiting at the start are turned away.</p>
     </div>
     ${message()}
     ${venueActions()}

@@ -45,7 +45,7 @@ export function waitingCard() {
   return html`<section class="${() => `card waiting-card${waitingTeams().length ? " has-waiting" : ""}`}" aria-live="polite" hidden="${() => !approvalOn() && waitingTeams().length === 0}">
     <div class="row between"><h3 class="label">${() => `Waiting to join (${waitingTeams().length})`}</h3>
       <a class="link s" href="/host/brand#teams">${() => (approvalOn() ? "You let each new team in" : "Letting teams in is off")}</a></div>
-    <p class="muted empty" hidden="${() => waitingTeams().length > 0}">No one waiting. A new team's phone waits here until you let it in. Paper teams and teams whose phone played here before come straight in.</p>
+    <p class="muted empty" hidden="${() => waitingTeams().length > 0}">No one waiting. A new team's phone waits here until you let it in. Paper teams come straight in.</p>
     <table class="team-table" hidden="${() => waitingTeams().length === 0}">
       <thead><tr><th>Team</th><th>Phone</th><th class="right"><span class="visually-hidden">Let in or turn away</span></th></tr></thead>
       <tbody>${pool(waitingTeams, waitingRow)}</tbody>
@@ -59,6 +59,7 @@ function waitingRow(team) {
   const id = () => team()?.id || "";
   return html`<tr class="${() => (team() && !team()?.connected ? "offline" : "")}" hidden="${() => !team()}">
     <td><span class="tname">${dot(() => team()?.colour || 1, () => team()?.name || "")}<b>${() => team()?.name || ""}</b></span>
+      <div class="s muted team-hint" hidden="${() => !team()?.regular}">${() => regularText(team())}</div>
       <div class="s muted team-hint" hidden="${() => !team()?.likely}">${() => likelyText(team())}</div></td>
     <td>${phonePill(team)}</td>
     <td class="right"><span class="row end">

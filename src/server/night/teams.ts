@@ -214,8 +214,10 @@ export function teamJoin(w: Work, actor: TeamActor, a: Record<string, unknown>):
     w.dirty.roster.push((db) => Roster.insert(db, rec));
   }
   // H-37: with host approval on, a new team waits until the host lets it in. A team that joins
-  // with its phone's team key has played here before, so it comes straight in.
-  const waiting = w.venue().venue.joinApproval && !check.venue;
+  // with its phone's team key has played here before: it comes straight in unless the venue
+  // turned regularsStraightIn off.
+  const v = w.venue().venue;
+  const waiting = v.joinApproval && !(check.venue && v.regularsStraightIn);
   const team: TeamRec = {
     id: `t-${randomId(8)}`, name, nameKey, colour, tokenHash: sha256(token), rejoinCode: newRejoinCode(w),
     jokerRound: null, joinedAt: w.now(), removedAt: null, venueTeamId: vid, paper: false, waiting,

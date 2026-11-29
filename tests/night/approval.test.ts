@@ -20,8 +20,8 @@ function setup(approval = true, settings: Record<string, unknown> = {}) {
   return r;
 }
 
-function setApproval(r: Rig, on: boolean) {
-  writeFileSync(pathJoin(r.dataDir, "venue.json"), JSON.stringify({ format: "lockin.venue/1", joinApproval: on }));
+function setApproval(r: Rig, on: boolean, regularsStraightIn?: boolean) {
+  writeFileSync(pathJoin(r.dataDir, "venue.json"), JSON.stringify({ format: "lockin.venue/1", joinApproval: on, ...(regularsStraightIn === undefined ? {} : { regularsStraightIn }) }));
   r.engine.venueChanged();
 }
 
@@ -146,6 +146,20 @@ describe("host approval (H-37)", () => {
     host(r, "team.addPaper", { name: "The Inkwells" });
     expect(r.engine.teams().map((x) => x.name)).toEqual(["Regulars", "The Inkwells"]);
     expect(r.engine.waitingTeams()).toEqual([]);
+  });
+
+  test("with regularsStraightIn off, a phone with its team key waits too", () => {
+    const r = setup(false);
+    const first = join(r, { name: "Regulars" });
+    host(r, "quiz.start");
+    host(r, "quiz.end", { early: true });
+    host(r, "night.close");
+    setApproval(r, true, false);
+    host(r, "night.open", { quizId: "friday" });
+    const back = join(r, { teamKey: first.teamKey });
+    expect(back.waiting).toBe(true);
+    expect(r.engine.waitingTeams().map((x) => x.name)).toEqual(["Regulars"]);
+    expect(hostView(r.engine).waiting![0]!.regular).toEqual({ nights: 1, wins: expect.any(Number) });
   });
 
   test("Quiz Start turns away teams still waiting", () => {

@@ -386,6 +386,7 @@ export interface VenueFile {
   };
   quizDefaults: QuizDefaults;                  // what a new quiz starts with (UI-33, Cas 2026-11-27)
   joinApproval: boolean;                       // H-37 (Cas 2026-11-29): a team joining by phone waits until the host lets it in (11.2b); default false
+  regularsStraightIn: boolean;                 // H-37: with joinApproval on, a phone joining with its team key (S-23) skips the wait; default true
 }
 export interface QuizDefaults {
   rounds: number;                              // 1..20, default 6 empty rounds
@@ -1157,7 +1158,7 @@ The engine builds the views after each change and sends: the display view once a
 - Off by default. With `venue.json` `joinApproval` on, `team.join` by name makes a **waiting** team (6.2c) and answers `{ ..., waiting: true }`. The phone keeps its token as usual, so a reload or a reconnect binds it again and it is still waiting: it is never asked twice.
 - A waiting phone's `TeamView` is the unbound view (SA-07: no room code, join key, quiz title, prizes or team names) plus `self` with its own id, name and colour, `rejoinCode: ""` and `waiting: true`. It can't play a joker or answer. The phone shows "Waiting for the host to let you in".
 - `HostView.waiting` lists waiting teams (oldest first, with the S-23 `likely` hint) and `HostView.joinApproval` says whether the setting is on. The lobby shows a "Waiting to join" card at the top with Let in (`team.accept`) and Turn away (`team.decline`). The host can also rename or remove a waiting team.
-- Straight in, even with the setting on: a phone joining with its **team key** (it played here before, S-23), paper teams (the host adds them), and phones rejoining or moving (11.2, 11.3).
+- Straight in, even with the setting on: a phone joining with its **team key** (it played here before, S-23) while `regularsStraightIn` is on (the default; Cas asked for it to be a setting, 2026-11-29), paper teams (the host adds them), and phones rejoining or moving (11.2, 11.3). With `regularsStraightIn` off, a returning team waits too, and the card shows its "Back again" record.
 - Teams still waiting at Quiz Start are declined (`bye { reason: "declined" }`). A declined phone forgets its token and, if it was the one it got from this join, its team key, and shows "The host didn't let your team in".
 - Turning the setting off does not let waiting teams in; they stay on the card for the host.
 - Security log lines: `team_waiting`, `team_accepted`, `team_declined`.
