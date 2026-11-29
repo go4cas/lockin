@@ -83,6 +83,26 @@ describe("score (8.3)", () => {
     expect(s.teams.map((t) => t.roundScores)).toEqual([[0, 4], [0, 1]]);
   });
 
+  test("H-28 bonus points: a right answer scores its question's points; the joker doubles them too", () => {
+    const points = new Map([["r0q0", 3], ["r1q1", 5]]);
+    const s = rules.score({
+      rounds: rounds(2, 2),
+      teams: [{ id: "a", jokerRound: 0 }, { id: "b", jokerRound: null }, { id: "c", jokerRound: 1 }],
+      correct: new Set([...right("a", 0, 2), ...right("b", 0, 1), "b:r1q1", "c:r1q0"]),
+      points,
+    });
+    // a: (3 + 1) x 2 = 8 in round 1; b: 3 then 5; c: 1 x 2 = 2 in its joker round.
+    expect(s.teams.map((t) => [t.id, t.roundScores, t.total])).toEqual([["a", [8, 0], 8], ["b", [3, 5], 8], ["c", [0, 2], 2]]);
+    // Round wins go by points, bonus included.
+    expect(s.teams.map((t) => t.roundWins)).toEqual([1, 1, 0]);
+  });
+
+  test("H-28: without points every question scores 1 (files from before bonus points)", () => {
+    const base = { rounds: rounds(3), teams: [{ id: "a", jokerRound: null }], correct: new Set(right("a", 0, 3)) };
+    expect(rules.score(base).teams[0]!.total).toBe(3);
+    expect(rules.score({ ...base, points: new Map() }).teams[0]!.total).toBe(3);
+  });
+
   test("shared round win: every team on the top score gets a win", () => {
     const s = rules.score({
       rounds: rounds(3),

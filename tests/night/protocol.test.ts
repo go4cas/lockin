@@ -277,7 +277,7 @@ describe("history detail with sudden death", () => {
     expect(list.nights[0]!.winners).toEqual(["Alpha"]);
     const detail = await (await s.fetch(`/api/history/${list.nights[0]!.id}`, { cookie })).json() as Record<string, any>;
     expect(detail.rounds.map((r: { index: number; title: string }) => [r.index, r.title])).toEqual([[0, "Round 1"], [-1, "Deadlock"]]);
-    expect(detail.rounds[1].questions).toEqual([{ id: sd1.id, number: 1, text: sd1.text, answerText: "C. Oslo" }]);
+    expect(detail.rounds[1].questions).toEqual([{ id: sd1.id, number: 1, text: sd1.text, answerText: "C. Oslo", points: 1 }]);
     expect(detail.answers).toContainEqual({ teamId, questionId: sd1.id, display: "C. Oslo", mark: "correct" });
     expect(detail.standings.map((r: { name: string; position: number }) => [r.name, r.position])).toEqual([["Alpha", 1], ["Bravo", 2]]);
   });

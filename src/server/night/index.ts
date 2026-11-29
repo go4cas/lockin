@@ -10,6 +10,7 @@ import { contentType, serveRanged } from "../static.ts";
 import { safely, type CommandResult, type Conn } from "../ws.ts";
 import { COALESCE_MS, Engine } from "./engine.ts";
 import { answerText as answerTextOf, valueText } from "./quiz.ts";
+import { questionPoints } from "../../shared/formats.ts";
 import { ClockScheduler } from "./scheduler.ts";
 import { mediaVersion } from "./media.ts";
 import { fileSources, venueFrom } from "./sources.ts";
@@ -223,10 +224,10 @@ export function register(app: App): void {
       standings,
       rounds: quiz.rounds.map((r, index) => ({
         index, title: r.title,
-        questions: r.questions.map((q, i) => ({ id: q.id, number: i + 1, text: q.text, answerText: answerTextOf(q.answer) })),
+        questions: r.questions.map((q, i) => ({ id: q.id, number: i + 1, text: q.text, answerText: answerTextOf(q.answer), points: questionPoints(q) })),
       })).concat(sdQuestions.length === 0 ? [] : [{
         index: -1, title: "Deadlock",
-        questions: sdQuestions.map((q, i) => ({ id: q.id, number: i + 1, text: q.text, answerText: answerTextOf(q.answer) })),
+        questions: sdQuestions.map((q, i) => ({ id: q.id, number: i + 1, text: q.text, answerText: answerTextOf(q.answer), points: 1 })),
       }]),
       // A record with no value is kept with its mark and flagged noAnswer (LI-006): the host may
       // mark a team right that sent nothing (a dead phone, an answer told in person).

@@ -210,3 +210,18 @@ test("isApple", () => {
   expect(L.isApple("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe(true);
   expect(L.isApple("Mozilla/5.0 (Linux; Android 14)")).toBe(false);
 });
+
+describe("pointsLine (H-28 bonus points)", () => {
+  const q = (points: number, roundIndex = 1) => ({ points, roundIndex }) as unknown as Parameters<typeof L.pointsLine>[0];
+  const self = (jokerRound: number | null) => ({ jokerRound }) as unknown as Parameters<typeof L.pointsLine>[1];
+  test("nothing for a 1-point question or in sudden death", () => {
+    expect(L.pointsLine(q(1), self(null))).toBe("");
+    expect(L.pointsLine(q(3, -1), self(null))).toBe("");
+  });
+  test("the bonus, doubled when the team's joker is on this round", () => {
+    expect(L.pointsLine(q(3), self(null))).toBe("Bonus: 3 points");
+    expect(L.pointsLine(q(3), self(0))).toBe("Bonus: 3 points");
+    expect(L.pointsLine(q(3), self(1))).toBe("Bonus: 3 points, 6 with your joker");
+    expect(L.pointsLine(q(3), null)).toBe("Bonus: 3 points");
+  });
+});

@@ -517,6 +517,7 @@ const openQuestion = (/** @type {QuestionPublic} */ q) => html`<div class="conte
   <div class="ph-body">
     ${timerBar(q.id)}
     ${eyebrowFor(q) ? html`<div class="eyebrow">${eyebrowFor(q)}</div>` : ""}
+    ${L.pointsLine(q, self()) ? html`<div class="qpoints">${L.pointsLine(q, self())}</div>` : ""}
     ${q.image ? html`<button class="qimg" type="button" aria-label="Enlarge the picture" @click="${() => { ui.zoom = q.image; }}"><img src="${q.image}" alt="Picture for this question"></button>` : ""}
     ${q.clip ? clipNote(q.clip) : ""}
     <p class="qtext">${() => qById(q.id)?.text ?? ""}</p>

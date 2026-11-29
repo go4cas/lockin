@@ -39,6 +39,7 @@ export interface Question {
   text: string;                    // 1..300 chars
   note?: string;                   // host-only, 0..300 chars
   timerSeconds?: number;           // 10..300, overrides settings.timerSeconds
+  points?: number;                 // H-28 bonus points: 1..10 for a right answer, default 1; ignored on sudden-death questions (they are not scored)
   media?: Media;
   answer: AnswerSpec;
 }
@@ -106,6 +107,7 @@ export interface DraftQuestion {
   text: string;                    // may be ""
   note?: string;
   timerSeconds?: number;
+  points?: number;                 // 1..10 (H-28)
   media?: DraftMedia;
   answer: DraftAnswer | FutureAnswer;
 }
@@ -268,7 +270,13 @@ export const QUIZ_LIMITS = {
   answerChars: 100,    // each accepted answer and each option
   accepted: 50,        // accepted answers per typed question, also when marking adds them
   options: 6,
+  maxPoints: 10,       // H-28: the most points one question can be worth
 } as const;
+
+/** H-28: what a right answer to a question scores before any joker (1 unless the question says more). */
+export function questionPoints(q: { points?: number }): number {
+  return q.points ?? 1;
+}
 const COPY_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
 type Obj = Record<string, unknown>;
@@ -492,6 +500,10 @@ function validateQuestion(v: unknown, path: string, label: string, seen: Set<str
     err(`${path}.timerSeconds`, `${label}'s timer must be a whole number of seconds from 10 to 300.`);
   }
 
+  if (v.points !== undefined && !(isInt(v.points) && v.points >= 1 && v.points <= QUIZ_LIMITS.maxPoints)) {
+    err(`${path}.points`, `${label}'s points must be a whole number from 1 to ${QUIZ_LIMITS.maxPoints}.`);
+  }
+
   let media: Media | undefined;
   if (v.media !== undefined) {
     const m = v.media;
@@ -510,6 +522,7 @@ function validateQuestion(v: unknown, path: string, label: string, seen: Set<str
   const q: Question = { id: v.id as string, text: v.text as string, answer };
   if (v.note !== undefined) q.note = v.note as string;
   if (v.timerSeconds !== undefined) q.timerSeconds = v.timerSeconds as number;
+  if (v.points !== undefined) q.points = v.points as number;
   if (media) q.media = media;
   return q;
 }

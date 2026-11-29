@@ -100,7 +100,7 @@ export const fakeRules: Rules = {
   score(input: ScoreInput): ScoreResult {
     const teams = input.teams.map((t) => {
       const roundScores = input.rounds.map((r, ri) => {
-        const n = r.questionIds.filter((q) => input.correct.has(`${t.id}:${q}`)).length;
+        const n = r.questionIds.filter((q) => input.correct.has(`${t.id}:${q}`)).reduce((a, q) => a + (input.points?.get(q) ?? 1), 0);
         return t.jokerRound === ri ? n * 2 : n;
       });
       return { id: t.id, roundScores, total: roundScores.reduce((a, b) => a + b, 0), roundWins: 0 };

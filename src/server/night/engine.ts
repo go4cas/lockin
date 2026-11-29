@@ -204,10 +204,13 @@ export class Engine implements GuardReader {
   /** Positions after rounds 0..upTo (8.3, 8.4), with sudden-death outcomes. */
   standingsRows(upTo: number, withSd = true): StandingRow[] {
     const rules = this.rules;
-    const rounds = this.quiz.rounds.slice(0, upTo + 1).map((r) => ({ questionIds: r.questions.map((q) => q.id) }));
+    const played = this.quiz.rounds.slice(0, upTo + 1);
+    const rounds = played.map((r) => ({ questionIds: r.questions.map((q) => q.id) }));
+    const points = new Map<string, number>();
+    for (const r of played) for (const q of r.questions) if (q.points !== undefined) points.set(q.id, q.points);
     const correct = new Set<string>();
     for (const a of this.model!.answers.values()) if (a.mark === "correct") correct.add(answerKey(a.teamId, a.questionId));
-    const score = rules.score({ rounds, teams: this.teams().map((t) => ({ id: t.id, jokerRound: t.jokerRound })), correct });
+    const score = rules.score({ rounds, teams: this.teams().map((t) => ({ id: t.id, jokerRound: t.jokerRound })), correct, points });
     return rules.rank(score, withSd ? this.outcomes() : []);
   }
 

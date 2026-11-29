@@ -258,7 +258,11 @@ img.idle-mark.small { height: 14vh; }
 .marking-mark { width: 18vh; height: 18vh; color: var(--bone); }
 
 /* ---- Reveal ------------------------------------------------------------------------ */
-.reveal-main { justify-content: center; }
+.reveal-main { align-items: center; }
+.reveal-body { justify-content: center; min-width: 0; }
+.reveal-main.with-clip .reveal-clip { height: 56vh; }
+.q-points { align-self: flex-start; margin-bottom: 2.4vh; padding: 0.8vh 2.2vh; border-radius: var(--radius-pill); background: var(--venue); color: var(--ink); font-size: var(--display-text-xs); font-weight: 700; letter-spacing: 0.02em; }
+.tally-points { margin-left: 1.2vh; }
 .reveal-q { color: var(--fog); font-weight: 500; }
 .answer { display: flex; align-items: baseline; margin-top: 4vh; padding: 3vh 3vh 3vh 4vh; border-radius: 2vh; background: var(--color-action-tint); box-shadow: inset 0 0 0 0.35vh var(--color-selected); }
 .answer-text { font-size: var(--display-text-l); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; color: var(--bone); min-width: 0; }

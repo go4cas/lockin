@@ -122,6 +122,7 @@ export function register(app: App): void {
   app.route("GET", "/api/themes", () => json(themes.list()), { host: true });
   app.route("POST", "/api/themes", async (req) => answer(themes.copyInUse(await labelOf(req))), { host: true });
   app.route("POST", "/api/theme/name", async (req) => answer(themes.nameInUse(await labelOf(req))), { host: true });
+  app.route("POST", "/api/theme/default/use", () => answer(themes.useDefault()), { host: true });
   app.route("GET", "/api/theme/export", () => download(themes.exportFile(null)), { host: true });
   app.route("PUT", "/api/themes/:slug/name", async (req, ctx) => answer(themes.rename(ctx.params.slug ?? "", await labelOf(req))), { host: true });
   app.route("POST", "/api/themes/:slug/use", (_req, ctx) => answer(themes.use(ctx.params.slug ?? "")), { host: true });

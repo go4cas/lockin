@@ -380,3 +380,16 @@ export function timerLeft(t, serverNow) {
 export function isApple(ua) {
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && /Mobile/.test(ua));
 }
+
+/**
+ * H-28: the bonus line over a question worth more than 1 point, or "" for a normal question.
+ * The joker doubles bonus points too, so a team with its joker on this round sees the doubled
+ * score (Cas, 2026-11-29).
+ * @param {QuestionPublic} q
+ * @param {TeamView["self"]} self
+ */
+export function pointsLine(q, self) {
+  if (!q.points || q.points <= 1 || q.roundIndex < 0) return "";
+  if (self && self.jokerRound === q.roundIndex) return `Bonus: ${q.points} points, ${q.points * 2} with your joker`;
+  return `Bonus: ${q.points} points`;
+}
