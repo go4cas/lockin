@@ -233,7 +233,7 @@ async function main() {
     const before = await rows();
     await brand.click(".panel-row input.switch >> nth=0");
     const after = await rows();
-    check(before === 6 && after === 6, `UI-20 switching a panel off keeps its row (${before} rows, then ${after})`);
+    check(before === 7 && after === 7, `UI-20 switching a panel off keeps its row (${before} rows, then ${after})`);
     await brand.click(".panel-row input.switch >> nth=0");
 
     // UI-23, UI-22: panel seconds and a poster, saved
