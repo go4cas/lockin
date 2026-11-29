@@ -365,6 +365,7 @@ A theme saved before Last Call still loads: its `background`, `text` and `accent
 - A theme in use with no label and not Lock-In's own look (an install from before themes) cannot be switched away from until it is named. Naming it writes its saved copy. The theme in use cannot be deleted. Deleting a theme leaves its pictures (uploads are never deleted).
 - **Export file** (`ThemeExportFile`, `lockin.theme-export/1`): `{ format, exportedBy: "Lock-In <version>", theme: ThemeFile, assets: { "<file>": "<base64>" } }`, with only the pictures the theme names (logo, display background). Nothing else from the data folder is in it. Downloaded as `<slug>.lockin-theme.json`.
 - **Import** reads at most 12 MB (counted while read). It takes an export file, or a plain `lockin.theme/1` file whose pictures are already on this server. The theme goes through `validateTheme`; each picture it names must be in the file (or already here) and is checked like an upload (`checkAsset`: first bytes, allowed type for logo or display background, size), then stored under its generated content name, and the theme's references are rewritten. Other files in `assets` are ignored. The theme is added as a saved theme (label from the file, else the file name, else "Imported theme"; a taken name gets " (2)", " (3)"), and is not used until the host picks it.
+- **Lock-In default** (Cas, 2026-11-29) is a built-in theme, always listed first in the Themes tab and never stored in `saved/`: it cannot be renamed, exported or deleted. Using it writes the default theme (no label, name, logo or colour) to `theme.json`, after the usual check that the theme in use has a name. While it is unchanged, switching away needs no name; once Branding changes it, the result has to be named first like any unnamed theme.
 - Anyone signed in to the console can do all of this (Cas, 2026-11-29): one server is one venue.
 
 ### 5.4 Venue settings: `venue.json`
@@ -834,6 +835,7 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `POST /api/themes` | H-22 | `{ label }` → summary: a copy of the theme in use under a new name; `409` if the name is taken |
 | `POST /api/theme/name` | H-22 | `{ label }` → list: names (or renames) the theme in use, which saves it |
 | `PUT /api/themes/:slug/name` | H-22 | `{ label }` → list |
+| `POST /api/theme/default/use` | H-22 | → list: switches to Lock-In default; `409 unsaved_theme` while the theme in use has no name |
 | `POST /api/themes/:slug/use` | H-22 | → list; `409 unsaved_theme` while the theme in use has no name |
 | `DELETE /api/themes/:slug` | H-22 | → list; `409` for the theme in use |
 | `GET /api/themes/:slug/export`, `GET /api/theme/export` | H-22 | → `ThemeExportFile` as an attachment (a saved theme, or the theme in use) |
