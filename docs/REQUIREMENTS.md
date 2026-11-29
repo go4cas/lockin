@@ -474,6 +474,7 @@ As a venue, I want to keep more than one look (say "Regular" and "Christmas") an
 Done when:
 - Venue settings has a Themes tab listing the saved themes, each with its name, colour and logo, and which one is in use.
 - The host can name the theme in use (which saves it), save a copy of it under a new name, rename and delete saved themes (not the one in use), and use another one. Branding edits the theme in use, and its saved copy follows every save, so switching never loses a change. A theme in use with no name (an install from before themes) must be named before switching away.
+- A built-in "Lock-In default" theme is always in the list and can be switched to at any time; it can't be renamed, exported or deleted (Cas, 2026-11-29).
 - Using a theme changes the display, phones and console from the next screen they show, like a Branding save.
 - Export downloads one file with the theme and the pictures it names. It holds no password, display tokens, venue settings, prizes, quizzes or teams.
 - Import adds the file as a saved theme (a taken name gets " (2)"), without using it. The file is checked like an upload: the theme by the theme rules, each picture by its first bytes, type and size, and the whole file is at most 12 MB. A plain `theme.json` with no pictures imports too.

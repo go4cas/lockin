@@ -157,6 +157,34 @@ describe("saved themes and the switcher", () => {
     expect((await list()).themes.map((t: { slug: string }) => t.slug)).toEqual(["every-week"]);
   });
 
+  test("Lock-In default is always there to switch back to, and needs no name to switch away from", async () => {
+    expect((await s.fetch("/api/theme/default/use", { method: "POST", body: "{}" })).status).toBe(401);
+    const res = await send("/api/theme/default/use", "POST", {});
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.inUse).toEqual({ label: null, slug: null, isDefault: true });
+    expect(body.themes.every((t: { inUse: boolean }) => !t.inUse)).toBe(true);
+    const t = await theme();
+    expect(t.label).toBeNull();
+    expect(t.name).toBeNull();
+    expect(t.colours.accent).toBeNull();
+    // Nothing was lost: the theme that was in use is still saved, and switching back needs no name.
+    expect(body.themes.map((x: { slug: string }) => x.slug)).toContain("every-week");
+    expect((await send("/api/themes/every-week/use", "POST", {})).status).toBe(200);
+    expect((await theme()).label).toBe("Every week");
+  });
+
+  test("after Branding changes Lock-In default, the result must be named before switching", async () => {
+    expect((await send("/api/theme/default/use", "POST", {})).status).toBe(200);
+    expect((await putTheme({ ...(await theme()), name: "Somewhere" })).status).toBe(200);
+    const res = await send("/api/themes/every-week/use", "POST", {});
+    expect(res.status).toBe(409);
+    expect((await send("/api/theme/default/use", "POST", {})).status).toBe(409);
+    expect((await send("/api/theme/name", "POST", { label: "Somewhere" })).status).toBe(200);
+    expect((await send("/api/themes/every-week/use", "POST", {})).status).toBe(200);
+    expect((await send("/api/themes/somewhere", "DELETE")).status).toBe(200);
+  });
+
   test("a saved file that does not validate is listed with its problem and cannot be used", async () => {
     writeFileSync(join(savedDir(), "broken.json"), "{ not json");
     const body = await list();

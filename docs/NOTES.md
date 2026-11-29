@@ -608,6 +608,7 @@ Chalkboard look on all three clients. Decisions and evidence:
 - **Export format:** one JSON file (theme plus its pictures in base64), not a zip as TECH-SPEC once said: Bun has no zip writer and the rules allow no runtime deps. A logo (2 MB) and a TV picture (5 MB) make at most about 10 MB, so imports are capped at 12 MB.
 - **Import checks:** the theme by `validateTheme`, each picture by `checkAsset` (first bytes, type, size) and stored under a new content name, so a file can never name a path or overwrite a file. Prizes and the poster are venue settings, not theme, and are not exported.
 - **Venue data:** test themes for a real venue (like the pilot pub) are made as export files outside the repo, never committed.
+- **Lock-In default (Cas, 2026-11-29, found on 0.3.7):** there was no way back to Lock-In's own look once custom themes were in use. A built-in "Lock-In default" row now sits first in the Themes tab (`POST /api/theme/default/use`); it is not a file in `saved/`, so it can't be renamed, exported or deleted. Switching to it drops the venue name and logo from the screens until another theme is used.
 - **Checks:** `tests/branding/themes.test.ts`.
 
 ## Console password and display controls (2026-11-29)

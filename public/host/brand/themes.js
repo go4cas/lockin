@@ -142,8 +142,12 @@ function save() {
   }
 }
 
-/** @param {ThemeSummary} t */
+/** The built-in theme: Lock-In's own look, always listed, never renamed, exported or deleted (Cas, 2026-11-29). */
+const DEFAULT_LABEL = "Lock-In default";
+
+/** @param {ThemeSummary | null} t a saved theme, or null for Lock-In's own look */
 async function use(t) {
+  const label = t ? t.label : DEFAULT_LABEL;
   if (hooks.brandingDirty()) {
     st.problem = "Branding has changes that are not saved yet. Save or cancel them first, then switch.";
     st.message = "";
@@ -155,11 +159,15 @@ async function use(t) {
     return;
   }
   const ok = await /** @type {any} */ (window).LockIn.nav.ask({
-    title: `Use ${t.label}?`,
-    text: "The display, the phones and this console switch to it from the next screen they show. You can switch back at any time.",
-    ok: `Use ${t.label}`, cancel: "Not now",
+    title: `Use ${label}?`,
+    text: t
+      ? "The display, the phones and this console switch to it from the next screen they show. You can switch back at any time."
+      : "Lock-In's own look, with no venue name or logo. The display, the phones and this console switch to it from the next screen they show. Your saved themes stay in the list.",
+    ok: `Use ${label}`, cancel: "Not now",
   });
-  if (ok) change(() => call(path(t.slug) + "/use", { body: {} }), `${t.label} is the theme in use. Branding now changes ${t.label}.`, true);
+  if (!ok) return;
+  if (t) change(() => call(path(t.slug) + "/use", { body: {} }), `${label} is the theme in use. Branding now changes ${label}.`, true);
+  else change(() => call("/api/theme/default/use", { body: {} }), `${label} is in use. If you change Branding now, name the result here to keep it as a theme.`, true);
 }
 
 /** @param {ThemeSummary} t */
@@ -215,6 +223,19 @@ function row(t) {
   </div>`.key(`${t.slug}:${t.label}:${t.inUse}:${t.accent}:${t.logo}:${t.name}:${t.picture}:${t.problem ?? ""}`);
 }
 
+/** The built-in row, always first. */
+function defaultRow() {
+  return html`<div class="theme-row">
+    <span class="theme-thumb" style="${"--thumb: " + MINT}" aria-hidden="true"><span class="logo-mark">${mark(html)}</span></span>
+    <div class="theme-name"><b>${DEFAULT_LABEL}</b> <span class="pill">Built in</span>
+      ${() => (st.inUse.isDefault ? html`<span class="pill ok"><i></i>In use</span>` : "")}
+      <span class="hint">Lock-In's own look: no venue name or logo. It can't be changed or deleted.</span></div>
+    <div class="row-actions">
+      <button type="button" class="btn small" hidden="${() => st.inUse.isDefault}" disabled="${() => st.busy}" @click="${() => use(null)}">Use</button>
+    </div>
+  </div>`;
+}
+
 /** The name form. Always mounted, shown while naming, copying or renaming. */
 function editor() {
   const title = () => st.edit === "name" ? "Name the theme in use"
@@ -239,13 +260,13 @@ function editor() {
 
 /** The theme in use, when it has no name yet (an install from before themes, or Lock-In's own look). */
 function unnamed() {
-  return html`<section class="card stack" hidden="${() => !st.loaded || st.inUse.label !== null}">
+  return html`<section class="card stack" hidden="${() => !st.loaded || st.inUse.label !== null || st.inUse.isDefault}">
     <h3 class="label">Theme in use</h3>
-    <p>${() => (st.inUse.isDefault ? "Lock-In's own look. Nothing is set in Branding yet." : "Your Branding settings. This theme has no name yet.")}</p>
-    <p class="hint" hidden="${() => st.inUse.isDefault}">Give it a name to keep it, for example "Regular", before you switch to another theme.</p>
+    <p>Your Branding settings. This theme has no name yet.</p>
+    <p class="hint">Give it a name to keep it, for example "Regular", before you switch to another theme.</p>
     <div class="row gap">
-      <button type="button" class="btn small" hidden="${() => st.inUse.isDefault}" @click="${() => startEdit("name", "")}">Name this theme</button>
-      <a class="btn ghost small" href="/api/theme/export" download hidden="${() => st.inUse.isDefault}">Export</a>
+      <button type="button" class="btn small" @click="${() => startEdit("name", "")}">Name this theme</button>
+      <a class="btn ghost small" href="/api/theme/export" download>Export</a>
     </div>
   </section>`;
 }
@@ -273,8 +294,8 @@ export function themesTab(o) {
           </label>
         </div>
       </div>
+      <div class="theme-list">${defaultRow()}${() => st.themes.map(row)}</div>
       <p class="muted" hidden="${() => st.themes.length > 0}">No saved themes yet. Name the theme in use to start, or import one.</p>
-      <div class="theme-list">${() => st.themes.map(row)}</div>
       <p class="hint">An export is one file with the theme and its pictures. It holds no password, quizzes, teams or other settings.</p>
     </section>
   </div>`;
