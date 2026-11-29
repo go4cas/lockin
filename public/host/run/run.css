@@ -153,7 +153,8 @@ td.move.up { color: var(--venue); }
 .prize-rows { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .prize-rows li { display: flex; align-items: center; gap: 8px; }
 .prize-rows .place { width: 3em; font-family: var(--font-display); color: var(--venue); }
-.teams-card { display: flex; flex-direction: column; gap: 12px; }
+.teams-card, .waiting-card { display: flex; flex-direction: column; gap: 12px; }
+.waiting-card.has-waiting { box-shadow: inset 0 0 0 2px var(--venue); }
 .join-card .warn { color: var(--status-warning); max-width: 32ch; }
 .pair-card { margin-top: 20px; max-width: 900px; }
 .pair-input { width: 7em; font-family: var(--font-display); font-size: 22px; letter-spacing: 0.2em; }

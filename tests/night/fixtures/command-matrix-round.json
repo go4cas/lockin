@@ -24,7 +24,9 @@
       "team.link",
       "night.newRoomCode",
       "team.addPaper",
-      "team.joker"
+      "team.joker",
+      "team.accept",
+      "team.decline"
     ],
     "team": {
       "team.join": "ok",
@@ -46,7 +48,9 @@
       "team.link",
       "night.newRoomCode",
       "team.addPaper",
-      "team.joker"
+      "team.joker",
+      "team.accept",
+      "team.decline"
     ],
     "team": {
       "team.join": "ok",

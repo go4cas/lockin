@@ -37,7 +37,7 @@ export type ServerMsg =
   | { t: "ack"; id: number; ok: false; error: { code: ErrorCode; message: string } }
   | { t: "pong"; c: number; s: number }                        // s: server time
   | { t: "paired"; token: string }                             // display only: it was paired; keep the token and send it in every hello
-  | { t: "bye"; reason: "moved" | "removed" | "night_closed" | "signed_out" | "protocol" };
+  | { t: "bye"; reason: "moved" | "removed" | "declined" | "night_closed" | "signed_out" | "protocol" };   // declined: H-37, the host didn't let the team in
 
 export type CommandName =
   | "night.open" | "night.update" | "night.close" | "quiz.start" | "quiz.end"
@@ -47,7 +47,7 @@ export type CommandName =
   | "mark.group" | "mark.team" | "reveal.start" | "reveal.next" | "leaderboard.show"
   | "sd.start" | "sd.ask" | "sd.reveal" | "final.show"
   | "team.rename" | "team.remove" | "team.moveCode" | "team.link" | "night.newRoomCode"
-  | "team.addPaper" | "team.joker" | "answer.paper"
+  | "team.addPaper" | "team.joker" | "answer.paper" | "team.accept" | "team.decline"
   | "display.pair" | "display.unpair" | "display.unpairAll"
   | "team.join" | "team.rejoin" | "joker.play" | "answer.submit";
 
@@ -67,6 +67,7 @@ export const COMMANDS = {
   "sd.start": { by: "host" }, "sd.ask": { by: "host" }, "sd.reveal": { by: "host" }, "final.show": { by: "host" },
   "team.rename": { by: "host" }, "team.remove": { by: "host" }, "team.moveCode": { by: "host" }, "team.link": { by: "host" }, "night.newRoomCode": { by: "host" },
   "team.addPaper": { by: "host" }, "team.joker": { by: "host" }, "answer.paper": { by: "host" },
+  "team.accept": { by: "host" }, "team.decline": { by: "host" },
   "display.pair": { by: "host" }, "display.unpair": { by: "host" }, "display.unpairAll": { by: "host" },
   "team.join": { by: "team" }, "team.rejoin": { by: "team" }, "joker.play": { by: "team" }, "answer.submit": { by: "team" },
 } as const satisfies Record<CommandName, { by: "host" | "team" }>;
@@ -122,6 +123,10 @@ export interface CommandArgs {
   "team.joker": { teamId: string; round: number };
   /** H-29: what a paper team wrote, typed in after the lock (null clears it). Marked like a phone's answer. */
   "answer.paper": { questionId: string; teamId: string; value: AnswerValue | null };
+  /** H-37: let in a team that is waiting (HostView.waiting). */
+  "team.accept": { teamId: string };
+  /** H-37: turn a waiting team away; its phone gets bye "declined". */
+  "team.decline": { teamId: string };
   "display.pair": { code: string };
   "display.unpair": { id: string };
   "display.unpairAll": None;
@@ -168,11 +173,14 @@ export interface CommandResults {
   "team.addPaper": { teamId: string };
   "team.joker": undefined;
   "answer.paper": undefined;
+  "team.accept": undefined;
+  "team.decline": undefined;
   "display.pair": { paired: number; ip: string; connectedFor: number; id: string };
   "display.unpair": { paired: number };
   "display.unpairAll": { unpaired: number };
   /** teamKey: a new team's key for next time (S-23), absent when the phone joined with its key. team: the name it plays under. */
-  "team.join": { teamId: string; token: string; nightId: string; teamKey?: string; team: string };
+  /** waiting: H-37, the team waits for the host to let it in (venue joinApproval). */
+  "team.join": { teamId: string; token: string; nightId: string; teamKey?: string; team: string; waiting?: true };
   "team.rejoin": { teamId: string; token: string; nightId: string };
   "joker.play": undefined;
   "answer.submit": { receivedAt: number | null };
@@ -327,6 +335,8 @@ export interface TeamSelf {
   jokerRound: number | null;
   jokerAvailable: boolean;                   // joker on, not used, and the upcoming round can take it
   inSuddenDeath: boolean;
+  /** H-37: joined, waiting for the host to let it in. The view then carries no more than a phone outside a team gets, and rejoinCode is "". */
+  waiting?: true;
 }
 export interface TeamAnswer { questionId: string; value: AnswerValue; receivedAt: number; counted: boolean }
 
@@ -389,6 +399,10 @@ export interface HostView extends Common {
     /** D5: displays connected now that are paired by a signed-in console's session (no stored token). */
     bySession?: number;
   };
+  /** H-37: teams that joined by phone and wait for the host (lobby only), oldest first. */
+  waiting?: HostTeam[];
+  /** H-37: the venue asks the host before a new team is in (venue joinApproval). */
+  joinApproval?: boolean;
   /** SA-01: server time until which joins by typed room code are paused because someone is guessing the code; absent or past when not paused. */
   joinPausedUntil?: number;
 }

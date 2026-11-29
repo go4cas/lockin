@@ -100,7 +100,7 @@ export function blocked(r: GuardReader, name: EngineCommand): ErrorCode | null {
     }
     case "team.remove": return p === "lobby" ? null : "wrong_phase";
     case "team.join": return p === "lobby" ? null : p === "ended" ? "wrong_phase" : "joining_closed";
-    case "team.addPaper": return p === "lobby" ? null : "wrong_phase";
+    case "team.addPaper": case "team.accept": case "team.decline": return p === "lobby" ? null : "wrong_phase";
     case "team.joker": case "joker.play": return JOKER_PHASES.has(p) ? null : "wrong_phase";
     case "answer.submit": return p === "asking" || p === "sudden_death" ? null : "wrong_phase";
     default: {

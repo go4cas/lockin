@@ -121,6 +121,10 @@ const venue = reactive({
   /** @type {"timer" | "host"} after the winner screen (T-12) */
   afterMode: "timer",
   afterSeconds: "15",
+  /** H-37: a new team's phone waits until the host lets it in */
+  joinApproval: false,
+  /** H-37: phones that played here before skip the wait */
+  regularsStraightIn: true,
 });
 
 /** Save and upload feedback, per tab. */
@@ -178,6 +182,8 @@ function draftFromVenue(v) {
   venue.prizes = v.prizes.map((p) => ({ key: prizeKey++, place: String(p.place), text: p.text, image: p.image ?? null }));
   venue.afterMode = v.afterWinner.mode;
   venue.afterSeconds = String(v.afterWinner.seconds);
+  venue.joinApproval = v.joinApproval === true;
+  venue.regularsStraightIn = v.regularsStraightIn !== false;
   const qd = v.quizDefaults;
   venue.qdRounds = String(qd.rounds);
   venue.qdQuestions = String(qd.questionsPerRound);
@@ -226,6 +232,8 @@ function venueFromDraft() {
         closestScoring: venue.qdClosest,
       },
     },
+    joinApproval: venue.joinApproval,
+    regularsStraightIn: venue.regularsStraightIn,
   };
 }
 
@@ -321,7 +329,8 @@ async function saveVenue() {
     });
     ui.message = { kind: "ok", text: keptEdits
       ? "Saved what you had when you pressed Save. Your newer changes are not saved yet."
-      : page.tab === "quizzes" ? "Saved. New quizzes start with these." : "Saved. New nights use these settings.", problems: [] };
+      : page.tab === "quizzes" ? "Saved. New quizzes start with these."
+      : page.tab === "teams" ? "Saved. Teams that join from now on follow it." : "Saved. New nights use these settings.", problems: [] };
   } catch (e) {
     ui.message = { kind: "error", text: e instanceof Error ? e.message : String(e), problems: (/** @type {any} */ (e).problems ?? []).map((/** @type {any} */ p) => p.message) };
   }
@@ -760,8 +769,31 @@ function allTabs() {
     <div hidden="${() => page.tab !== "holding"}">${holdingTab()}</div>
     <div hidden="${() => page.tab !== "prizes"}">${prizesTab()}</div>
     <div hidden="${() => page.tab !== "quizzes"}">${quizDefaultsTab()}</div>
-    <div hidden="${() => page.tab !== "teams"}">${teamsTab()}</div>
+    <div hidden="${() => page.tab !== "teams"}">${joiningCard()}${teamsTab()}</div>
     <div hidden="${() => page.tab !== "displays"}">${displaysTab()}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Teams tab, Letting teams in (H-37, Cas 2026-11-29): a venue setting, off by default.
+// ---------------------------------------------------------------------------
+
+function joiningCard() {
+  return html`<form class="joining" @submit="${(/** @type {Event} */ e) => { e.preventDefault(); saveVenue(); }}">
+    <div class="card">
+      <h2>Letting teams in</h2>
+      <div class="panel-row">
+        <input type="checkbox" class="switch" id="join-approval" checked="${() => venue.joinApproval}" @change="${(/** @type {Event} */ e) => { venue.joinApproval = /** @type {HTMLInputElement} */ (e.target).checked; }}">
+        <label class="name" for="join-approval">Ask me before a new team joins</label>
+      </div>
+      <div class="${() => (venue.joinApproval ? "panel-row" : "panel-row is-off")}">
+        <input type="checkbox" class="switch" id="regulars-straight-in" checked="${() => venue.regularsStraightIn}" disabled="${() => !venue.joinApproval}" @change="${(/** @type {Event} */ e) => { venue.regularsStraightIn = /** @type {HTMLInputElement} */ (e.target).checked; }}">
+        <label class="name" for="regulars-straight-in">Teams that played here before come straight in</label>
+      </div>
+      <p class="hint" style="margin-top:6px">A new team's phone shows "Waiting for the host to let you in" until you press Let in or Turn away in the lobby. Use it if the room code may get out of the pub. A team whose phone played here before ("Playing as … again?") skips the wait unless you turn that off. Paper teams always come straight in. A phone that reconnects is never asked again. Teams still waiting at the start are turned away.</p>
+    </div>
+    ${message()}
+    ${venueActions()}
+  </form>`;
 }
 
 // ---------------------------------------------------------------------------

@@ -17,6 +17,8 @@
 //    the hall of fame panel, Venue settings Teams and History's Hall of fame (S-23, H-21).
 // 6. tests/e2e/paper-browser.ts: paper teams (H-29): add one in the lobby, play its joker, print
 //    answer sheets, tick and type in its answers while marking.
+// 6a. tests/e2e/approval-browser.ts: host approval (H-37): the Venue settings switch, a phone that
+//    waits (and still waits after a reload), Let in, Turn away, and a team still waiting at Quiz Start.
 // 7. tests/e2e/console-controls-browser.ts: the Run night "display connected" pill, the
 //    Displays dialog mid-quiz, and changing the host password from the console.
 // 8. tests/e2e/quiz-dates-browser.ts: a quiz's planned date in the builder, and the Quizzes
@@ -51,6 +53,7 @@ results.push(["ui bugs", await step("ui bugs", ["bun", "tests/e2e/ui-bugs-browse
 results.push(["clips", await step("clips", ["bun", "tests/e2e/clips-browser.ts", join(OUT, "clips")])]);
 results.push(["returning teams", await step("returning teams", ["bun", "tests/e2e/returning-teams-browser.ts", join(OUT, "returning-teams")])]);
 results.push(["paper teams", await step("paper teams", ["bun", "tests/e2e/paper-browser.ts", join(OUT, "paper")])]);
+results.push(["host approval", await step("host approval", ["bun", "tests/e2e/approval-browser.ts", join(OUT, "approval")])]);
 results.push(["console controls", await step("console controls", ["bun", "tests/e2e/console-controls-browser.ts", join(OUT, "console-controls")])]);
 results.push(["quiz dates", await step("quiz dates", ["bun", "tests/e2e/quiz-dates-browser.ts", join(OUT, "quiz-dates")])]);
 

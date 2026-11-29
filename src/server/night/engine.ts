@@ -143,9 +143,14 @@ export class Engine implements GuardReader {
     return this.venueCache.info;
   }
 
-  /** Active teams (not removed), in join order. */
+  /** Tonight's teams (not removed, not waiting to be let in), in join order. */
   teams(): TeamRec[] {
-    return this.model ? [...this.model.teams.values()].filter((t) => t.removedAt === null) : [];
+    return this.model ? [...this.model.teams.values()].filter((t) => t.removedAt === null && !t.waiting) : [];
+  }
+
+  /** H-37: teams that joined by phone and wait for the host to let them in, in join order. */
+  waitingTeams(): TeamRec[] {
+    return this.model ? [...this.model.teams.values()].filter((t) => t.removedAt === null && t.waiting) : [];
   }
 
   answer(teamId: string, questionId: string): AnswerRec | undefined {
@@ -245,7 +250,8 @@ export class Engine implements GuardReader {
   teamForToken(token: string): string | null {
     if (!this.model || this.model.night.status !== "open") return null;
     const h = sha256(token);
-    for (const t of this.teams()) if (t.tokenHash === h) return t.id;
+    // A waiting team's phone binds too (H-37): a reload finds it still waiting, never asked again.
+    for (const t of [...this.teams(), ...this.waitingTeams()]) if (t.tokenHash === h) return t.id;
     return null;
   }
 
@@ -391,7 +397,7 @@ export class Engine implements GuardReader {
 
   /** Venue team ids of the open night's active teams. */
   tonightVenueTeams(): Set<string> {
-    return new Set(this.teams().map((t) => t.venueTeamId).filter((v): v is string => v !== null));
+    return new Set([...this.teams(), ...this.waitingTeams()].map((t) => t.venueTeamId).filter((v): v is string => v !== null));
   }
 
   /** The theme or venue settings changed: every screen gets a fresh view (new themeVersion). */

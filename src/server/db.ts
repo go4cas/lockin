@@ -5,6 +5,7 @@ import { chmodSync, existsSync } from "node:fs";
 import init001 from "./migrations/001_init.sql" with { type: "text" };
 import venueTeams002 from "./migrations/002_venue_teams.sql" with { type: "text" };
 import paperTeams003 from "./migrations/003_paper_teams.sql" with { type: "text" };
+import teamWaiting004 from "./migrations/004_team_waiting.sql" with { type: "text" };
 
 export interface Migration { version: number; name: string; sql: string }
 
@@ -13,6 +14,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 1, name: "001_init", sql: init001 },
   { version: 2, name: "002_venue_teams", sql: venueTeams002 },
   { version: 3, name: "003_paper_teams", sql: paperTeams003 },
+  { version: 4, name: "004_team_waiting", sql: teamWaiting004 },
 ];
 
 /** Opens (and creates if needed) the database, sets pragmas and runs pending migrations. */

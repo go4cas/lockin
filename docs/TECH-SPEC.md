@@ -388,6 +388,8 @@ export interface VenueFile {
     seconds: number;                           // 5..120, default 15; used in timer mode
   };
   quizDefaults: QuizDefaults;                  // what a new quiz starts with (UI-33, Cas 2026-11-27)
+  joinApproval: boolean;                       // H-37 (Cas 2026-11-29): a team joining by phone waits until the host lets it in (11.2b); default false
+  regularsStraightIn: boolean;                 // H-37: with joinApproval on, a phone joining with its team key (S-23) skips the wait; default true
 }
 export interface QuizDefaults {
   rounds: number;                              // 1..20, default 6 empty rounds
@@ -399,6 +401,8 @@ export type HoldingPanel = "countdown" | "teams" | "join" | "install" | "poster"
 ```
 
 A venue file saved before the hall of fame panel existed keeps its own panel list, so the panel is off there until the host ticks it on the Holding page tab.
+
+`joinApproval` is set on the Teams tab ("Ask me before a new team joins"). The engine reads it at each join, so a change applies to the next team that joins, not only to new nights; a venue file without it is off.
 
 Unknown panel names are ignored, so more panels can be added later (H-17). A venue file without `quizDefaults` (or with only some of it) takes the built-in defaults for what is missing; existing quizzes never change when the defaults do. A halftime round number must be lower than the default number of rounds. "animation", the poster panel's old name, is read as "poster". The poster file lives in `theme/assets/` with the other uploads; saving a venue file that names a missing poster is refused. A prize picture (UI-47) is uploaded the same way (`kind: "prize"`) and is refused when it is missing or is not a prize upload. The night's prizes (`night.open`, `night.update`, the `nights.prizes` column) are the same `Prize` JSON, so a picture travels with them and history keeps it; uploads are never deleted, so a past night's picture stays. The column did not change shape (it is JSON), so no migration.
 
@@ -537,6 +541,15 @@ ALTER TABLE teams ADD COLUMN paper INTEGER NOT NULL DEFAULT 0;   -- 1: answers o
 - Its answers are ordinary `answers` rows: `value` NULL with a host mark (✓ / ✕), or the value the host typed in (`answer.paper`), marked like a phone's. At the lock a paper team with no value stays `pending`, not `wrong`.
 - It has a venue team like any team (6.2a): `team.addPaper` makes one with no key, or uses the earlier venue team the host picked.
 
+### 6.2c Teams waiting to be let in (migration `004_team_waiting.sql`, H-37, 2026-11-29)
+
+```sql
+ALTER TABLE teams ADD COLUMN waiting INTEGER NOT NULL DEFAULT 0;   -- 1: joined, waiting for the host to let it in
+```
+
+- A waiting team is a `teams` row with `waiting = 1`: it has a name (held, so no other phone can take it), a token and a venue team like any phone team, but it is not one of tonight's teams. It is not on the display, not in `teamCount`, not in a round, and `quiz.start` needs at least one team that is in. Waiting teams do count toward `maxTeams`, so the host is never asked to let in more teams than fit.
+- `team.accept` sets `waiting = 0`; `team.decline` removes it like `team.remove` (`removed_at`, venue team dropped if it has no other night). At Quiz Start every team still waiting is declined in the same transaction. A night saved before the migration reads 0 for every team.
+
 Only the latest answer per team per question is kept (with a change count); the history needs "every answer and mark", not every keystroke. A rejected late answer is not stored.
 
 ### 6.3 Write-through
@@ -616,11 +629,13 @@ In the engine (`src/server/night/`), `commands.ts` has one entry per engine comm
 | `team.moveCode` | `{ teamId }` | lobby to ended | Returns `{ code, url }` for moving the team to a new phone (11.3). |
 | `team.link` | `{ teamId, venueTeamId }` | any while a night is open | S-23, the lobby's "Same team": a team that joined under a new name is the earlier venue team (`HostTeam.likely`). Its new venue team is merged into it, and the earlier team takes tonight's name. Refused when that team is already playing tonight, or when this team has played before (merge in the Teams tab instead). |
 | `team.addPaper` | `{ name?, venueTeamId? }` | lobby | H-29: adds a team that answers on paper (6.2b); returns `{ teamId }`. With `venueTeamId` it is that earlier team (S-23), under `name` or else that team's name; refused when that team is already playing tonight. Same name rules and team limit as `team.join`. |
+| `team.accept` | `{ teamId }` | lobby | H-37: lets in a team that is waiting (11.2b). It gets a colour, the display says hello (`team_joined`), and its phone gets the lobby. `not_found` if it isn't waiting; `night_full` if the quiz is full. |
+| `team.decline` | `{ teamId }` | lobby | H-37: turns a waiting team away. Removed like `team.remove`; its phone gets `bye { reason: "declined" }`. |
 | `team.joker` | `{ teamId, round }` | lobby, round_intro, leaderboard, halftime | H-29: plays a paper team's joker, with the rules of `joker.play`. Refused for a phone team. |
 | `answer.paper` | `{ questionId, teamId, value \| null }` | as `mark.team` | H-29: what a paper team wrote on a locked question. Marked as a phone's answer would be; a closest question is marked again for every team (host marks kept). `null` clears it back to pending. A ✓ / ✕ without a value is `mark.team`. |
 | `night.newRoomCode` | `{}` | lobby to before ended | New room code and join key, teams kept; returns `{ roomCode }` (11.2a, D1). |
 | **Team** | | | |
-| `team.join` | `{ roomCode, name, joinKey? }` or `{ roomCode, teamKey, joinKey? }` | lobby | Creates the team; returns `{ teamId, token, nightId, team, teamKey? }` (11.1). `team` is the name it plays under; `teamKey` comes only for a new venue team (6.2a). A `teamKey` that is unknown or retired answers `unknown_team`; one already playing tonight answers `team_has_phone`. Room code limits and the join key: 11.2a. |
+| `team.join` | `{ roomCode, name, joinKey? }` or `{ roomCode, teamKey, joinKey? }` | lobby | Creates the team; returns `{ teamId, token, nightId, team, teamKey? }` (11.1). `team` is the name it plays under; `teamKey` comes only for a new venue team (6.2a). With the venue's `joinApproval` on, a team joining by name gets `waiting: true` and waits for the host (11.2b). A `teamKey` that is unknown or retired answers `unknown_team`; one already playing tonight answers `team_has_phone`. Room code limits and the join key: 11.2a. |
 | `team.rejoin` | `{ code }` | lobby to ended | A rejoin code or a move code; returns `{ teamId, token }` (11.2). |
 | `joker.play` | `{ round }` | lobby (round 0), round_intro, leaderboard, halftime | Only on the upcoming round, once per night, when the quiz has the joker on (P-04). |
 | `answer.submit` | `{ questionId, value: AnswerValue }` | asking, sudden_death | Accepted only if the question is open and server time is before `locksAt` (S-04). |
@@ -878,7 +893,7 @@ export type ServerMsg =
   | { t: "ack"; id: number; ok: false; error: { code: ErrorCode; message: string } }
   | { t: "pong"; c: number; s: number }                        // s: server time
   | { t: "paired"; token: string }                             // display only: it was paired (12.6); keep the token, send it in every hello
-  | { t: "bye"; reason: "moved" | "removed" | "night_closed" | "signed_out" | "protocol" };
+  | { t: "bye"; reason: "moved" | "removed" | "declined" | "night_closed" | "signed_out" | "protocol" };   // declined: H-37
 
 export type CommandName =
   | "night.open" | "night.update" | "night.close" | "quiz.start" | "quiz.end"
@@ -889,6 +904,7 @@ export type CommandName =
   | "sd.start" | "sd.ask" | "sd.reveal" | "final.show"
   | "team.rename" | "team.remove" | "team.moveCode" | "team.link" | "night.newRoomCode"   // newRoomCode: 11.2a (D1); team.link: S-23
   | "team.addPaper" | "team.joker" | "answer.paper"                                         // H-29 paper teams (6.2b)
+  | "team.accept" | "team.decline"                                                         // H-37 host approval (11.2b)
   | "display.pair" | "display.unpair" | "display.unpairAll"    // host only (12.6)
   | "team.join" | "team.rejoin" | "joker.play" | "answer.submit";
 
@@ -1038,6 +1054,7 @@ export interface TeamSelf {
   jokerRound: number | null;
   jokerAvailable: boolean;                   // joker on, not used, and the upcoming round can take it
   inSuddenDeath: boolean;
+  waiting?: true;                  // H-37: waiting for the host; the view is the unbound one plus self, rejoinCode "" (11.2b)
 }
 export interface TeamAnswer { questionId: string; value: AnswerValue; receivedAt: number; counted: boolean }
 
@@ -1090,6 +1107,8 @@ export interface HostView extends Common {
   lines: Lines;                              // what the display is showing, for the host's reference
   displays?: { paired: number; connected: number; waiting: number; list?: { id: string; pairedAt: number; lastSeenAt: number; connected: boolean; ip: string | null }[]; bySession?: number }; // display pairing (12.6)
   joinPausedUntil?: number;        // SA-01: typed room codes paused until this server time (11.2a)
+  waiting?: HostTeam[];            // H-37: teams waiting for the host to let them in (11.2b)
+  joinApproval?: boolean;          // H-37: venue joinApproval is on
 }
 ```
 
@@ -1139,6 +1158,16 @@ The engine builds the views after each change and sends: the display view once a
 - While typed joins are paused, `HostView.joinPausedUntil` (server time) is set, the console says "Someone is guessing the room code" and the server logs a line.
 - **New room code:** `night.newRoomCode` (host, any phase but `ended`) makes a new room code and join key, keeps every team, and clears the limits. The console offers it as "New room code" under the room code, with a confirm step. Phones still on the join page need the new code.
 - The checks run before the engine's change wrapper (SA-04): a refused join never copies or writes the night.
+
+### 11.2b Host approval (H-37, Cas 2026-11-29)
+
+- Off by default. With `venue.json` `joinApproval` on, `team.join` by name makes a **waiting** team (6.2c) and answers `{ ..., waiting: true }`. The phone keeps its token as usual, so a reload or a reconnect binds it again and it is still waiting: it is never asked twice.
+- A waiting phone's `TeamView` is the unbound view (SA-07: no room code, join key, quiz title, prizes or team names) plus `self` with its own id, name and colour, `rejoinCode: ""` and `waiting: true`. It can't play a joker or answer. The phone shows "Waiting for the host to let you in".
+- `HostView.waiting` lists waiting teams (oldest first, with the S-23 `likely` hint) and `HostView.joinApproval` says whether the setting is on. The lobby shows a "Waiting to join" card at the top with Let in (`team.accept`) and Turn away (`team.decline`). The host can also rename or remove a waiting team.
+- Straight in, even with the setting on: a phone joining with its **team key** (it played here before, S-23) while `regularsStraightIn` is on (the default; Cas asked for it to be a setting, 2026-11-29), paper teams (the host adds them), and phones rejoining or moving (11.2, 11.3). With `regularsStraightIn` off, a returning team waits too, and the card shows its "Back again" record.
+- Teams still waiting at Quiz Start are declined (`bye { reason: "declined" }`). A declined phone forgets its token and, if it was the one it got from this join, its team key, and shows "The host didn't let your team in".
+- Turning the setting off does not let waiting teams in; they stay on the card for the host.
+- Security log lines: `team_waiting`, `team_accepted`, `team_declined`.
 
 ### 11.3 The host moves a team (H-06)
 

@@ -10,7 +10,7 @@ const local = { bye: null, joinMode: "join" as const, moving: false };
 
 describe("screenOf: every team fixture has a screen", () => {
   const expected: Record<string, string> = {
-    idle: "no-night", "lobby-join": "join", lobby: "lobby", round_intro: "round-intro", asking: "asking",
+    idle: "no-night", "lobby-join": "join", "lobby-waiting": "let-in", lobby: "lobby", round_intro: "round-intro", asking: "asking",
     "asking-round": "asking", "asking-locked": "asking", marking: "waiting", reveal: "waiting",
     leaderboard: "score", "leaderboard-30": "score", halftime: "halftime", sudden_death: "deadlock-in",
     "sudden_death-watching": "deadlock-watch", ended: "end",
@@ -25,6 +25,7 @@ describe("screenOf: every team fixture has a screen", () => {
   test("page state wins: moved, removed, moving, rejoin form, no view yet", () => {
     expect(L.screenOf(fx("asking"), { ...local, bye: "moved" })).toBe("moved");
     expect(L.screenOf(fx("asking"), { ...local, bye: "removed" })).toBe("removed");
+    expect(L.screenOf(fx("lobby-waiting"), { ...local, bye: "declined" })).toBe("declined");
     expect(L.screenOf(fx("lobby-join"), { ...local, moving: true })).toBe("moving");
     expect(L.screenOf(fx("lobby-join"), { ...local, joinMode: "rejoin" })).toBe("rejoin");
     expect(L.screenOf(null, local)).toBe("connecting");

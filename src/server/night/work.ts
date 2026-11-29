@@ -30,7 +30,7 @@ export interface ChangeEvent {
   /** Only the host view changed (team presence). */
   hostOnly?: boolean;
 }
-export interface Bye { teamId: string; reason: "moved" | "removed" | "night_closed"; keepConn?: number }
+export interface Bye { teamId: string; reason: "moved" | "removed" | "declined" | "night_closed"; keepConn?: number }
 
 export const MESSAGES: Partial<Record<ErrorCode, string>> = {
   not_allowed: "This screen cannot do that.",
@@ -83,7 +83,10 @@ export interface NightReader {
   readonly roster: Roster;
   now(): number;
   venue(): VenueInfo;
+  /** Tonight's teams: not removed and not waiting to be let in (H-37). */
   teams(): TeamRec[];
+  /** H-37: teams that joined by phone and wait for the host to let them in. */
+  waitingTeams(): TeamRec[];
   answer(teamId: string, questionId: string): AnswerRec | undefined;
   roundQuestions(r?: number): QuizFile["rounds"][number]["questions"];
   isLastRound(r?: number): boolean;

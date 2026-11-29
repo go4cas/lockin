@@ -330,7 +330,7 @@ Fixes for REVIEW.md findings 4 and 5, and the flaky e2e test from PR #18. Cas ch
 - **Contract changes, agreed with Cas through the pairing choice:** `ServerMsg` gains `paired { token }`, `CommandName` gains `display.pair` and `display.unpairAll` (host only; not in `HostView.can`), `DisplayView.pairing?` and `HostView.displays?` (both optional, so fixtures are unchanged). Pairings live in `<dataDir>/displays.json` (hashes, mode 0600), not a new SQLite table, matching `auth.json`. `displays.json` is in `.gitignore`.
 - **Tests that connect a display now pair it** by sending the host cookie (driver and protocol tests). `tests/e2e/browser-night.ts` pairs through the real UI: it reads the code off the TV page and types it into the console.
 - **Flaky test (PR #18):** `tests/e2e/night.test.ts` read the phone's view straight after the host's ack. It now waits for the phone's view (`waitFor`) at the three places that did that.
-- **Not covered:** someone in the pub can still pass the room code on before Quiz Start. The host can remove strange teams in the lobby. A host approve step would close that too (Later, if it is ever a problem).
+- **Not covered:** someone in the pub can still pass the room code on before Quiz Start. The host can remove strange teams in the lobby. A host approve step would close that too (Later, if it is ever a problem). **Built 2026-11-29 as H-37, see "Host approval" below.**
 
 ## Code review pre-pilot bug fixes: findings (2026-11-24)
 
@@ -622,6 +622,19 @@ Cas picked three console items: change the password in the console, a "display c
 - **Which sessions end (decided while building):** every other session, not this one. Deleting all sessions would also unpair a display opened from this laptop (D5) in the middle of a night. Other consoles get `bye signed_out` at once (through `Auth.onSessionsDeleted`, as with sign-out). The session is kept rather than rotated: the request proved the password, and rotating would unpair the session's display. Displays paired by code are not touched.
 - **Schema:** no new data. `auth.json` keeps `{ passwordHash, setAt }`; `setAt` is shown on the page as "Last set …" (`GET /api/auth/password`). TECH-SPEC 9.2, 12.1, 12.2, 12.6 and the security log events, REQUIREMENTS S-03 and the RUN-SHEET are updated.
 - **Checks:** `tests/server/password-change.test.ts` (session needed, wrong current password and the limit, rules, other sessions and their sockets signed out while this one carries on, old password refused, Origin check, page gate), `displayStatus` in `tests/host-run/logic.test.ts`, and `tests/e2e/console-controls-browser.ts` in `tools/browser/checks.ts` (pill in the lobby and mid-quiz, warning when every display closes, Unpair from the dialog mid-quiz, password change in a real browser with a second signed-in browser sent to the login page).
+
+## Host approval (2026-11-29)
+
+- **Asked by Cas (2026-11-29): "Host approval - let's implement".** H-37, MVP. Closes the gap noted under the pairing fixes: a room code passed on outside the pub.
+- **A venue setting, off by default** (`venue.json` `joinApproval`, set on Venue settings, Teams: "Ask me before a new team joins"). It applies from the next join, not only to new nights.
+- **How it works:** a new team's phone joins as usual but waits ("Waiting for the host to let you in"). The lobby shows a "Waiting to join" card at the top with Let in and Turn away. Teams still waiting at Quiz Start are turned away. A turned-away phone shows "The host didn't let your team in" and forgets its token and the team key it got.
+- **Never asked twice:** the waiting phone has its token, so a reload, a reconnect or a server restart finds it still waiting, and once in it reconnects like any team. Rejoin and move codes are never asked about.
+- **Returning teams, a setting (Cas, 2026-11-29):** "Teams that played here before come straight in" (`regularsStraightIn`, on by default) under the main switch. On: a phone joining with its team key ("Playing as X again?", S-23) skips the wait. Off: it waits like a new team, and the card shows its "Back again" record. Paper teams are added by the host, so they always come straight in.
+- **Privacy:** a waiting phone gets the unbound view (SA-07) plus its own name. It sees no room code, team names, prizes or rejoin code until it is let in, and it can't play a joker.
+- **Mid-night joins:** none to approve. Joining closes at Quiz Start as before (`joining_closed`).
+- **Details:** waiting teams hold their name and count toward the team limit. The host can rename or remove a waiting team. Turning the setting off leaves teams already waiting on the card. The display never shows a waiting team and says hello only when it is let in.
+- **Schema:** `teams.waiting` (migration 004, TECH-SPEC 6.2c). New host commands `team.accept`, `team.decline`; bye reason `declined`; `HostView.waiting`, `HostView.joinApproval`, `TeamSelf.waiting` (TECH-SPEC 7.2, 10.3, 11.2b). Security log: `team_waiting`, `team_accepted`, `team_declined`.
+- **Checks:** `tests/night/approval.test.ts` (engine), `tests/server/db.test.ts` (migration), `tests/night/command-matrix.test.ts` (guards, fixtures rewritten for the two lobby commands), `tests/phone/logic.test.ts` with the new `team/lobby-waiting` fixture, `tests/e2e/approval-browser.ts` (real browser, in `tools/browser/checks.ts`).
 
 ## Quiz dates and last run (2026-11-29)
 

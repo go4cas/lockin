@@ -176,6 +176,8 @@ export interface VenueFile {
     seconds: number;                           // 5..120, default 15; used in timer mode
   };
   quizDefaults: QuizDefaults;                  // what a new quiz starts with (UI-33); missing = the built-in defaults
+  joinApproval: boolean;                       // H-37: a team joining by phone waits until the host lets it in; default false
+  regularsStraightIn: boolean;                 // H-37: with joinApproval on, a phone joining with its team key (played here before) skips the wait; default true
 }
 /** A new quiz's shape and settings, set in Venue settings (UI-33). Existing quizzes keep their own. */
 export interface QuizDefaults {
@@ -228,7 +230,7 @@ export function defaultQuizDefaults(): QuizDefaults {
 }
 
 export function defaultVenue(): VenueFile {
-  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults() };
+  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -800,6 +802,15 @@ export function validateVenue(json: unknown): Validated<VenueFile> {
       const h = v.quizDefaults.settings.halftimeAfterRound;
       if (typeof h === "number" && h >= v.quizDefaults.rounds) add("quizDefaults.settings.halftimeAfterRound", `Halftime is set after round ${h}, but a new quiz starts with ${v.quizDefaults.rounds} rounds.`);
     }
+  }
+
+  if (json.joinApproval !== undefined) {
+    if (typeof json.joinApproval === "boolean") v.joinApproval = json.joinApproval;
+    else add("joinApproval", "Letting teams in must be on or off.");
+  }
+  if (json.regularsStraightIn !== undefined) {
+    if (typeof json.regularsStraightIn === "boolean") v.regularsStraightIn = json.regularsStraightIn;
+    else add("regularsStraightIn", "Letting returning teams straight in must be on or off.");
   }
 
   return problems.length > 0 ? { ok: false, problems } : { ok: true, value: v };
