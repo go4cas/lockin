@@ -4,8 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   acceptedList, agoText, answerValueText, can, displayStatus, pairedDisplayLine, cleanPrizes, clockText, displayNow, endAction, ordinal, pickMarkingQuestion,
-  HIDE_ANSWERS_KEY, moveMark, plannedFromInput, primaryAction, sortGroups, steps, timerLeft, topTitle,
-} from "../../public/host/run/logic.js";
+  HIDE_ANSWERS_KEY, moveMark, plannedFromInput, primaryAction, sortGroups, steps, timerLeft, topTitle, pickOpenQuiz } from "../../public/host/run/logic.js";
 import { COMMAND_NAMES, PHASES, type CommandName, type HostView } from "../../src/shared/protocol.ts";
 import { NOW, textGroups, timer } from "../fixtures/views/_data.ts";
 import { loadFixtures } from "../fixtures/views/index.ts";
@@ -279,5 +278,21 @@ describe("displayStatus (display connected pill)", () => {
     expect(displayStatus({ night: {}, displays: { connected: 0 } })).toEqual({ connected: 0, text: "No display connected", tone: "warn" });
     expect(displayStatus({ night: {}, displays: { connected: 1 } })).toEqual({ connected: 1, text: "Display connected", tone: "ok" });
     expect(displayStatus({ night: {}, displays: { connected: 3 } })).toEqual({ connected: 3, text: "3 displays connected", tone: "ok" });
+  });
+});
+
+describe("pickOpenQuiz (quiz dates, Cas 2026-11-29)", () => {
+  const qs = [
+    { id: "a", ready: true, date: null },
+    { id: "b", ready: false, date: "2026-11-29" },
+    { id: "c", ready: true, date: "2026-11-29" },
+    { id: "d", ready: true, date: "2026-12-05" },
+  ];
+  test("the Library's ?quiz= wins, then a ready quiz planned for today, then the first ready one", () => {
+    expect(pickOpenQuiz(qs, "d", "2026-11-29")).toBe("d");
+    expect(pickOpenQuiz(qs, null, "2026-11-29")).toBe("c");
+    expect(pickOpenQuiz(qs, "b", "2026-11-29")).toBe("c");
+    expect(pickOpenQuiz(qs, null, "2026-11-30")).toBe("a");
+    expect(pickOpenQuiz([{ id: "x", ready: false }], null, "2026-11-29")).toBe("");
   });
 });

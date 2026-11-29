@@ -8,6 +8,8 @@
 // - The Any date / Upcoming / Past filter: Upcoming is today or later, soonest first; Past is a
 //   gone date, or no date but run before, most recent first. It works with the ready filter.
 // - At phone width the date and last run sit under the title instead of in their own columns.
+// - Run night, Open a night: today's quiz is picked first and each quiz shows its date; picking
+//   a quiz planned for another day says so.
 
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -141,6 +143,21 @@ async function main() {
     await lib.click('.lib-none button');
     const all = (await rows()).length;
     check(none && all === 5, `Past + Needs work shows "No quizzes match" (${none}); Show all brings back all 5 (${all})`);
+
+    // Run night, Open a night
+    const run = await ctx.newPage();
+    watch("run night", run);
+    await run.goto(`${PUBLIC}/host/run`);
+    await run.waitForFunction(() => !!document.querySelector(".quiz-pick .q-title")?.textContent, null, { timeout: 5000 });
+    const picked = await run.evaluate(() => document.querySelector(".quiz-opt.on .q-title")?.textContent?.trim() ?? "");
+    const tonightLine = await run.evaluate(() => [...document.querySelectorAll(".quiz-opt")].find((l) => l.querySelector(".q-title")?.textContent?.trim() === "Tonight")?.querySelector(".muted.s")?.textContent ?? "");
+    const noteBefore = await run.locator(".date-note").isHidden();
+    await run.click('.quiz-opt:has-text("Next Week")');
+    const note = await run.locator(".date-note").textContent();
+    await run.screenshot({ path: join(OUT, "06-open-night.png") });
+    check(picked === "Tonight" && /· Today$/.test(tonightLine) && noteBefore, `Open a night picks today's quiz ("${picked}", "${tonightLine}", no note: ${noteBefore})`);
+    check(/planned for .+, not today/.test(note ?? ""), `picking another day's quiz says so: "${note}"`);
+    await run.close();
 
     // Phone width: the columns fold into the line under the title.
     await lib.setViewportSize({ width: 390, height: 844 });
