@@ -161,3 +161,19 @@
   .teams-list th:nth-child(4), .teams-list td:nth-child(4) { display: none; }
   .teams-list .row-actions { white-space: normal; }
 }
+
+/* Themes tab (H-22): saved themes, one row each */
+.themes-tab .card { max-width: 900px; margin-bottom: 0; }
+.theme-list { display: flex; flex-direction: column; }
+.theme-row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.theme-row:last-child { border-bottom: 0; }
+.theme-thumb { width: 48px; height: 48px; flex: none; border-radius: var(--radius-m); background: var(--smoke); box-shadow: inset 0 -4px 0 var(--thumb), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; padding: 8px 8px 12px; }
+.theme-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.theme-thumb .logo-mark { font-size: 26px; color: var(--bone); }
+.theme-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.theme-name .hint { flex-basis: 100%; margin: 0; }
+.theme-row .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+@media (max-width: 640px) {
+  .theme-row { flex-wrap: wrap; }
+  .theme-row .row-actions { flex-basis: 100%; justify-content: flex-start; }
+}

@@ -10,6 +10,8 @@ import type { CopyPicker, Rules } from "../shared/rules-api.ts";
 import type { Clock } from "./auth.ts";
 import { createCopyPicker, mergePools, poolsFromCopyFile, type Pools } from "./branding/copy.ts";
 import { BrandingStore } from "./branding/store.ts";
+import { ThemeLibrary } from "./branding/themes.ts";
+import pkg from "../../package.json" with { type: "json" };
 import { DisplayPairing } from "./display/pairing.ts";
 import { QuizStore } from "./quizzes/store.ts";
 import { rules as defaultRules } from "./rules/index.ts";
@@ -31,6 +33,8 @@ export interface Services {
   readonly copyPicker: CopyPicker;
   /** B4: theme and venue files (TECH-SPEC 5.3, 5.4). */
   readonly branding: BrandingStore;
+  /** H-22: saved themes, the switcher, theme export and import (theme/saved/). */
+  readonly themes: ThemeLibrary;
   /** B3: the quiz library (TECH-SPEC 5.2). */
   readonly quizStore: QuizStore;
   /** Display pairing (REVIEW finding 4, D2, SA-11). */
@@ -80,6 +84,7 @@ export function createServices(deps: ServiceDeps, overrides: ServiceOverrides = 
     rules: overrides.rules ?? defaultRules,
     copyPicker,
     branding,
+    themes: new ThemeLibrary(deps.dataDir, branding, pkg.version, deps.log),
     quizStore,
     displayPairing: new DisplayPairing(deps.dataDir, deps.clock, deps.log),
   };
