@@ -7,6 +7,7 @@ import { closeDialog, enabled, getJson, openDialog, page, send, serverNow, ui } 
 import { lobbyTeams } from "./teams.js";
 import { dialogFrame, pool } from "./ui.js";
 import { pairCard } from "./pairing.js";
+import { paperEnter } from "./paper.js";
 
 /** @typedef {{ id: string, title: string, rounds: number, questions: number, updatedAt: number, ready: boolean, problems: { path: string, message: string }[] }} QuizRow */
 
@@ -175,6 +176,7 @@ export function openDisplay() {
 /** Each time the console comes to the lobby. */
 export function lobbyEnter() {
   loadServer();
+  paperEnter();
   ui.planned = "";
   ui.plannedDirty = false;
 }

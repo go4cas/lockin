@@ -251,3 +251,41 @@ td.move.up { color: var(--venue); }
 .clip-state.playing { color: var(--venue); }
 .clip-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .clip-meta { display: none; }
+
+/* Paper teams (H-29): adding one in the lobby, and their rows while marking. */
+.paper-add { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.paper-add .row { flex-wrap: wrap; }
+.paper-add .input { flex: 1 1 200px; min-width: 0; }
+.paper-add p[hidden] { display: none; }
+.paper-marks { margin-top: 16px; }
+.paper-marks[hidden], .paper-value[hidden] { display: none; }
+.group.paper .a { font-family: inherit; font-size: inherit; }
+.paper-value .input { width: 9em; }
+.tstatus.paper { color: var(--fog); }
+.tstatus.paper i { background: var(--fog); border-radius: 2px; }
+
+/* Printable answer sheets (H-29): only the sheets print, one per page, black on white. */
+.print-sheets { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  body.printing-sheets { background: #fff !important; color: #000 !important; }
+  body.printing-sheets > *:not(.print-sheets) { display: none !important; }
+  body.printing-sheets .print-sheets { display: block; font-family: var(--font-body, sans-serif); color: #000; }
+  .print-sheets .sheet { break-after: page; page-break-after: always; }
+  .print-sheets .sheet:last-child { break-after: auto; page-break-after: auto; }
+  .print-sheets .sheet-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px solid #000; padding-bottom: 4px; }
+  .print-sheets .sheet-venue { font-size: 18pt; font-weight: 700; margin: 0; }
+  .print-sheets .sheet-quiz { font-size: 10pt; margin: 0; }
+  .print-sheets .sheet-team, .print-sheets .sheet-joker { display: flex; align-items: flex-end; gap: 8px; margin: 10px 0 0; font-size: 12pt; }
+  .print-sheets .sheet-label { font-weight: 700; white-space: nowrap; }
+  .print-sheets .sheet-name { flex: 1; border-bottom: 1px solid #000; min-height: 1.4em; font-size: 16pt; }
+  .print-sheets .sheet-box { width: 3em; border-bottom: 1px solid #000; min-height: 1.4em; }
+  .print-sheets .sheet-rounds { columns: 2; column-gap: 10mm; margin-top: 8px; }
+  .print-sheets .sheet-round { break-inside: avoid; page-break-inside: avoid; margin-bottom: 8px; }
+  .print-sheets h2 { font-size: 11pt; margin: 6px 0 2px; }
+  .print-sheets .sheet-lines { list-style: none; margin: 0; padding: 0; }
+  .print-sheets .sheet-lines li { display: flex; align-items: flex-end; gap: 6px; height: 8mm; font-size: 10pt; }
+  .print-sheets .sheet-lines .n { width: 1.6em; text-align: right; }
+  .print-sheets .sheet-lines .line { flex: 1; border-bottom: 1px solid #999; }
+  .print-sheets .sheet-tie h2 { font-weight: 400; font-style: italic; }
+}

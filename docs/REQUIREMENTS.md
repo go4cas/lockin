@@ -87,6 +87,7 @@ Fixed in `v1.0.0` (no setting): 1 point per question, no negative marking, speed
 | H-16 | Venue branding | MVP |
 | H-17 | Pre-quiz holding page settings | MVP |
 | H-21 | Hall of fame | MVP |
+| H-22 | Themes: save several, switch, export and import | MVP |
 | T-01 | Open the display | MVP |
 | T-02 | Lobby | MVP |
 | T-03 | Question | MVP |
@@ -450,6 +451,33 @@ Done when:
 - Without venue branding, Lock-In's default theme is used.
 - Theme choices that fail the readability rules in Design (contrast, size) show a warning, but are allowed.
 
+#### H-29 Paper mode (MVP · B, C)
+
+Built for the pilot at Cas's request on 2026-11-29 (moved from Later).
+
+As a host, I want teams without a phone to play on paper, so that nobody is left out and a night can mix phone and paper teams.
+
+Done when:
+- Paper is per team: one night can mix phone teams and paper teams, and a night of only paper teams runs too.
+- The host adds a paper team by name in the lobby (Run night, Teams). A name that an earlier team played under is offered, and picking it links the team (S-23), so its nights and wins carry on. Otherwise the lobby's "Same team" hint works as for phones.
+- While marking, each locked question lists the paper teams ("On paper") with ✓ Right and ✕ Wrong. For a closest question the host types in the number or date the team wrote, and the closest marking runs again for every team. A paper team waits for the host at the lock (pending, not wrong), so the reveal waits until it is marked.
+- The display's question, reveals and leaderboards are unchanged; paper teams are in the leaderboard. "Answered" counts and the "everyone's in" line count phones only.
+- The host plays a paper team's joker from its team tools. A paper team has no phone: no rejoin, no move to a new phone, never "offline".
+- The lobby prints answer sheets (Cas, 2026-11-29): one page per paper team with its name filled in, plus blank sheets; each lists the rounds with a numbered line per question, a joker box when the quiz has the joker, and three tie-breaker lines.
+
+#### H-22 Themes: switcher, export and import (MVP · N9)
+
+Moved from Launch to MVP by Cas on 2026-11-29, with a theme switcher. Anyone with the console login can use it (Cas, 2026-11-29): one server is one venue.
+
+As a venue, I want to keep more than one look (say "Regular" and "Christmas") and switch between them, and move a theme to another Lock-In as one file, so that a seasonal look takes one tap and a theme is never lost.
+
+Done when:
+- Venue settings has a Themes tab listing the saved themes, each with its name, colour and logo, and which one is in use.
+- The host can name the theme in use (which saves it), save a copy of it under a new name, rename and delete saved themes (not the one in use), and use another one. Branding edits the theme in use, and its saved copy follows every save, so switching never loses a change. A theme in use with no name (an install from before themes) must be named before switching away.
+- Using a theme changes the display, phones and console from the next screen they show, like a Branding save.
+- Export downloads one file with the theme and the pictures it names. It holds no password, display tokens, venue settings, prizes, quizzes or teams.
+- Import adds the file as a saved theme (a taken name gets " (2)"), without using it. The file is checked like an upload: the theme by the theme rules, each picture by its first bytes, type and size, and the whole file is at most 12 MB. A plain `theme.json` with no pictures imports too.
+
 #### H-21 Hall of fame (MVP · B, N5, C)
 
 Moved from Launch to MVP by Cas on 2026-11-29, with returning teams (S-23). The league (H-20) stays Launch.
@@ -468,14 +496,14 @@ Done when:
 |---|---|---|---|
 | H-20 | League: weekly standings across nights | Launch | B, N5 |
 | H-21 | Hall of fame (moved to MVP 2026-11-29, see above) | MVP | B, N5 |
-| H-22 | Theme export and import | Launch | N9 |
+| H-22 | Theme export and import, with a theme switcher (moved to MVP 2026-11-29, see above) | MVP | N9 |
 | H-23 | Edit copy pools in Venue settings. Moved from Launch to a later release (Cas, 2026-11-29) | Later | N9, R, C |
 | H-24 | Sound clips in questions (music rounds), with a "this round needs sound in the room" message in the builder | MVP (moved from Launch by Cas, 2026-11-29: built before 1.0; plays on the display only, host starts it) | B, N3, C |
 | H-25 | Video clips in questions, with the same sound message | MVP (moved from Launch by Cas, 2026-11-29) | N3, C |
 | H-26 | Picture revealed bit by bit | Later | B |
 | H-27 | Wager rounds | Later | B |
 | H-28 | Bonus questions worth more than 1 point | Later | N7 |
-| H-29 | Paper mode: type in scores from paper sheets | Later | B |
+| H-29 | Paper mode: teams answer on paper sheets, the host adds them and marks them in the console (moved to MVP 2026-11-29, see below) | MVP | B, C |
 | H-30 | Import questions from the Open Trivia DB or other formats | Later | B, N6 |
 | H-31 | Grammar check in the builder | Later | N6, R |
 | H-32 | AI question generator, the QM reviews every question; optional, needs internet and an API key kept out of the repo | Launch | B, N6, C |
@@ -554,7 +582,7 @@ As a room, I want the standings after every round, so that the race stays exciti
 Done when:
 - The display shows every team's position, name, colour, total and that round's score, with a joker mark on teams whose joker was this round.
 - Positions are revealed from the bottom up.
-- It shows a `lead_change`, `big_climb` or `close_race` line when that applies (one line per leaderboard).
+- It shows one commentary line when a moment applies (T-23: lead change, close race, runaway leader, big climb and the rest in `docs/COPY.md`).
 - Up to 20 teams fit on one screen and are readable from the back of the room; 21 to 30 teams still show, by paging or a smaller size.
 
 ### T-07 Halftime (MVP · B)
@@ -604,7 +632,7 @@ Done when:
 | T-20 | League table screen (the hall of fame panel on the holding page is MVP, H-21) | Launch | B, N5 |
 | T-21 | Sound and video playback on the display (with H-24, H-25) | MVP (moved from Launch by Cas, 2026-11-29) | B, N3, C |
 | T-22 | Interaction on the display (remote control input) | Won't | N3 |
-| T-23 | Leaderboard commentary from rules, no AI: the server spots moments on the leaderboard (a runaway leader, two teams neck and neck, a team climbing fast, last place, and similar) and each moment shows a random line from its own pool in `assets/copy.en.json`, like S-10. Works offline. Shown on the display; whether phones show it too is still open (Cas, 2026-11-29) | Launch | C |
+| T-23 | Leaderboard commentary from rules, no AI: the server spots moments on the leaderboard (a runaway leader, two teams neck and neck, a team climbing fast, last place, and similar) and each moment shows a random line from its own pool in `assets/copy.en.json`, like S-10. Works offline. Shown on the display only, never on phones (Cas, 2026-11-29). Moments and pools: `docs/COPY.md` | Launch | C |
 | T-24 | AI leaderboard commentary: AI writes fresh lines for the T-23 moments using the real team names and scores. The host can switch it off; lines are moderated so nothing rude reaches the pub screen, and the T-23 pools are the fallback. Same conditions as H-32 and H-33 (optional, needs internet and an API key kept out of the repo) (Cas, 2026-11-29) | Launch | C |
 
 ---

@@ -6,6 +6,7 @@ import { PRIZE_IMAGE, type Prize } from "../../shared/formats.ts";
 import { pickClipLine } from "./clip.ts";
 import { randomCode } from "../auth.ts";
 import type { CommandResult } from "../ws.ts";
+import { leaderboardMoments } from "./commentary.ts";
 import { halftimeRound, joinNames, timerSecondsOf } from "./quiz.ts";
 import { idleTimer, initialState } from "./state.ts";
 import { JOIN_KEY_LENGTH, linkUnlinked, randomId, roomCode } from "./teams.ts";
@@ -192,25 +193,23 @@ function showLeaderboard(w: Work): void {
   const r = w.s.round;
   const after = w.read.standingsRows(r, false);
   const before = r > 0 ? w.read.standingsRows(r - 1, false) : null;
-  const key = w.rules.leaderboardLine(before, after);
-  if (!key) return;
+  // T-23: the first moment that has a line wins. A moment whose pool is missing, or whose lines
+  // are all skipped (a {n} below 2), gives way to the next one. No moment: no line, so last
+  // round's line never lingers on this leaderboard.
   const name = (id: string) => w.m.teams.get(id)?.name ?? "";
-  const leaders = after.filter((x) => x.position === 1).map((x) => name(x.teamId));
-  let vars: Vars = {};
-  if (key === "lead_change" || key === "tie_breaker") vars = { team: joinNames(leaders) };
-  if (key === "big_climb" && before) {
-    let best: { team: string; n: number } | null = null;
-    for (const row of after) {
-      const prev = before.find((b) => b.teamId === row.teamId);
-      if (!prev) continue;
-      const climb = prev.position - row.position;
-      if (!best || climb > best.n) best = { team: name(row.teamId), n: climb };
+  const moments = leaderboardMoments({ before, after, round: r, roundCount: w.quiz.rounds.length, previous: w.s.leaderboardMoment?.key ?? null });
+  for (const m of moments) {
+    const vars: Vars = { team: joinNames(m.teamIds.map(name)) };
+    if (m.n !== undefined) vars.n = m.n;
+    const line = w.pick(m.key, vars);
+    if (line) {
+      w.s.lines.leaderboard = line;
+      w.s.leaderboardMoment = m;
+      return;
     }
-    if (best) vars = { team: best.team, n: best.n };
   }
-  // Several joint leaders: lead_change lines are singular ("{team} takes the top spot"), so a
-  // shared lead uses lines written for a list of names (UI-09), as winner_shared does.
-  w.setLine("leaderboard", key === "lead_change" && leaders.length > 1 ? "lead_change_shared" : key, vars);
+  w.s.lines.leaderboard = null;
+  w.s.leaderboardMoment = null;
 }
 
 export function roundNext(w: Work): CommandResult {

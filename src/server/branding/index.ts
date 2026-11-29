@@ -7,9 +7,10 @@
 
 import type { App } from "../app.ts";
 import { COUNTDOWN_STYLES, validateTheme } from "../../shared/formats.ts";
-import { UPLOAD_CSP, errorResponse, json, BodyTooLarge, readFormBody, readJsonBody } from "../http.ts";
+import { UPLOAD_CSP, errorResponse, json, BodyTooLarge, readBodyBytes, readFormBody, readJsonBody } from "../http.ts";
 import { ASSET_KINDS, ASSET_RULES, type AssetKind } from "./assets.ts";
 import { themeCss } from "./theme-css.ts";
+import { IMPORT_MAX_BYTES, type LibraryResult } from "./themes.ts";
 
 export { BrandingStore } from "./store.ts";
 
@@ -98,6 +99,46 @@ export function register(app: App): void {
     const v = store.saveVenue(body);
     if (!v.ok) return problemsResponse(v.problems);
     return json(v.value);
+  }, { host: true });
+
+  // --- saved themes, switcher, export and import (H-22) ---------------------
+
+  const themes = app.services.themes;
+  const answer = <T>(r: LibraryResult<T>): Response => r.ok
+    ? json(r.value)
+    : Response.json({ error: { code: r.code, message: r.message, ...(r.problems ? { problems: r.problems } : {}) } }, { status: r.status });
+  const labelOf = async (req: Request): Promise<unknown> => (await readJsonBody(req))?.label;
+  const download = (r: ReturnType<typeof themes.exportFile>): Response => {
+    if (!r.ok) return answer(r);
+    return new Response(JSON.stringify(r.value.file, null, 2) + "\n", {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${r.value.filename}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  };
+
+  app.route("GET", "/api/themes", () => json(themes.list()), { host: true });
+  app.route("POST", "/api/themes", async (req) => answer(themes.copyInUse(await labelOf(req))), { host: true });
+  app.route("POST", "/api/theme/name", async (req) => answer(themes.nameInUse(await labelOf(req))), { host: true });
+  app.route("GET", "/api/theme/export", () => download(themes.exportFile(null)), { host: true });
+  app.route("PUT", "/api/themes/:slug/name", async (req, ctx) => answer(themes.rename(ctx.params.slug ?? "", await labelOf(req))), { host: true });
+  app.route("POST", "/api/themes/:slug/use", (_req, ctx) => answer(themes.use(ctx.params.slug ?? "")), { host: true });
+  app.route("DELETE", "/api/themes/:slug", (_req, ctx) => answer(themes.remove(ctx.params.slug ?? "")), { host: true });
+  app.route("GET", "/api/themes/:slug/export", (_req, ctx) => download(themes.exportFile(ctx.params.slug ?? "")), { host: true });
+
+  // The file's text is the body. ?name= is the file's name, used when the theme has no label.
+  app.route("POST", "/api/themes/import", async (req, ctx) => {
+    let bytes: Uint8Array;
+    try {
+      bytes = await readBodyBytes(req, IMPORT_MAX_BYTES);
+    } catch (e) {
+      if (!(e instanceof BodyTooLarge)) throw e;
+      return errorResponse(413, "too_big", "That theme file is too big. A theme file is at most 12 MB.");
+    }
+    const name = (ctx.url.searchParams.get("name") ?? "").replace(/\.json$/i, "").replace(/\.lockin-theme$/i, "").replace(/[-_]+/g, " ").trim();
+    return answer(themes.importFile(bytes, name || undefined));
   }, { host: true });
 
   // Live preview (H-16): the CSS for an unsaved theme, scoped to the preview so it never restyles the console.

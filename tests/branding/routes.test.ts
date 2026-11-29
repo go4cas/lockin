@@ -76,7 +76,7 @@ describe("theme", () => {
     expect(body.theme.colours.accent).toBe("#d9a441");
 
     const file = readFileSync(join(s.dataDir, "theme", "theme.json"), "utf8");
-    expect(Object.keys(JSON.parse(file))).toEqual(["format", "name", "logo", "colours", "countdown", "displayBackground", "copy"]);
+    expect(Object.keys(JSON.parse(file))).toEqual(["format", "label", "name", "logo", "colours", "countdown", "displayBackground", "copy"]);
     expect(file.endsWith("\n")).toBe(true);
     expect(existsSync(join(s.dataDir, "theme", "theme.json.tmp"))).toBe(false);
 

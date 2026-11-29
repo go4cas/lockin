@@ -71,7 +71,7 @@ export function blocked(r: GuardReader, name: EngineCommand): ErrorCode | null {
     case "clip.pause": return s.clip?.state === "playing" && clipQuestionOnScreen(r) === s.clip.questionId ? null : "wrong_phase";
     case "round.finish":
       return p === "asking" && s.shown === qs.length && qs.every((q) => s.questions[q.id]?.status === "locked") ? null : "wrong_phase";
-    case "mark.group": case "mark.team": return MARK_PHASES.has(p) ? null : "wrong_phase";
+    case "mark.group": case "mark.team": case "answer.paper": return MARK_PHASES.has(p) ? null : "wrong_phase";
     case "reveal.start": return p !== "marking" ? "wrong_phase" : r.roundPending() > 0 ? "marks_pending" : null;
     case "reveal.next": return p === "reveal" ? null : "wrong_phase";
     case "leaderboard.show":
@@ -100,7 +100,8 @@ export function blocked(r: GuardReader, name: EngineCommand): ErrorCode | null {
     }
     case "team.remove": return p === "lobby" ? null : "wrong_phase";
     case "team.join": return p === "lobby" ? null : p === "ended" ? "wrong_phase" : "joining_closed";
-    case "joker.play": return JOKER_PHASES.has(p) ? null : "wrong_phase";
+    case "team.addPaper": return p === "lobby" ? null : "wrong_phase";
+    case "team.joker": case "joker.play": return JOKER_PHASES.has(p) ? null : "wrong_phase";
     case "answer.submit": return p === "asking" || p === "sudden_death" ? null : "wrong_phase";
     default: {
       const unhandled: never = name;

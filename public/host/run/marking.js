@@ -5,6 +5,7 @@ import { html } from "/vendor/arrow/index.mjs";
 import { acceptedList, pickMarkingQuestion, plural, sortGroups, teamNames } from "./logic.js";
 import { enabled, page, send, ui } from "./state.js";
 import { pool } from "./ui.js";
+import { paperMarks } from "./paper.js";
 
 /** @typedef {import("../../../src/shared/protocol").MarkingQuestion} MarkingQuestion */
 /** @typedef {import("../../../src/shared/rules-api").AnswerGroup} AnswerGroup */
@@ -52,6 +53,7 @@ export function markQuestion(get) {
     <div class="group none" hidden="${() => !get()?.noAnswer.length}">
       <div><p class="a">— no answer —</p><p class="who">${() => { const x = get(); return x && page.view ? teamNames(page.view, x.noAnswer).join(", ") : ""; }}</p></div>
       <span class="pill">Scores 0</span></div>
+    ${paperMarks(get)}
   </div>`;
 }
 

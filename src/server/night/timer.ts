@@ -62,7 +62,8 @@ export function lockOpen(w: Work, at: number): void {
   let all = true;
   for (const qid of ids) {
     s.questions[qid] = { ...s.questions[qid]!, status: "locked", lockedAt: at };
-    for (const tid of r.participants(qid)) if (!r.answer(tid, qid)?.value) all = false;
+    // Paper teams (H-29) answer on a sheet, so "everyone's in" counts phones only.
+    for (const tid of r.participants(qid)) if (!r.isPaper(tid) && !r.answer(tid, qid)?.value) all = false;
     autoMarkAtLock(w, qid, at);
   }
   if (s.phase === "asking") {
@@ -71,6 +72,7 @@ export function lockOpen(w: Work, at: number): void {
     // no_answer flashes, each only for the team concerned (10.4)
     const lastQ = ids[ids.length - 1]!;
     for (const tid of r.participants(lastQ)) {
+      if (r.isPaper(tid)) continue;
       if (ids.some((qid) => !r.answer(tid, qid)?.value)) {
         const team = w.m.teams.get(tid)!;
         const f = w.flash("no_answer", tid, { team: team.name });

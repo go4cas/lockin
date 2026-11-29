@@ -129,6 +129,7 @@ export interface FutureAnswer { type: string; [field: string]: unknown }
 
 export interface ThemeFile {
   format: "lockin.theme/1";
+  label: string | null;                        // the theme's own name in the switcher (H-22), e.g. "Christmas"; 1..40 chars; null = not saved as a theme yet
   name: string | null;                         // venue name, fills {pub}; 1..60 chars
   logo: string | null;                         // "assets/<file>", PNG, SVG or JPEG, <= 2 MB
   colours: { accent: Hex | null };             // Branding "Main colour" (--venue); default Mint #7df0c3
@@ -137,6 +138,18 @@ export interface ThemeFile {
   copy: Record<string, { mode: "replace" | "add"; lines: string[] }>;  // key = copy pool key
 }
 export type Hex = string;                      // "#rrggbb", sRGB
+
+/**
+ * A theme as one file, for moving it between servers (H-22): the theme plus the pictures
+ * it names, base64 encoded. Nothing else from the data folder is in it.
+ */
+export interface ThemeExportFile {
+  format: "lockin.theme-export/1";
+  exportedBy: string;                          // "Lock-In 0.3.7", for people reading the file
+  theme: ThemeFile;
+  assets: Record<string, string>;              // "<file>" (as named in theme, without "assets/") -> base64 bytes
+}
+export const THEME_EXPORT_FORMAT = "lockin.theme-export/1";
 export type CountdownStyle = "number" | "ring" | "bar" | "dashed" | "flip";
 export const COUNTDOWN_STYLES: readonly CountdownStyle[] = ["number", "ring", "bar", "dashed", "flip"];
 export const DEFAULT_COUNTDOWN: CountdownStyle = "ring";
@@ -196,6 +209,7 @@ export const HOLDING_PANELS: readonly HoldingPanel[] = ["countdown", "teams", "j
 export function defaultTheme(): ThemeFile {
   return {
     format: THEME_FORMAT,
+    label: null,
     name: null,
     logo: null,
     colours: { accent: null },
@@ -578,6 +592,22 @@ function assetPath(v: unknown, exts: string[]): boolean {
   return exts.includes(ext);
 }
 
+/** A theme's own name (H-22): 1 to 40 characters, no control characters. */
+export function isThemeLabel(v: unknown): v is string {
+  return typeof v === "string" && v.trim() !== "" && len(v.trim()) <= 40 && !/[\u0000-\u001f\u007f]/.test(v);
+}
+
+/**
+ * The file name a saved theme is kept under in theme/saved/ (H-22): the label in lower case,
+ * letters and digits with hyphens, at most 40 characters. "Christmas 2026!" is "christmas-2026".
+ */
+export function themeSlug(label: string): string {
+  const s = label.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+  return s === "" ? "theme" : s;
+}
+export const THEME_SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+
 /** Validates a theme file (TECH-SPEC 5.3). Missing fields mean "use the default". */
 export function validateTheme(json: unknown): Validated<ThemeFile> {
   const problems: Problem[] = [];
@@ -589,6 +619,11 @@ export function validateTheme(json: unknown): Validated<ThemeFile> {
     add("format", typeof json.format === "string"
       ? `This theme uses format "${json.format}", which this version of Lock-In cannot read.`
       : "The theme file has no format line, so it may not be a Lock-In theme.");
+  }
+
+  if (json.label !== undefined && json.label !== null) {
+    if (isThemeLabel(json.label)) t.label = json.label.trim();
+    else add("label", "The theme's name must be 1 to 40 characters.");
   }
 
   if (json.name !== undefined && json.name !== null) {

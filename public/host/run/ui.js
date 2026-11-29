@@ -64,17 +64,19 @@ export function phonePill(team, answered) {
   const state = () => {
     const t = team();
     if (!t) return "off";
+    if (t.paper) return "paper";
     if (!t.connected) return "off";
     if (answered) return t.answeredCurrent ? "ok" : "wait";
     return "ok";
   };
   const text = () => {
     const s = state();
+    if (s === "paper") return "Paper";
     if (s === "off") return "Offline";
     if (s === "wait") return "Waiting";
     return answered ? "In" : "Connected";
   };
-  return html`<span class="${() => `tstatus ${state() === "off" ? "bad" : state() === "ok" ? "ok" : "wait"}`}"><i></i>${text}</span>`;
+  return html`<span class="${() => `tstatus ${state() === "off" ? "bad" : state() === "ok" ? "ok" : state() === "paper" ? "paper" : "wait"}`}"><i></i>${text}</span>`;
 }
 
 /**

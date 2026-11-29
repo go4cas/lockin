@@ -32,6 +32,7 @@ export function chips(n: number, jokerAt: number[] = []): TeamChip[] {
 export function hostTeams(n: number, opts: { answered?: number; totals?: boolean; offline?: number[] } = {}): HostTeam[] {
   return chips(n).map((c, i) => ({
     ...c,
+    paper: false,
     connected: !(opts.offline ?? []).includes(i),
     lastSeenAt: (opts.offline ?? []).includes(i) ? NOW - 3 * MIN : NOW - 2_000,
     jokerRound: i === 1 ? 2 : null,
@@ -155,7 +156,7 @@ export function marking(n: number, locked: number): MarkingQuestion[] {
       { key: "a", display: q.answerText, teamIds: chips(n).slice(0, 3).map((c) => c.id), mark: "correct", nearest: null },
       { key: "b", display: "something else", teamIds: chips(n).slice(3, n - 1).map((c) => c.id), mark: "wrong", nearest: null },
     ];
-    return { question: q, groups, noAnswer: [teamId(n - 1)], pending: text ? 2 : 0 };
+    return { question: q, groups, noAnswer: [teamId(n - 1)], paper: [], pending: text ? 2 : 0 };
   });
 }
 
