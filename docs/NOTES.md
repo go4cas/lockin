@@ -683,3 +683,22 @@ Cas asked for "Last used" in the Quizzes list, plus a date on each quiz so the l
   `tests/rules/standings.test.ts`, `tests/quizzes/draft-ready.test.ts`, the replay test in
   `tests/night/clips.test.ts`, and `tests/e2e/clips-browser.ts` (bonus pill on display and phone,
   builder Points, Play again at the reveal plays beside the answer and stops on the next answer).
+
+## Console as an installable app (2026-11-30)
+
+- Cas asked for it (2026-11-30). The console gets its own manifest at
+  `GET /host/manifest.webmanifest` (`hostManifest()` in `src/server/phone/index.ts`, next to the
+  phone's): id, scope and start page `/host`, so it installs as a separate app from the team phone
+  (id `/`). Name is the venue name + " host" (Lock-In host without a theme), short name "Quiz
+  host", the venue logo first and Lock-In's icons as the fallback, Ink colours, no orientation
+  (laptop or tablet).
+- The route is public, like the phone's: browsers fetch manifests without cookies. It holds only
+  the venue name and logo, which the phone manifest already shows.
+- **No service worker.** Current Chrome, Edge and Safari install without one, and the console
+  must always talk to the server, so nothing is cached for it. The phone worker (scope `/`) only
+  answers for phone pages and shell files, so it leaves `/host` and the new manifest alone.
+- Every console page (including sign-in and setup) links the manifest and Lock-In's
+  apple-touch-icon, with the iPhone/iPad home-screen title "Quiz host" (static: console pages are
+  plain files, not personalised like the phone page).
+- No data or schema change. No new requirement ID (parallel threads are adding H-38 onwards).
+- Tests: `tests/phone/host-manifest.test.ts`.
