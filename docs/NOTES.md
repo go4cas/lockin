@@ -315,7 +315,7 @@ Results (cloud container, source and binary agree):
 Findings:
 
 - **No bug needed fixing.** Every B9 check passed on main as merged (B0 to B8), so this PR changes tests and notes only.
-- **No per-phone rate limit on `answer.submit`.** A phone can send thousands of changes; each is a SQLite write. It did not slow anyone else at pub scale, so nothing was added. A cap (for example 5 per second per connection) is a small change if it is ever needed (for Cas: Later).
+- **No per-phone rate limit on `answer.submit`.** A phone can send thousands of changes; each is a SQLite write. It did not slow anyone else at pub scale, so nothing was added. A cap (for example 5 per second per connection) is a small change if it is ever needed (for Cas: Later). Done 2026-11-30: see "Per-team answer limit" below.
 - **Crash safety.** A killed process loses nothing because each command is one SQLite transaction in WAL mode. With `synchronous = NORMAL`, a power cut or kernel crash (not a process kill) could lose the last moments of writes; `FULL` would close that at some cost per answer. Worth a line in RELEASE.md; not changed.
 - **Sudden-death display fixture vs engine.** `tests/fixtures/views/display/sudden_death.ts` carries `standings`, but the engine sends `standings: null` in `sudden_death` (10.3 lists leaderboard, halftime and ended). The display renders both. Harmless; the fixture could be brought in line.
 - **Phone movement arrows.** B7 notes say `TeamView` has no previous position; since PR #15 `Standings.rows[].prevPosition` is in every view with standings, so the phone could show "▲2 places" now (for Cas: Later, B7's area).
@@ -785,3 +785,17 @@ Regular. Buttons stay plain ("Brew questions", "Check questions").
    - **Builder thread:** Bouncer first, then Brewmaster (which uses Bouncer).
    - **Night thread:** the Ref first, then the Regular.
 3. Version bump and release (`0.4.0`), then Cas's device review before `1.0.0`.
+
+## Per-team answer limit (2026-11-30)
+
+Cas asked for an app-level limit on phone messages, on top of the Cloudflare rate rule. Players must never notice it, and a phone over the limit is slowed, not kicked.
+
+What was there: SA-04 gave each non-host socket a budget (a burst of 20, then 10 a second, pings included). Over it, the socket got `bye protocol`, and `ws-client.js` stops for good on that reason, so one buggy burst would have locked a team's phone out until a reload. Reconnecting gave a fresh budget, so the cap did not hold across sockets.
+
+What changed (`src/server/ws.ts`):
+
+- **Over the socket budget, a message is dropped quietly**: not parsed, not answered. Only a socket that keeps flooding (`FLOOD_CUTOFF`, 200 messages dropped in a row) still gets `bye protocol`. A phone that is merely a bit fast gets messages through as the budget refills and is never closed. The 2,000-message flood test still closes the flooder (19 accepted), and the other 9 answers count in about 50 ms.
+- **Answer changes are limited per team** (`answer.submit`, keyed on the team id so a reconnect does not reset it): a burst of 20, then 5 a second. Over it the change is refused with `too_many_tries` and the message "That's a lot of changes at once. Wait a second, then send your answer again." Nothing is written; the team stays connected and its last accepted answer stands. The phone sends one answer at a time and waits for the reply, so normal play (even 40 changes in a row) never reaches it; a test checks that.
+- `TokenBucket` is a small shared helper on real time (`performance.now`). Full buckets are forgotten once 1,000 teams are remembered.
+- No protocol change: `too_many_tries` already existed, and the phone shows any command error's message under the question.
+

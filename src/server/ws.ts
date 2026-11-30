@@ -23,9 +23,22 @@ export const BACKPRESSURE_LIMIT = 1024 * 1024;
  */
 export const MAX_SOCKETS = 600;
 export const MAX_SOCKETS_PER_IP = 120;
-/** Messages per socket (SA-04), pings included: a burst of 20, then 10 a second. Hosts are trusted and not limited. */
+/**
+ * Messages per socket (SA-04), pings included: a burst of 20, then 10 a second. Hosts are trusted
+ * and not limited. A message over the budget is dropped quietly (not read, not answered); only a
+ * socket that keeps flooding, FLOOD_CUTOFF messages dropped in a row, is closed.
+ */
 export const MESSAGE_BURST = 20;
 export const MESSAGES_PER_SECOND = 10;
+export const FLOOD_CUTOFF = 200;
+/**
+ * Answer changes per team (`answer.submit`), across all its sockets so a reconnect does not reset
+ * it: a burst of 20, then 5 a second. A phone sends one answer at a time and waits for the reply,
+ * so even frantic tapping before the lock stays well under this. Over it the change is refused
+ * with `too_many_tries` (nothing written); the team stays connected.
+ */
+export const ANSWER_BURST = 20;
+export const ANSWERS_PER_SECOND = 5;
 /** Host-only updates (presence, display counts) are sent at most this often (SA-04, SA-03). */
 export const HOST_UPDATE_MS = 250;
 
@@ -111,6 +124,27 @@ export function idleView(role: Role, venueName = "Lock-In"): View {
   } satisfies HostView;
 }
 
+/** A token bucket on real time (performance.now), so a fake clock in tests does not refill it. */
+export class TokenBucket {
+  private tokens: number;
+  private at = performance.now();
+  constructor(private burst: number, private perSecond: number) { this.tokens = burst; }
+  /** Takes one token; false when the bucket is empty. */
+  take(): boolean {
+    this.refill();
+    if (this.tokens < 1) return false;
+    this.tokens -= 1;
+    return true;
+  }
+  /** True when the bucket has refilled completely (nothing to remember). */
+  full(): boolean { this.refill(); return this.tokens >= this.burst; }
+  private refill(): void {
+    const now = performance.now();
+    this.tokens = Math.min(this.burst, this.tokens + ((now - this.at) / 1000) * this.perSecond);
+    this.at = now;
+  }
+}
+
 class Connection implements Conn {
   role: Role | null = null;
   teamId: string | null = null;
@@ -120,9 +154,10 @@ class Connection implements Conn {
   readonly connectedAt: number;
   helloTimer: ReturnType<typeof setTimeout> | null = null;
   closed = false;
-  /** Message budget (SA-04): tokens left and when they were last topped up (real time, ms). */
-  tokens = MESSAGE_BURST;
-  tokensAt = performance.now();
+  /** Message budget (SA-04). */
+  private budget = new TokenBucket(MESSAGE_BURST, MESSAGES_PER_SECOND);
+  /** Messages dropped in a row for being over the budget. */
+  dropped = 0;
 
   constructor(readonly ws: ServerWebSocket<SocketData>, private clock: Clock) {
     this.connectedAt = clock.now();
@@ -139,12 +174,9 @@ class Connection implements Conn {
   /** Takes one message from the budget; false when the socket is over it (SA-04). */
   spend(): boolean {
     if (this.role === "host") return true;
-    const now = performance.now();
-    this.tokens = Math.min(MESSAGE_BURST, this.tokens + ((now - this.tokensAt) / 1000) * MESSAGES_PER_SECOND);
-    this.tokensAt = now;
-    if (this.tokens < 1) return false;
-    this.tokens -= 1;
-    return true;
+    if (this.budget.take()) { this.dropped = 0; return true; }
+    this.dropped++;
+    return false;
   }
   bindTeam(teamId: string | null): void {
     this.teamId = teamId;
@@ -190,6 +222,8 @@ export class Hub {
   private viewProvider: ViewProvider | null = null;
   private tokenResolver: TeamTokenResolver | null = null;
   private displayAuthoriser: DisplayAuthoriser | null = null;
+  /** Answer budgets by team id (survive reconnects). Full buckets are forgotten. */
+  private answerBudgets = new Map<string, TokenBucket>();
   private connectListeners: ((conn: Conn) => void)[] = [];
   private disconnectListeners: ((conn: Conn) => void)[] = [];
 
@@ -364,8 +398,13 @@ export class Hub {
       const conn = this.conns.get(ws.data.connId);
       if (!conn || conn.closed) return;
       if (!conn.spend()) {
-        this.opts.security?.event("connection_refused", conn.ip, "too many messages");
-        return conn.bye("protocol");
+        // Over the budget: drop it quietly. Only a socket that keeps flooding is closed.
+        if (conn.dropped === 1) this.opts.security?.event("connection_refused", conn.ip, "too many messages, dropping");
+        if (conn.dropped >= FLOOD_CUTOFF) {
+          this.opts.security?.event("connection_refused", conn.ip, "message flood, closed");
+          return conn.bye("protocol");
+        }
+        return;
       }
       conn.lastMessageAt = this.opts.clock.now();
       // SA-12: a console in use keeps its session alive (pings every 25 s count).
@@ -438,6 +477,17 @@ export class Hub {
     conn.bye("protocol");
   }
 
+  /** Takes one answer change from the team's budget. */
+  private answerAllowed(teamId: string): boolean {
+    let bucket = this.answerBudgets.get(teamId);
+    if (!bucket) {
+      if (this.answerBudgets.size >= 1000) for (const [id, b] of this.answerBudgets) if (b.full()) this.answerBudgets.delete(id);
+      bucket = new TokenBucket(ANSWER_BURST, ANSWERS_PER_SECOND);
+      this.answerBudgets.set(teamId, bucket);
+    }
+    return bucket.take();
+  }
+
   private async runCommand(conn: Connection, msg: Extract<ClientMsg, { t: "cmd" }>): Promise<CommandResult> {
     const name = msg.name;
     if (!COMMAND_NAMES.includes(name)) return fail("bad_args", "That request was not understood.");
@@ -446,6 +496,9 @@ export class Hub {
     const isTeamCommand = TEAM_COMMANDS.includes(name);
     if (conn.role === "display") return fail("not_allowed");
     if (conn.role === "team" && !isTeamCommand) return fail("not_allowed");
+    if (conn.role === "team" && name === "answer.submit" && conn.teamId && !this.answerAllowed(conn.teamId)) {
+      return fail("too_many_tries", "That's a lot of changes at once. Wait a second, then send your answer again.");
+    }
     if (conn.role === "host") {
       if (isTeamCommand) return fail("not_allowed");
       if (!conn.hostSession || !this.opts.sessionAlive(conn.hostSession)) {
