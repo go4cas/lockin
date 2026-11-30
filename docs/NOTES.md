@@ -703,6 +703,7 @@ Cas asked for "Last used" in the Quizzes list, plus a date on each quiz so the l
   plain files, not personalised like the phone page).
 - No data or schema change. No new requirement ID (parallel threads are adding H-38 onwards).
 - Tests: `tests/phone/host-manifest.test.ts`.
+
 ## AI features: agreed plan (2026-11-30)
 
 Brainstorm with Cas on 2026-11-30, before building. Covers H-32 (generator), H-33 (checker), T-24
