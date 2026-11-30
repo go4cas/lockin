@@ -48,6 +48,7 @@ Open `http://localhost:8080/host` for the host console. On first start the serve
 - [Tech spec](docs/TECH-SPEC.md): architecture, data formats and the build plan
 - [Design system](docs/DESIGN-SYSTEM.md): Last Call tokens, components, venue branding and screenshots
 - [Copy](docs/COPY.md): where each copy pool shows
+- [Self-hosting guide](docs/SELF-HOSTING.md): run Lock-In for your own venue, behind a Cloudflare Tunnel or Caddy
 - [Release and server guide](docs/RELEASE.md): cutting a release, setting up the server behind Cloudflare, backups, moving servers
 - [Host run sheet](docs/RUN-SHEET.md): the quizmaster's checklist for a night
 - [Notes](docs/NOTES.md): decisions made along the way
