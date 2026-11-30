@@ -95,6 +95,21 @@ describe("reading the view", () => {
     expect(L.formatValue({ type: "datetime", value: "1969-07-20" })).toBe("20 July 1969");
     expect(L.formatValue({ type: "number", value: 4 })).toBe("4");
   });
+  test("movement: up, down, same, none after the first round (T-09 on phones)", () => {
+    expect(L.movement({ position: 1, prevPosition: 3 })).toEqual({ dir: "up", by: 2, arrow: "▲2", glyph: "▲", line: "Up 2 places since last round" });
+    expect(L.movement({ position: 4, prevPosition: 3 })).toEqual({ dir: "down", by: 1, arrow: "▼1", glyph: "▼", line: "Down 1 place since last round" });
+    expect(L.movement({ position: 2, prevPosition: 2 })).toEqual({ dir: "same", by: 0, arrow: "–", glyph: "–", line: "Same place as last round" });
+    expect(L.movement({ position: 2, prevPosition: null }).dir).toBeNull();
+    expect(L.movement(null).arrow).toBe("");
+  });
+
+  test("movement: the team's own row in the leaderboard fixture", () => {
+    const v = fx("leaderboard");
+    const me = L.myRow(v)!;
+    me.prevPosition = me.position + 1;
+    expect(L.movement(L.myRow(v)).dir).toBe("up");
+  });
+
   test("ordinal", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(L.ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
   });
