@@ -410,6 +410,8 @@ In GitHub, under the repository's Settings, then Security (SA-16):
 
 What only a person with the real kit can check (REVIEW finding 2). Do these once before tagging `v1.0.0`, and again at the pilot pub:
 
+The [device review script](REVIEW-SCRIPT.md) walks through these with the two demo quizzes (Quizzes, "Add demo quizzes"): the Quick demo for a fast end-to-end run, the Full tour for every feature.
+
 - [ ] **The display:** the pub's smart TV browser (or the casting device) opens `https://<address>/display`, shows the pairing code, and pairs from the console. If the TV's browser shows "This browser is too old", use the casting device or a laptop.
 - [ ] **Phones:** current and previous iOS Safari and Android Chrome scan the QR code, join, answer, lock, and rejoin after being closed. Try at least one phone on the pub's Wi-Fi and one on mobile data.
 - [ ] **Home screen:** on one iPhone and one Android phone, add the quiz to the home screen and open it: it opens full screen.

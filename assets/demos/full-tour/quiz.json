@@ -1,0 +1,188 @@
+{
+  "format": "lockin.quiz/1",
+  "id": "full-tour",
+  "title": "Full tour of Lock-In",
+  "date": "2026-12-01",
+  "updatedAt": "2026-11-30T00:00:00.000Z",
+  "settings": {
+    "lockMode": "question",
+    "timerSeconds": 45,
+    "halftimeAfterRound": 2,
+    "joker": true,
+    "maxTeams": 30,
+    "suddenDeathScope": "first",
+    "suddenDeathMax": 3,
+    "closestScoring": "closest"
+  },
+  "rounds": [
+    {
+      "id": "r-tour0001",
+      "title": "Every answer type",
+      "questions": [
+        {
+          "id": "q-tour0101",
+          "text": "Which animal is known as the King of the Jungle?",
+          "note": "Typed answer. \"Lion\", \"a lion\" and \"lions\" are already accepted. Accept anything else close while marking; it is saved to the quiz.",
+          "answer": { "type": "text", "accepted": ["Lion", "A lion", "Lions"] }
+        },
+        {
+          "id": "q-tour0102",
+          "text": "Which is the smallest planet in our Solar System?",
+          "answer": { "type": "choice", "options": ["Mercury", "Mars", "Venus", "Earth"], "correct": 0 }
+        },
+        {
+          "id": "q-tour0103",
+          "text": "True or false: a tomato is a fruit.",
+          "note": "A two-option choice works as true or false.",
+          "answer": { "type": "choice", "options": ["True", "False"], "correct": 0 }
+        },
+        {
+          "id": "q-tour0104",
+          "text": "How many sides does a hexagon have?",
+          "note": "Exact number: only 6 is right.",
+          "answer": { "type": "number", "value": 6 }
+        },
+        {
+          "id": "q-tour0105",
+          "text": "How many bones are there in an adult human body?",
+          "note": "Closest number: 206. The nearest team (or teams) score.",
+          "answer": { "type": "closest", "value": 206, "range": 10 }
+        },
+        {
+          "id": "q-tour0106",
+          "text": "In which year did people first walk on the Moon?",
+          "note": "Year, closest wins: 1969.",
+          "answer": { "type": "datetime", "precision": "year", "value": "1969", "scoring": "closest", "range": 2 }
+        }
+      ]
+    },
+    {
+      "id": "r-tour0002",
+      "title": "Dates, times and bonus points",
+      "questions": [
+        {
+          "id": "q-tour0201",
+          "text": "On what date did the Berlin Wall fall?",
+          "note": "Date, closest wins: 9 November 1989.",
+          "answer": { "type": "datetime", "precision": "date", "value": "1989-11-09", "scoring": "closest", "range": 30 }
+        },
+        {
+          "id": "q-tour0202",
+          "text": "What time does this clock show? It's the morning.",
+          "note": "Time, exact: 10:10.",
+          "media": { "kind": "image", "file": "clock.png", "alt": "A clock face showing ten past ten" },
+          "answer": { "type": "datetime", "precision": "time", "value": "10:10", "scoring": "exact" }
+        },
+        {
+          "id": "q-tour0203",
+          "text": "Worth 3 points: what is the chemical symbol for gold?",
+          "note": "Bonus points: a right answer scores 3 (6 with a joker).",
+          "points": 3,
+          "answer": { "type": "text", "accepted": ["Au"] }
+        },
+        {
+          "id": "q-tour0204",
+          "text": "Worth 2 points: how many minutes are there in one day?",
+          "points": 2,
+          "answer": { "type": "number", "value": 1440 }
+        },
+        {
+          "id": "q-tour0205",
+          "text": "Mix these two paints. What colour do you get?",
+          "media": { "kind": "image", "file": "paint.png", "alt": "A blue paint blob plus a yellow paint blob" },
+          "answer": { "type": "choice", "options": ["Green", "Purple", "Orange", "Brown"], "correct": 0 }
+        }
+      ]
+    },
+    {
+      "id": "r-tour0003",
+      "title": "Pictures and clips",
+      "questions": [
+        {
+          "id": "q-tour0301",
+          "text": "Which country's flag is this?",
+          "media": { "kind": "image", "file": "flag.png", "alt": "A white flag with a red circle in the middle" },
+          "answer": { "type": "text", "accepted": ["Japan"] }
+        },
+        {
+          "id": "q-tour0302",
+          "text": "Watch the clip. How many red circles do you see?",
+          "note": "Video clip: plays on the display only, through the pub speakers. Press Play on the console. There are 3 red circles (and one red square).",
+          "timerSeconds": 60,
+          "media": { "kind": "video", "file": "shapes.mp4", "alt": "Coloured shapes pop up one at a time, with a beep for each" },
+          "answer": { "type": "number", "value": 3 }
+        },
+        {
+          "id": "q-tour0303",
+          "text": "Listen to the clip. Name this nursery rhyme.",
+          "note": "Sound clip: Twinkle, Twinkle, Little Star. The Alphabet Song and Baa, Baa, Black Sheep share the tune, so accept them too.",
+          "media": { "kind": "audio", "file": "tune.mp3", "alt": "A short piano-like tune" },
+          "answer": { "type": "text", "accepted": ["Twinkle, Twinkle, Little Star", "Twinkle Twinkle", "Alphabet Song", "Baa, Baa, Black Sheep"] }
+        },
+        {
+          "id": "q-tour0304",
+          "text": "How many dots are in this picture?",
+          "note": "Closest number on a picture: 47.",
+          "media": { "kind": "image", "file": "dots.png", "alt": "Lots of coloured dots scattered on a dark background" },
+          "answer": { "type": "closest", "value": 47, "range": 5 }
+        },
+        {
+          "id": "q-tour0305",
+          "text": "Quick one, only 20 seconds: what is frozen water called?",
+          "note": "This question has its own 20-second timer.",
+          "timerSeconds": 20,
+          "answer": { "type": "text", "accepted": ["Ice"] }
+        }
+      ]
+    },
+    {
+      "id": "r-tour0004",
+      "title": "Final round",
+      "questions": [
+        {
+          "id": "q-tour0401",
+          "text": "What is the tallest animal in the world?",
+          "answer": { "type": "text", "accepted": ["Giraffe", "A giraffe", "Giraffes"] }
+        },
+        {
+          "id": "q-tour0402",
+          "text": "Which one of these is a mammal?",
+          "note": "Six options, the most a choice question can have.",
+          "answer": { "type": "choice", "options": ["Shark", "Dolphin", "Salmon", "Octopus", "Penguin", "Crab"], "correct": 1 }
+        },
+        {
+          "id": "q-tour0403",
+          "text": "How tall is the Eiffel Tower, in metres, to its tip?",
+          "note": "Closest number: 330.",
+          "answer": { "type": "closest", "value": 330, "range": 20 }
+        },
+        {
+          "id": "q-tour0404",
+          "text": "Worth 2 points: how many players does a football team have on the pitch?",
+          "points": 2,
+          "answer": { "type": "number", "value": 11 }
+        }
+      ]
+    }
+  ],
+  "suddenDeath": [
+    {
+      "id": "q-tour0901",
+      "text": "Tie-breaker: how many stars are in this picture?",
+      "note": "23 stars. Nearest team wins.",
+      "media": { "kind": "image", "file": "stars.png", "alt": "Yellow stars scattered on a dark background" },
+      "answer": { "type": "closest", "value": 23 }
+    },
+    {
+      "id": "q-tour0902",
+      "text": "Tie-breaker: which planet is famous for its rings?",
+      "answer": { "type": "choice", "options": ["Mars", "Saturn", "Venus", "Mercury"], "correct": 1 }
+    },
+    {
+      "id": "q-tour0903",
+      "text": "Tie-breaker: how many metres high is the top of Mount Everest?",
+      "note": "8,849 metres. Nearest team wins.",
+      "answer": { "type": "closest", "value": 8849 }
+    }
+  ]
+}

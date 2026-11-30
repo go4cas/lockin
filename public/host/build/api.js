@@ -74,6 +74,16 @@ export const getQuiz = (id) => call("GET", `/api/quizzes/${encodeURIComponent(id
 export const saveQuiz = (quiz, baseUpdatedAt) => call("PUT", `/api/quizzes/${encodeURIComponent(quiz.id)}`, { quiz, baseUpdatedAt });
 /** @param {string} id @param {string} title @returns {Promise<QuizDraft>} */
 export const duplicateQuiz = async (id, title) => (await call("POST", `/api/quizzes/${encodeURIComponent(id)}/duplicate`, { title })).quiz;
+/**
+ * The demo quizzes the server ships (src/server/quizzes/demos.ts DEMOS; Cas, 2026-11-30).
+ * Adding one copies it into the library as a normal quiz.
+ */
+export const DEMO_QUIZZES = [
+  { id: "quick-demo", title: "Quick demo", summary: "2 rounds of 4 questions with typed answers, multiple choice and numbers. A fast run from start to finish." },
+  { id: "full-tour", title: "Full tour of Lock-In", summary: "4 rounds with every answer type, pictures, a video and a sound clip, bonus points, jokers, halftime and tie-breakers. Dated today." },
+];
+/** @param {string[]} ids @returns {Promise<QuizDraft[]>} */
+export const addDemoQuizzes = async (ids) => (await call("POST", "/api/quizzes/demos", { demos: ids, today: localDate() })).quizzes;
 /** @param {string} id */
 export const deleteQuiz = (id) => call("DELETE", `/api/quizzes/${encodeURIComponent(id)}`);
 
