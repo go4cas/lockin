@@ -1,0 +1,79 @@
+{
+  "format": "lockin.quiz/1",
+  "id": "quick-demo",
+  "title": "Quick demo",
+  "updatedAt": "2026-11-30T00:00:00.000Z",
+  "settings": {
+    "lockMode": "question",
+    "timerSeconds": 30,
+    "halftimeAfterRound": "none",
+    "joker": false,
+    "maxTeams": 30,
+    "suddenDeathScope": "first",
+    "suddenDeathMax": 3,
+    "closestScoring": "closest"
+  },
+  "rounds": [
+    {
+      "id": "r-quick001",
+      "title": "Warm-up",
+      "questions": [
+        {
+          "id": "q-quick101",
+          "text": "What is the capital city of France?",
+          "note": "Demo: a typed answer. Try a typo like \"Pariss\" to see it grouped for marking.",
+          "answer": { "type": "text", "accepted": ["Paris"] }
+        },
+        {
+          "id": "q-quick102",
+          "text": "How many legs does a spider have?",
+          "answer": { "type": "choice", "options": ["6", "8", "10", "12"], "correct": 1 }
+        },
+        {
+          "id": "q-quick103",
+          "text": "How many days are there in a leap year?",
+          "answer": { "type": "number", "value": 366 }
+        },
+        {
+          "id": "q-quick104",
+          "text": "Which planet is known as the Red Planet?",
+          "answer": { "type": "text", "accepted": ["Mars"] }
+        }
+      ]
+    },
+    {
+      "id": "r-quick002",
+      "title": "Quick fire",
+      "questions": [
+        {
+          "id": "q-quick201",
+          "text": "What is the largest ocean on Earth?",
+          "answer": { "type": "text", "accepted": ["Pacific", "Pacific Ocean", "The Pacific"] }
+        },
+        {
+          "id": "q-quick202",
+          "text": "Which instrument usually has 88 keys?",
+          "answer": { "type": "choice", "options": ["Guitar", "Piano", "Violin", "Trumpet"], "correct": 1 }
+        },
+        {
+          "id": "q-quick203",
+          "text": "How many minutes are there in two hours?",
+          "answer": { "type": "number", "value": 120 }
+        },
+        {
+          "id": "q-quick204",
+          "text": "What do bees make?",
+          "answer": { "type": "text", "accepted": ["Honey"] }
+        }
+      ]
+    }
+  ],
+  "suddenDeath": [
+    {
+      "id": "q-quick901",
+      "text": "Tie-breaker: how many metres tall is the Eiffel Tower, to its tip?",
+      "note": "330 metres. Nearest team wins.",
+      "answer": { "type": "closest", "value": 330 }
+    }
+  ]
+}
