@@ -849,6 +849,7 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `GET /theme.css` | B4 | Venue theme (5.3) |
 | `GET /theme/assets/:file` | B4 | Theme assets |
 | `GET /manifest.webmanifest` | B7 | Web app manifest with venue name and logo |
+| `GET /host/manifest.webmanifest` | B7 | Host console web app manifest: venue name + " host", venue logo, id/scope/start `/host`, no service worker (2026-11-30) |
 | `GET /sw.js` | B7 | Service worker (caches the app shell, never answers) |
 | `GET /media/q/:questionId` | B1 | A question's picture or clip for the open night (clips in byte ranges, `Accept-Ranges: bytes`, so the display can start at once and seek): served to anyone only once the question has been shown; to host sessions always (so images cannot leak answers early). The view's address carries `?v=`, a hash of the night id and the image file name; a different `v` is a 404, and only a versioned address of a shown question may be cached (`private, max-age=3600`); anything else is `no-store` (code review LI-003) |
 | `GET /media/quiz/:quizId/:file` | B3 | Quiz media for the builder; host only |

@@ -413,6 +413,7 @@ What only a person with the real kit can check (REVIEW finding 2). Do these once
 - [ ] **The display:** the pub's smart TV browser (or the casting device) opens `https://<address>/display`, shows the pairing code, and pairs from the console. If the TV's browser shows "This browser is too old", use the casting device or a laptop.
 - [ ] **Phones:** current and previous iOS Safari and Android Chrome scan the QR code, join, answer, lock, and rejoin after being closed. Try at least one phone on the pub's Wi-Fi and one on mobile data.
 - [ ] **Home screen:** on one iPhone and one Android phone, add the quiz to the home screen and open it: it opens full screen.
+- [ ] **Console app:** install the console from Chrome or Edge on the host laptop (and Add to Home Screen on an iPad if one is used): it opens in its own window with the venue's name, and signs in as normal.
 - [ ] **The venue's look:** the logo, colours and fonts on the phone, the display and the console.
 - [ ] **A restore** from a backup has been tried ([section 5](#5-backups)).
 - [ ] **A short rehearsal** at the pub: one round with two or three phones, through the pub's Wi-Fi, with the display paired and the console on the host's laptop. Then pull the pub's internet cable for a minute: phones on mobile data carry on, the laptop and display reconnect when it is back.

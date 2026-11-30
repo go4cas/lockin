@@ -315,7 +315,7 @@ Results (cloud container, source and binary agree):
 Findings:
 
 - **No bug needed fixing.** Every B9 check passed on main as merged (B0 to B8), so this PR changes tests and notes only.
-- **No per-phone rate limit on `answer.submit`.** A phone can send thousands of changes; each is a SQLite write. It did not slow anyone else at pub scale, so nothing was added. A cap (for example 5 per second per connection) is a small change if it is ever needed (for Cas: Later).
+- **No per-phone rate limit on `answer.submit`.** A phone can send thousands of changes; each is a SQLite write. It did not slow anyone else at pub scale, so nothing was added. A cap (for example 5 per second per connection) is a small change if it is ever needed (for Cas: Later). Done 2026-11-30: see "Per-team answer limit" below.
 - **Crash safety.** A killed process loses nothing because each command is one SQLite transaction in WAL mode. With `synchronous = NORMAL`, a power cut or kernel crash (not a process kill) could lose the last moments of writes; `FULL` would close that at some cost per answer. Worth a line in RELEASE.md; not changed.
 - **Sudden-death display fixture vs engine.** `tests/fixtures/views/display/sudden_death.ts` carries `standings`, but the engine sends `standings: null` in `sudden_death` (10.3 lists leaderboard, halftime and ended). The display renders both. Harmless; the fixture could be brought in line.
 - **Phone movement arrows.** B7 notes say `TeamView` has no previous position; since PR #15 `Standings.rows[].prevPosition` is in every view with standings, so the phone could show "▲2 places" now (for Cas: Later, B7's area).
@@ -685,6 +685,25 @@ Cas asked for "Last used" in the Quizzes list, plus a date on each quiz so the l
   `tests/night/clips.test.ts`, and `tests/e2e/clips-browser.ts` (bonus pill on display and phone,
   builder Points, Play again at the reveal plays beside the answer and stops on the next answer).
 
+## Console as an installable app (2026-11-30)
+
+- Cas asked for it (2026-11-30). The console gets its own manifest at
+  `GET /host/manifest.webmanifest` (`hostManifest()` in `src/server/phone/index.ts`, next to the
+  phone's): id, scope and start page `/host`, so it installs as a separate app from the team phone
+  (id `/`). Name is the venue name + " host" (Lock-In host without a theme), short name "Quiz
+  host", the venue logo first and Lock-In's icons as the fallback, Ink colours, no orientation
+  (laptop or tablet).
+- The route is public, like the phone's: browsers fetch manifests without cookies. It holds only
+  the venue name and logo, which the phone manifest already shows.
+- **No service worker.** Current Chrome, Edge and Safari install without one, and the console
+  must always talk to the server, so nothing is cached for it. The phone worker (scope `/`) only
+  answers for phone pages and shell files, so it leaves `/host` and the new manifest alone.
+- Every console page (including sign-in and setup) links the manifest and Lock-In's
+  apple-touch-icon, with the iPhone/iPad home-screen title "Quiz host" (static: console pages are
+  plain files, not personalised like the phone page).
+- No data or schema change. No new requirement ID (parallel threads are adding H-38 onwards).
+- Tests: `tests/phone/host-manifest.test.ts`.
+
 ## AI features: agreed plan (2026-11-30)
 
 Brainstorm with Cas on 2026-11-30, before building. Covers H-32 (generator), H-33 (checker), T-24
@@ -815,3 +834,17 @@ What the feature threads build on (TECH-SPEC 12.7, 6.2d, 5.4; RELEASE.md "AI hel
 - **Tests:** `tests/helpers/fake-ai.ts` (queue replies and failures, see what was asked) for
   features; the adapter is tested with a stand-in `fetch`. No test calls the real API. One manual
   check: a real request with a fake key came back 401 and showed "Key not working".
+
+## Per-team answer limit (2026-11-30)
+
+Cas asked for an app-level limit on phone messages, on top of the Cloudflare rate rule. Players must never notice it, and a phone over the limit is slowed, not kicked.
+
+What was there: SA-04 gave each non-host socket a budget (a burst of 20, then 10 a second, pings included). Over it, the socket got `bye protocol`, and `ws-client.js` stops for good on that reason, so one buggy burst would have locked a team's phone out until a reload. Reconnecting gave a fresh budget, so the cap did not hold across sockets.
+
+What changed (`src/server/ws.ts`):
+
+- **Over the socket budget, a message is dropped quietly**: not parsed, not answered. Only a socket that keeps flooding (`FLOOD_CUTOFF`, 200 messages dropped in a row) still gets `bye protocol`. A phone that is merely a bit fast gets messages through as the budget refills and is never closed. The 2,000-message flood test still closes the flooder (19 accepted), and the other 9 answers count in about 50 ms.
+- **Answer changes are limited per team** (`answer.submit`, keyed on the team id so a reconnect does not reset it): a burst of 20, then 5 a second. Over it the change is refused with `too_many_tries` and the message "That's a lot of changes at once. Wait a second, then send your answer again." Nothing is written; the team stays connected and its last accepted answer stands. The phone sends one answer at a time and waits for the reply, so normal play (even 40 changes in a row) never reaches it; a test checks that.
+- `TokenBucket` is a small shared helper on real time (`performance.now`). Full buckets are forgotten once 1,000 teams are remembered.
+- No protocol change: `too_many_tries` already existed, and the phone shows any command error's message under the question.
+
