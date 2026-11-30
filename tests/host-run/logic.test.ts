@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   acceptedList, agoText, answerValueText, can, displayStatus, pairedDisplayLine, cleanPrizes, clockText, displayNow, endAction, ordinal, pickMarkingQuestion,
-  HIDE_ANSWERS_KEY, moveMark, plannedFromInput, pointsNote, primaryAction, sortGroups, steps, timerLeft, topTitle, pickOpenQuiz,
+  HIDE_ANSWERS_KEY, moveMark, plannedFromInput, pointsNote, primaryAction, refNote, sortGroups, steps, timerLeft, topTitle, pickOpenQuiz,
 } from "../../public/host/run/logic.js";
 import { COMMAND_NAMES, PHASES, type CommandName, type HostView } from "../../src/shared/protocol.ts";
-import { NOW, textGroups, timer } from "../fixtures/views/_data.ts";
+import { NOW, marking, textGroups, timer } from "../fixtures/views/_data.ts";
 import { loadFixtures } from "../fixtures/views/index.ts";
 
 const fixtures = await loadFixtures();
@@ -139,8 +139,23 @@ describe("ending the quiz", () => {
 });
 
 describe("marking helpers", () => {
-  test("pending groups first, nearest match first", () => {
-    expect(sortGroups(textGroups()).map((g) => g.key)).toEqual(["fleetwod mac", "mac", "fleetwood mac"]);
+  test("pending groups first, the Ref's likely-right ones first (H-38), then nearest match first", () => {
+    expect(sortGroups(textGroups()).map((g) => g.key)).toEqual(["mac", "fleetwod mac", "fleetwood mac"]);
+    const noRef = textGroups().map((g) => ({ ...g, likely: null }));
+    expect(sortGroups(noRef).map((g) => g.key)).toEqual(["fleetwod mac", "mac", "fleetwood mac"]);
+    // A likely-right badge on a group that is already marked doesn't lift it above pending ones.
+    const marked = textGroups().map((g) => (g.key === "mac" ? { ...g, mark: "wrong" as const } : g));
+    expect(sortGroups(marked).map((g) => g.key)).toEqual(["fleetwod mac", "fleetwood mac", "mac"]);
+  });
+  test("the Ref's line under the marking hint (H-38)", () => {
+    const [m] = marking(6, 1, "checking");
+    expect(refNote(m)).toBe("The Ref is looking at these answers…");
+    expect(refNote(marking(6, 1, "done")[0])).toBe("The Ref thinks 1 answer is likely right. You decide.");
+    expect(refNote(marking(6, 1, null)[0])).toBe("");
+    const none = { ...marking(6, 1, "done")[0]!, groups: textGroups().map((g) => ({ ...g, likely: null })) };
+    expect(refNote(none)).toBe("The Ref found nothing likely right here.");
+    const allMarked = { ...m!, ref: "done" as const, groups: textGroups().map((g) => ({ ...g, mark: "correct" as const })) };
+    expect(refNote(allMarked)).toBe("");
   });
   test("the first question with pending answers opens first, and the host's pick sticks", () => {
     const qs = view("marking").marking!.questions;

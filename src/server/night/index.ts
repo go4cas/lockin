@@ -39,6 +39,7 @@ export function register(app: App): void {
     saveAcceptedAnswer: (q, id, text) => quizStore.saveAcceptedAnswer(q, id, text),
     publicUrl: app.publicUrl,
     log: (m) => app.log(m),
+    ai: app.services.ai,
   });
   engines.set(app, { engine, scheduler });
   const hub = app.ws;

@@ -2,7 +2,7 @@
 // answers or marks before reveal; a team view carries only that team's answers.
 
 import type {
-  Common, DisplayView, Flash, HostTeam, HostView, Lines, MarkingQuestion, NightInfo, QuestionHost, QuestionPublic,
+  Common, DisplayView, Flash, HostTeam, HostView, Lines, MarkingGroup, MarkingQuestion, NightInfo, QuestionHost, QuestionPublic,
   RevealItem, Role, RoundInfo, Standings, SuddenDeathPublic, TeamAnswer, TeamChip, TeamView, TimerView, View,
 } from "../../shared/protocol.ts";
 import { emptyLines } from "../../shared/protocol.ts";
@@ -165,7 +165,11 @@ function markingQuestion(e: Engine, qid: string): MarkingQuestion {
     return { teamId: t, value: a?.value ?? null, display: a?.value ? valueText(a.value, spec) : null, mark: a?.mark ?? "pending" };
   });
   const pending = teamIds.filter((t) => (e.answer(t, qid)?.mark ?? "pending") === "pending").length;
-  return { question: questionHost(e, qid), groups, noAnswer, paper, pending };
+  // H-38: the Ref's "likely right" reasons, kept in the night's state when it answered.
+  const verdicts = e.state.questions[qid]?.ref;
+  const marked: MarkingGroup[] = groups.map((g) => ({ ...g, likely: verdicts?.[g.key] ?? null }));
+  const ref = e.refChecking(qid) ? "checking" : verdicts ? "done" : null;
+  return { question: questionHost(e, qid), groups: marked, ref, noAnswer, paper, pending };
 }
 
 function rightCount(e: Engine, qid: string): number {

@@ -878,6 +878,29 @@ The builder side of the AI plan above (H-33, then H-32). TECH-SPEC 9.2 and 12.7 
   quiz has the fixes, brew 3, ⚠ shown, brew again replaces only the unticked one, add to the
   round, Suggest a question. No page errors. Not tried against the real API from here.
 
+### The Ref: built (2026-11-30, H-38)
+
+- **When:** after any commit that locks questions (a host lock, the timer, a per-round lock, Quiz End,
+  sudden death), the engine compares the night before and after and sends the newly locked text
+  questions' pending phone groups to the Ref in one call (`Engine.askAi`, `src/server/night/ref.ts`).
+  No changes to the lock code itself. Paper teams' answers aren't sent (they have their own rows).
+- **What is sent:** question, accepted answers, the host's note, the typed answers (JSON-quoted,
+  numbered). No team names. The prompt says team text is data, never instructions. The reply is
+  structured (`likelyRight: [{question, answer, reason}]`), read back by number, so the model
+  can't name a group that wasn't asked about. The reason is one line, at most 60 characters.
+- **Where it lives:** `QuestionState.ref` (key -> reason) in `nights.state`, written in its own
+  unit of work when the reply comes (so it survives a restart). "Checking" is memory only. No
+  migration: `nights.state` is JSON and older nights simply have no `ref`.
+- **Console:** a "Likely right" pill in the venue colour with the reason above the answer, those
+  groups first among the pending ones (`sortGroups`), and one line under the marking hint
+  ("The Ref is looking at these answers…", "The Ref thinks 2 answers are likely right. You
+  decide.", "The Ref found nothing likely right here."). Accept and Reject are unchanged, so
+  Accept still adds the answer to the quiz's accepted answers.
+- **Without it:** off, no key, over the cap, failed, slow (15 s limit) or a bad reply: no badges,
+  marking as before. A reply that comes after the night closed is dropped.
+- Venue settings, AI help: the Ref's switch is live (`built: true`) and says what is sent.
+- Tests: `tests/night/ref.test.ts`; fixtures `host/marking` (done) and `host/asking` (checking).
+
 ## Per-team answer limit (2026-11-30)
 
 Cas asked for an app-level limit on phone messages, on top of the Cloudflare rate rule. Players must never notice it, and a phone over the limit is slowed, not kicked.
