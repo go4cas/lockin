@@ -21,7 +21,8 @@ import { register as registerNight } from "./night/index.ts";
 import { register as registerPhone } from "./phone/index.ts";
 import { register as registerQr } from "./qr/index.ts";
 import { register as registerQuizzes } from "./quizzes/index.ts";
-import { createServices, type ServiceOverrides, type Services } from "./services.ts";
+import { register as registerAi } from "./ai/index.ts";
+import { createServices, type AiOptions, type ServiceOverrides, type Services } from "./services.ts";
 
 export type { Services } from "./services.ts";
 
@@ -57,6 +58,8 @@ export interface AppOptions {
   hasher?: PasswordHasher;
   /** Test doubles for the rules and the copy picker (LI-020: explicit, never swapped after start). */
   services?: ServiceOverrides;
+  /** AI help: the server's environment (the API key) and test doubles. Without it AI help has no key. */
+  ai?: AiOptions;
 }
 
 interface InternalApp extends App {
@@ -79,7 +82,7 @@ export function createApp(config: Config, opts: AppOptions = {}): InternalApp {
   auth.onSessionsDeleted = (hashes) => hub.signOut(hashes);
   const router = new Router();
   const files = opts.files ?? diskSource();
-  const { services, ready } = createServices({ dataDir: config.dataDir, db, clock, files, log }, opts.services);
+  const { services, ready } = createServices({ dataDir: config.dataDir, db, clock, files, log, ai: opts.ai }, opts.services);
 
   const app: InternalApp = {
     version: VERSION,
@@ -121,6 +124,7 @@ export function createApp(config: Config, opts: AppOptions = {}): InternalApp {
   registerQr(app);
   registerDisplay(app);
   registerPhone(app);
+  registerAi(app);
 
   hub.assertWired();   // LI-020: a missing plug-in fails here, not as a fail-open default later
   return app;

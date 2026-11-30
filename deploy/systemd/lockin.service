@@ -1,5 +1,6 @@
 # Lock-In server (docs/RELEASE.md). Installed by deploy/setup.sh to /etc/systemd/system/.
-# Settings (public URL, port) live in /etc/lockin/lockin.env, not here.
+# Settings (public URL, port) live in /etc/lockin/lockin.env, not here. The AI key, if the venue
+# uses AI help, lives in /etc/lockin/ai.env (root only, optional; docs/RELEASE.md "AI help").
 
 [Unit]
 Description=Lock-In pub quiz server
@@ -14,6 +15,8 @@ Type=simple
 User=lockin
 Group=lockin
 EnvironmentFile=/etc/lockin/lockin.env
+# Optional ("-"): without it there is no key and AI help can't run. setup.sh never writes it.
+EnvironmentFile=-/etc/lockin/ai.env
 ExecStart=/opt/lockin/lockin serve --data /var/lib/lockin
 WorkingDirectory=/var/lib/lockin
 Restart=always
@@ -30,6 +33,11 @@ UMask=0077
 # Only the Cloudflare tunnel on this machine may connect (SA-06): even if the bind address
 # is changed by mistake, packets from anywhere but this machine are dropped.
 IPAddressAllow=localhost
+# AI help: the only place Lock-In may reach out to is Anthropic's API (api.anthropic.com),
+# at the addresses Anthropic publishes for it (docs/RELEASE.md "AI help"). Lock-In still only
+# listens on 127.0.0.1, so this opens nothing coming in. DNS goes to the local resolver
+# (127.0.0.53), which localhost above covers.
+IPAddressAllow=160.79.104.0/23 153.61.224.0/22 2607:6bc0::/48
 IPAddressDeny=any
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 

@@ -16,13 +16,14 @@ import { lockup, mark } from "/static/shared/mark.mjs";
 import { pairCard } from "../run/pairing.js";
 import { teamsTab, loadTeams } from "./teams.js";
 import { themesTab, loadThemes } from "./themes.js";
+import { aiTab, loadAi } from "./ai.js";
 import { page as hostPage, setClient, ui as hostUi } from "../run/state.js";
 
 /** @typedef {import('../../../src/shared/formats').ThemeFile} ThemeFile */
 /** @typedef {import('../../../src/shared/formats').VenueFile} VenueFile */
 /** @typedef {import('../../../src/shared/formats').HoldingPanel} HoldingPanel */
 /** @typedef {import('../../../src/shared/formats').CountdownStyle} CountdownStyle */
-/** @typedef {"branding" | "themes" | "holding" | "prizes" | "quizzes" | "teams" | "displays"} Tab */
+/** @typedef {"branding" | "themes" | "holding" | "prizes" | "quizzes" | "teams" | "displays" | "ai"} Tab */
 
 /** @type {{ id: Tab, label: string }[]} */
 const TABS = [
@@ -33,6 +34,7 @@ const TABS = [
   { id: "quizzes", label: "Quiz defaults" },
   { id: "teams", label: "Teams" },
   { id: "displays", label: "Displays" },
+  { id: "ai", label: "AI help" },
 ];
 
 /** @type {{ id: HoldingPanel, label: string }[]} */
@@ -125,6 +127,10 @@ const venue = reactive({
   joinApproval: false,
   /** H-37: phones that played here before skip the wait */
   regularsStraightIn: true,
+  /** AI help: the main switch, one per feature, and the monthly limit in dollars (as typed) */
+  aiEnabled: false,
+  aiFeatures: { brewmaster: false, bouncer: false, ref: false, regular: false },
+  aiCap: "5",
 });
 
 /** Save and upload feedback, per tab. */
@@ -184,6 +190,9 @@ function draftFromVenue(v) {
   venue.afterSeconds = String(v.afterWinner.seconds);
   venue.joinApproval = v.joinApproval === true;
   venue.regularsStraightIn = v.regularsStraightIn !== false;
+  venue.aiEnabled = v.ai.enabled;
+  venue.aiFeatures = { ...v.ai.features };
+  venue.aiCap = String(v.ai.monthlyCapUsd);
   const qd = v.quizDefaults;
   venue.qdRounds = String(qd.rounds);
   venue.qdQuestions = String(qd.questionsPerRound);
@@ -234,6 +243,11 @@ function venueFromDraft() {
     },
     joinApproval: venue.joinApproval,
     regularsStraightIn: venue.regularsStraightIn,
+    ai: {
+      enabled: venue.aiEnabled,
+      features: { brewmaster: venue.aiFeatures.brewmaster, bouncer: venue.aiFeatures.bouncer, ref: venue.aiFeatures.ref, regular: venue.aiFeatures.regular },
+      monthlyCapUsd: typed(venue.aiCap),
+    },
   };
 }
 
@@ -330,7 +344,9 @@ async function saveVenue() {
     ui.message = { kind: "ok", text: keptEdits
       ? "Saved what you had when you pressed Save. Your newer changes are not saved yet."
       : page.tab === "quizzes" ? "Saved. New quizzes start with these."
-      : page.tab === "teams" ? "Saved. Teams that join from now on follow it." : "Saved. New nights use these settings.", problems: [] };
+      : page.tab === "teams" ? "Saved. Teams that join from now on follow it."
+      : page.tab === "ai" ? "Saved. AI help follows it from the next call." : "Saved. New nights use these settings.", problems: [] };
+    if (page.tab === "ai") loadAi();
   } catch (e) {
     ui.message = { kind: "error", text: e instanceof Error ? e.message : String(e), problems: (/** @type {any} */ (e).problems ?? []).map((/** @type {any} */ p) => p.message) };
   }
@@ -770,7 +786,8 @@ function allTabs() {
     <div hidden="${() => page.tab !== "prizes"}">${prizesTab()}</div>
     <div hidden="${() => page.tab !== "quizzes"}">${quizDefaultsTab()}</div>
     <div hidden="${() => page.tab !== "teams"}">${joiningCard()}${teamsTab()}</div>
-    <div hidden="${() => page.tab !== "displays"}">${displaysTab()}</div>`;
+    <div hidden="${() => page.tab !== "displays"}">${displaysTab()}</div>
+    <div hidden="${() => page.tab !== "ai"}">${aiTab({ draft: venue, save: saveVenue, message, actions: venueActions })}</div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -827,6 +844,7 @@ function showTab(id) {
   page.tab = id;
   if (id === "teams") loadTeams();
   if (id === "themes") loadThemes();
+  if (id === "ai") loadAi();
   ui.message = null;
   history.replaceState(null, "", "#" + id);
 }
@@ -852,9 +870,10 @@ if (main) {
   view(main);
 }
 
-window.addEventListener("hashchange", () => { page.tab = tabFromHash(); ui.message = null; if (page.tab === "teams") loadTeams(); if (page.tab === "themes") loadThemes(); });
+window.addEventListener("hashchange", () => { page.tab = tabFromHash(); ui.message = null; if (page.tab === "teams") loadTeams(); if (page.tab === "themes") loadThemes(); if (page.tab === "ai") loadAi(); });
 if (page.tab === "teams") loadTeams();
 if (page.tab === "themes") loadThemes();
+if (page.tab === "ai") loadAi();
 // Unsaved edits: the design system's dialog for links, the browser's prompt on reload (UI-16).
 /** @type {any} */ (window).LockIn.nav.guardUnsaved(() => themeDirty() || venueDirty());
 

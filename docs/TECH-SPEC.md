@@ -126,10 +126,11 @@ src/server/rules/                               B2  pure marking, scoring, posit
 src/server/quizzes/                             B3  quiz store, media store, quiz REST
 src/server/branding/                            B4  theme, venue settings, /theme.css, copy pools
 src/server/qr/                                  B8  QR code encoder and /qr routes
+src/server/ai/                                      AI help: provider interface, Anthropic adapter, switches, spend cap, /api/ai (NOTES "AI features")
 public/shared/                                  B0  ws-client.js, clock.js, base.css, view helpers
 public/host/index.html, host.css, nav           B0  console shell, login and setup pages
 public/host/build/                              B3  library and builder
-public/host/brand/                              B4  branding, venue and holding-page settings
+public/host/brand/                              B4  branding, venue and holding-page settings; ai.js is the AI help tab
 public/host/run/, public/host/history/          B5  run the night, history list
 public/host/how/                                     "How Lock-In works": how the screens connect (linked from home and Displays)
 public/display/                                      B6
@@ -142,7 +143,7 @@ tests/load/, tests/e2e/                         B9
 
 Each server module exposes one `register(app: App)` function from its `index.ts`. B0 creates every module folder with an empty `register`, and `main.ts` already calls all of them, so no build thread edits `main.ts`.
 
-Shared services are built once per app by the composition root, `createServices()` in `src/server/services.ts`, before any module registers (code review LI-020): the rules, the copy picker, the branding store, the quiz store and display pairing. A module reaches them through `app.services`; all are required and read-only. Tests swap the rules and the copy picker through `AppOptions.services` when the app is built. The socket hub's four plug-ins (command handler, view provider, team token resolver, display authoriser) are checked by `hub.assertWired()` at the end of `createApp()`, so a missing one fails at start, not as a fail-open default.
+Shared services are built once per app by the composition root, `createServices()` in `src/server/services.ts`, before any module registers (code review LI-020): the rules, the copy picker, the branding store, the quiz store, display pairing and AI help (`app.services.ai`, 12.7). A module reaches them through `app.services`; all are required and read-only. Tests swap the rules and the copy picker through `AppOptions.services` when the app is built. The socket hub's four plug-ins (command handler, view provider, team token resolver, display authoriser) are checked by `hub.assertWired()` at the end of `createApp()`, so a missing one fails at start, not as a fail-open default.
 
 ### 3.3 Browser baselines
 
@@ -198,6 +199,8 @@ Precedence: command-line flag, then environment variable, then `config.json` in 
 | `publicUrl` | `--public-url` / `LOCKIN_PUBLIC_URL` | required | For example `https://quiz.example.com`. Used for QR codes, join links and the display address. The server refuses to start without it. |
 
 `config.json` holds only these keys. It never holds secrets. (A `mode` key is reserved for local mode, 4.8.)
+
+AI help (12.7) reads two more settings from the environment only, never from a flag or `config.json`: `ANTHROPIC_API_KEY` (the venue's key; without it AI help can't run) and, optionally, `LOCKIN_AI_MODEL_<FEATURE>` (`BREWMASTER`, `BOUNCER`, `REF`, `REGULAR`, `TEST`) to replace a feature's model, for when a model is retired. On a server they live in `/etc/lockin/ai.env`, root only, which `setup.sh` never writes (RELEASE.md, "AI help").
 
 ### 4.3 Data folder
 
@@ -390,6 +393,13 @@ export interface VenueFile {
   quizDefaults: QuizDefaults;                  // what a new quiz starts with (UI-33, Cas 2026-11-27)
   joinApproval: boolean;                       // H-37 (Cas 2026-11-29): a team joining by phone waits until the host lets it in (11.2b); default false
   regularsStraightIn: boolean;                 // H-37: with joinApproval on, a phone joining with its team key (S-23) skips the wait; default true
+  ai: AiSettings;                              // AI help (12.7, Cas 2026-11-30); missing = everything off
+}
+export type AiFeature = "brewmaster" | "bouncer" | "ref" | "regular";   // H-32, H-33, H-38, T-24
+export interface AiSettings {
+  enabled: boolean;                            // the main "AI help" switch; default false
+  features: Record<AiFeature, boolean>;        // one switch per feature; default all false; unknown names ignored
+  monthlyCapUsd: number;                       // whole US dollars, 1..500, default 5 (Lock-In's own estimate, per UTC calendar month)
 }
 export interface QuizDefaults {
   rounds: number;                              // 1..20, default 6 empty rounds
@@ -403,6 +413,8 @@ export type HoldingPanel = "countdown" | "teams" | "join" | "install" | "poster"
 A venue file saved before the hall of fame panel existed keeps its own panel list, so the panel is off there until the host ticks it on the Holding page tab.
 
 `joinApproval` is set on the Teams tab ("Ask me before a new team joins"). The engine reads it at each join, so a change applies to the next team that joins, not only to new nights; a venue file without it is off.
+
+`ai` is set on the AI help tab. A venue file without it (every file from before 0.4.0) reads as all off; setting an API key on the server turns nothing on. The AI service reads it at every call, so a change applies to the next call.
 
 Unknown panel names are ignored, so more panels can be added later (H-17). A venue file without `quizDefaults` (or with only some of it) takes the built-in defaults for what is missing; existing quizzes never change when the defaults do. A halftime round number must be lower than the default number of rounds. "animation", the poster panel's old name, is read as "poster". The poster file lives in `theme/assets/` with the other uploads; saving a venue file that names a missing poster is refused. A prize picture (UI-47) is uploaded the same way (`kind: "prize"`) and is refused when it is missing or is not a prize upload. The night's prizes (`night.open`, `night.update`, the `nights.prizes` column) are the same `Prize` JSON, so a picture travels with them and history keeps it; uploads are never deleted, so a past night's picture stays. The column did not change shape (it is JSON), so no migration.
 
@@ -551,6 +563,24 @@ ALTER TABLE teams ADD COLUMN waiting INTEGER NOT NULL DEFAULT 0;   -- 1: joined,
 - `team.accept` sets `waiting = 0`; `team.decline` removes it like `team.remove` (`removed_at`, venue team dropped if it has no other night). At Quiz Start every team still waiting is declined in the same transaction. A night saved before the migration reads 0 for every team.
 
 Only the latest answer per team per question is kept (with a change count); the history needs "every answer and mark", not every keystroke. A rejected late answer is not stored.
+
+### 6.2d AI usage (migration `005_ai_usage.sql`, AI help, Cas 2026-11-30)
+
+```sql
+CREATE TABLE ai_usage (
+  month          TEXT NOT NULL,              -- "2026-11" (UTC)
+  feature        TEXT NOT NULL,              -- "brewmaster" | "bouncer" | "ref" | "regular" | "test" (the key test)
+  calls          INTEGER NOT NULL DEFAULT 0, -- replies received (failed calls that were not billed are not counted)
+  input_tokens   INTEGER NOT NULL DEFAULT 0,
+  output_tokens  INTEGER NOT NULL DEFAULT 0, -- includes the model's thinking, which is billed as output
+  web_searches   INTEGER NOT NULL DEFAULT 0,
+  cost_micros    INTEGER NOT NULL DEFAULT 0, -- estimated cost in millionths of a US dollar
+  PRIMARY KEY (month, feature)
+);
+```
+
+- Every reply from the AI provider adds its token counts and its estimated cost (list prices in `src/server/ai/models.ts`; cache reads counted at the full input price; a model with no known price at $10/$50 per million, so the cap errs early) to the row for this month and feature. A failed call that was still billed (an answer cut short, a refusal) is counted; one that was not (no connection, 5xx) is not.
+- The monthly cap compares the month's total with `venue.ai.monthlyCapUsd`. It is checked before each call, so one call can take the total a little over. A table rather than a file because nights write it while they run.
 
 ### 6.3 Write-through
 
@@ -859,6 +889,8 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `GET /api/themes/:slug/export`, `GET /api/theme/export` | H-22 | → `ThemeExportFile` as an attachment (a saved theme, or the theme in use) |
 | `POST /api/themes/import` | H-22 | body: the file's text, at most 12 MB; `?name=<file name>` → summary of the new saved theme |
 | `GET /api/theme/preview.css` | B4 | `?theme=<url-encoded ThemeFile JSON>` → CSS, for the live preview (H-16); an invalid theme gets `400` with a fixed comment, never the input (SA-19) |
+| `GET /api/ai` | AI help | → `AiStatus`: `{ state: "off" \| "no_key" \| "on" \| "over_cap" \| "key_not_working" \| "unreachable", message, provider, keySet, lastError, lastOkAt, spend: { month, capUsd, totalUsd, byUse: { use, calls, inputTokens, outputTokens, webSearches, usd }[] }, models }` (`src/server/ai/service.ts`). Never the key |
+| `POST /api/ai/test` | AI help | → `{ result: { ok: true, model } \| { ok: false, kind, message }, status: AiStatus }`: one tiny call to check the key, allowed while AI help is off, counted as `test`. `429 too_soon` while a test runs or within 5 s of the last |
 | `GET /api/history` | B1 | → `HistoryList`: `{ nights: { id, quizTitle, openedAt, endedAt, teams, winners: string[] }[] }` (saved nights, newest first, at most 500: SA-21) |
 | `GET /api/teams` | S-23 | → `VenueTeamList`: `{ teams: { id, name, nights, wins, firstSeenAt, lastPlayedAt, retired, tonight }[] }` (merged teams left out) |
 | `POST /api/teams/:id` | S-23 | `{ name }` (1..30 after cleaning, 11.1) or `{ retired: boolean }` → `VenueTeamList`; `404` for an unknown or merged team |
@@ -1231,7 +1263,7 @@ The repo is public, and Lock-In runs on the open internet. Threats that matter: 
 
 ### 12.5 Secrets and venue data in the repo
 
-- No secrets exist in the repo or the binary. The host password and sessions live only in the data folder. (The Launch AI features will read an API key from an environment variable or a data-folder file, never the repo.)
+- No secrets exist in the repo or the binary. The host password and sessions live only in the data folder. The AI key (12.7) comes from the service's environment only: never the repo, the venue file, `config.json` or the console, and never logged.
 - `.gitignore` (B0) excludes `data/`, `*.db`, `auth.json`, `config.json` and `dist/`.
 - Test fixtures and the default theme use made-up venue names only.
 
@@ -1256,6 +1288,15 @@ The room code keeps casual strangers out of the night, so only screens in the pu
 - What it does not stop: someone in the pub passing the room code on before Quiz Start. The host can remove teams in the lobby.
 
 ---
+
+### 12.7 AI help (Cas 2026-11-30; docs/NOTES.md "AI features: agreed plan")
+
+- **One door.** Features call `app.services.ai.ask(feature, { system, prompt, jsonShape?, webSearch?, maxTokens? })` (`src/server/ai/service.ts`). It throws `AiError` with a `kind` (`off`, `no_key`, `over_cap`, `bad_key`, `rate_limited`, `overloaded`, `timeout`, `unreachable`, `declined`, `bad_reply`) and a message for the host; the feature then works as it does without AI. `canUse(feature)` says beforehand whether a call would be tried. Nothing an AI says changes a quiz, a mark or a score without a host tap.
+- **Gate.** A call runs only when `venue.ai.enabled` and the feature's switch are on, a key is set, and this month's estimated spend (6.2d) is under `venue.ai.monthlyCapUsd`.
+- **Provider.** `AiProvider` (`src/server/ai/provider.ts`) has one method, `ask(call)`. For 1.0 the only provider is Anthropic (`anthropic.ts`): the Messages API over `fetch` (no SDK, no runtime dependency), API version `2026-10-21`, structured output for `jsonShape`, the web search tool for `webSearch`, a paused search resumed up to 3 times, 2 retries on 429, 5xx and dropped connections (waiting as `retry-after` asks, at most 10 s, never past the call's time), no retry on a timeout or another 4xx. Sonnet 5.5 calls name Sonnet 5 (same price) as the server-side fallback if the model declines. Another provider is one more file.
+- **Models** are picked in code per feature (`models.ts`): Brewmaster and Bouncer use Claude Sonnet 5.5 (effort medium, 2 and 3 minutes), the Ref and the Regular Claude Haiku 5.5 (effort low, 15 and 10 seconds), the key test Haiku. `LOCKIN_AI_MODEL_<FEATURE>` in the environment replaces one (4.2).
+- **Network.** The systemd unit keeps `IPAddressDeny=any` and allows only `localhost` and Anthropic's published API ranges (`160.79.104.0/23`, `153.61.224.0/22`, `2607:6bc0::/48`); RELEASE.md "AI help".
+- **Tests** use `tests/helpers/fake-ai.ts` or a stand-in `fetch`; no test calls a real API.
 
 ## 13. Testing
 

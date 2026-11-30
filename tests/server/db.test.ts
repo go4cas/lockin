@@ -22,6 +22,7 @@ const EXPECTED: Record<string, string[]> = {
   sudden_deaths: ["night_id", "seq", "position", "team_ids", "question_id", "right_ids"],
   results: ["night_id", "team_id", "position", "shared", "total", "round_scores", "round_wins", "decided_by"],
   host_sessions: ["token_hash", "created_at", "last_seen_at", "expires_at"],
+  ai_usage: ["month", "feature", "calls", "input_tokens", "output_tokens", "web_searches", "cost_micros"],
 };
 
 describe("database (TECH-SPEC 6.2)", () => {

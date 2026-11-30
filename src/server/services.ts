@@ -14,6 +14,8 @@ import { ThemeLibrary } from "./branding/themes.ts";
 import pkg from "../../package.json" with { type: "json" };
 import { DisplayPairing } from "./display/pairing.ts";
 import { QuizStore } from "./quizzes/store.ts";
+import { AiService } from "./ai/service.ts";
+import type { AiProvider } from "./ai/provider.ts";
 import { rules as defaultRules } from "./rules/index.ts";
 import type { FileSource } from "./static.ts";
 
@@ -39,6 +41,8 @@ export interface Services {
   readonly quizStore: QuizStore;
   /** Display pairing (REVIEW finding 4, D2, SA-11). */
   readonly displayPairing: DisplayPairing;
+  /** AI help (H-32, H-33, H-38, T-24): the one door to the AI provider, with the switches and the spend cap. */
+  readonly ai: AiService;
 }
 
 /** Test doubles for the pure services; stores always come from the app's own data folder. */
@@ -50,6 +54,17 @@ export interface ServiceDeps {
   clock: Clock;
   files: FileSource;
   log: (message: string) => void;
+  /** AI help: the server's environment (ANTHROPIC_API_KEY, LOCKIN_AI_MODEL_*), and test doubles. */
+  ai?: AiOptions;
+}
+
+export interface AiOptions {
+  /** The server's environment. Without it there is no key, so AI help can't run. */
+  env?: Record<string, string | undefined>;
+  /** A fake provider for tests (null: no key). */
+  provider?: AiProvider | null;
+  /** The real Anthropic provider's fetch, for its tests. */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -91,6 +106,13 @@ export function createServices(deps: ServiceDeps, overrides: ServiceOverrides = 
     themes: new ThemeLibrary(deps.dataDir, branding, pkg.version, deps.log),
     quizStore,
     displayPairing: new DisplayPairing(deps.dataDir, deps.clock, deps.log),
+    ai: new AiService({
+      db: deps.db, clock: deps.clock, log: deps.log,
+      settings: () => branding.venue().ai,
+      env: deps.ai?.env ?? {},
+      provider: deps.ai?.provider,
+      fetch: deps.ai?.fetch,
+    }),
   };
   return { services, ready };
 }

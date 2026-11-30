@@ -73,7 +73,8 @@ export async function main(argv: string[], env: Record<string, string | undefine
         const crash = crashHandler((m) => console.error(`${new Date().toISOString()} ${m}`), (c) => process.exit(c));
         process.on("uncaughtException", (e) => crash("An error nobody caught", e));
         process.on("unhandledRejection", (e) => crash("A promise failed and nobody caught it", e));
-        const running = await startServer(config, appOptions);
+        // AI help reads its key from the environment only (never a flag or config.json).
+        const running = await startServer(config, { ...appOptions, ai: { env, ...appOptions.ai } });
         const stop = async () => {
           await running.stop();
           process.exit(0);
