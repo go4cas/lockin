@@ -112,6 +112,16 @@ function checkSettings(v: unknown, add: (p: string, m: string) => void): QuizSet
   };
 }
 
+/**
+ * Checks one question as the draft check does (AI help sends questions from the builder's
+ * unsaved draft): the question rebuilt in field order, or the first problem.
+ */
+export function checkDraftQuestion(q: unknown, label: string): { ok: true; question: DraftQuestion } | { ok: false; message: string } {
+  const problems: { path: string; message: string }[] = [];
+  const question = checkQuestion(q, "", label, new Set(), (path, message) => problems.push({ path, message }));
+  return question ? { ok: true, question } : { ok: false, message: problems[0]?.message ?? `${label} is not valid.` };
+}
+
 function checkQuestion(q: unknown, path: string, label: string, seen: Set<string>, add: (p: string, m: string) => void): DraftQuestion | null {
   if (!isObj(q)) { add(path, `${label} is not a JSON object.`); return null; }
   let ok = true;

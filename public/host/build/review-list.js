@@ -1,8 +1,9 @@
 // @ts-check
 // A review list of candidate questions (Cas, 2026-11-30): the quiz master ticks the ones to
 // keep, asks for more to replace the rest, then adds the kept ones to the round. Open Trivia
-// DB import uses it; Brewmaster (the AI question generator) is meant to use it too, so it
-// knows nothing about where the candidates came from.
+// DB import and Brewmaster (the AI question writer) both use it, so it knows nothing about
+// where the candidates came from. A candidate may carry a check (Brewmaster's: Bouncer's ✓ or
+// ⚠ and the reason).
 //
 // Arrow 1.0.6 (pitfalls in docs/NOTES.md): rows hold plain values only, and a row's key
 // carries a generation, so a changed list always gets fresh rows. Which rows are ticked is
@@ -10,7 +11,11 @@
 import { html, reactive } from "/vendor/arrow/index.mjs";
 
 /** @typedef {import("../../../src/shared/formats").DraftQuestion} DraftQuestion */
-/** @typedef {{ key: string, question: DraftQuestion, meta: string }} Candidate */
+/** @typedef {import("../../../src/shared/ai-api").BrewCheck} Check */
+/** @typedef {{ key: string, question: DraftQuestion, meta: string, check?: Check }} Candidate */
+
+/** @type {Record<string, string>} */
+const CHECK_MARK = { ok: "✓ Checked by Bouncer", warn: "⚠", unchecked: "" };
 
 /** "B. Paris" style letter for option i. @param {number} i */
 const letter = (i) => String.fromCharCode(65 + i);
@@ -31,24 +36,35 @@ export function answerLine(q) {
 }
 
 /**
+ * What a list holds, as plain data: pass the same object to a new list (after the round's
+ * editor was rebuilt) and it shows the same candidates with the same ticks.
+ * @typedef {{ items: Candidate[], kept: Set<string> }} ReviewMemory
+ */
+
+/** @returns {ReviewMemory} */
+export const reviewMemory = () => ({ items: [], kept: new Set() });
+
+/**
  * Makes a review list. `view()` is its template; mount it once and keep it mounted.
- * @param {{ label: string }} opts label for screen readers, e.g. "Questions from Open Trivia DB"
+ * @param {{ label: string, memory?: ReviewMemory }} opts label for screen readers, e.g. "Questions from Open Trivia DB"
  */
 export function createReviewList(opts) {
+  const mem = opts.memory ?? reviewMemory();
   const state = reactive({
-    items: /** @type {Candidate[]} */ ([]),
+    items: /** @type {Candidate[]} */ (mem.items),
     gen: 0,
     /** how many are ticked; kept in step with `kept` */
-    count: 0,
+    count: mem.items.filter((c) => mem.kept.has(c.key)).length,
   });
   /** @type {Set<string>} keys of ticked candidates */
-  const kept = new Set();
+  const kept = mem.kept;
 
   const current = () => /** @type {Candidate[]} */ (state.items);
   const sync = () => { state.count = current().filter((c) => kept.has(c.key)).length; };
 
   /** @param {Candidate[]} items */
   function show(items) {
+    mem.items = items;
     state.items = items;
     state.gen++;
     sync();
@@ -72,6 +88,8 @@ export function createReviewList(opts) {
         <ol class="rv-opts" hidden="${opts.length === 0}">${opts.map((o, k) => html`<li class="${k === a.correct ? "rv-right" : ""}"><b>${letter(k)}</b> ${o}</li>`)}</ol>
         <p class="rv-a">${answerLine(q)}</p>
         <p class="rv-meta">${c.meta}</p>
+        <p class="${`rv-check ${c.check ? c.check.state : ""}`}" hidden="${!c.check}">${c.check ? [CHECK_MARK[c.check.state], c.check.message].filter(Boolean).join(" ") : ""}
+          <a href="${c.check && c.check.source ? c.check.source.url : "#"}" target="_blank" rel="noopener noreferrer" hidden="${!(c.check && c.check.source)}">${c.check && c.check.source ? `Source: ${c.check.source.title}` : ""}</a></p>
       </div>
     </li>`.key(`${gen}:${c.key}`);
   };
@@ -80,6 +98,8 @@ export function createReviewList(opts) {
     state,
     /** Shows a new set of candidates; nothing is ticked. @param {Candidate[]} items */
     set(items) { kept.clear(); show(items); },
+    /** Shows the memory again (another list with the same memory changed it). */
+    reload() { show(mem.items); },
     /** Empties the list. */
     clear() { kept.clear(); show([]); },
     /** The ticked candidates, in list order. */

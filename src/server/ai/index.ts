@@ -5,6 +5,7 @@
 
 import type { App } from "../app.ts";
 import { errorResponse, json } from "../http.ts";
+import { registerBuilderAi } from "./builder-routes.ts";
 
 export { AiService } from "./service.ts";
 export { AiError } from "./provider.ts";
@@ -36,4 +37,7 @@ export function register(app: App): void {
       testing = false;
     }
   }, { host: true });
+
+  // Bouncer and Brewmaster, the quiz builder's AI help.
+  registerBuilderAi(app);
 }
