@@ -1,14 +1,16 @@
 // @ts-check
 // Marking (H-10): groups of the same normalised answer, nearest matches first, accepted
 // or rejected in one tap for every team in the group. Reveal waits until nothing is pending.
+// H-38, the Ref: typed answers the AI rates as likely right get a badge and a reason and come
+// first. It only suggests; the host still taps Accept or Reject.
 import { html } from "/vendor/arrow/index.mjs";
-import { acceptedList, pickMarkingQuestion, plural, sortGroups, teamNames } from "./logic.js";
+import { acceptedList, pickMarkingQuestion, plural, refNote, sortGroups, teamNames } from "./logic.js";
 import { enabled, page, send, ui } from "./state.js";
 import { pool } from "./ui.js";
 import { paperMarks } from "./paper.js";
 
 /** @typedef {import("../../../src/shared/protocol").MarkingQuestion} MarkingQuestion */
-/** @typedef {import("../../../src/shared/rules-api").AnswerGroup} AnswerGroup */
+/** @typedef {import("../../../src/shared/protocol").MarkingGroup} MarkingGroup */
 
 function questions() {
   return page.view && page.view.marking ? page.view.marking.questions : [];
@@ -49,6 +51,7 @@ export function markQuestion(get) {
     <p class="muted s">${() => (get()?.question.answer.type === "text"
       ? "Exact matches are already marked right. Each answer below is marked once for every team that gave it. Accepting adds it to this question's accepted answers in the quiz, so it is right next time too."
       : "Marked automatically. Change a group if the quiz's answer was wrong.")}</p>
+    <p class="ref-note s" role="status" hidden="${() => !refNote(get())}">${() => refNote(get())}</p>
     <ul class="groups">${pool(() => { const x = get(); return x ? sortGroups(x.groups) : []; }, (g) => groupRow(() => get()?.question.id || "", g))}</ul>
     <div class="group none" hidden="${() => !get()?.noAnswer.length}">
       <div><p class="a">— no answer —</p><p class="who">${() => { const x = get(); return x && page.view ? teamNames(page.view, x.noAnswer).join(", ") : ""; }}</p></div>
@@ -60,7 +63,7 @@ export function markQuestion(get) {
 /**
  * One answer group: row i of the pool shows the chosen question's group i.
  * @param {() => string} questionId
- * @param {() => AnswerGroup | undefined} g
+ * @param {() => MarkingGroup | undefined} g
  */
 function groupRow(questionId, g) {
   const mark = (/** @type {"correct" | "wrong"} */ value) => {
@@ -73,8 +76,14 @@ function groupRow(questionId, g) {
     if (!x || !x.nearest || x.nearest.similarity >= 1 || x.nearest.similarity < 0.6 || x.mark !== "pending") return "";
     return `close to "${x.nearest.accepted}"`;
   };
-  return html`<li class="${() => `group ${g()?.mark || ""}`}" hidden="${() => !g()}">
+  /** H-38: the Ref's reason, on a group still to mark. */
+  const likely = () => {
+    const x = g();
+    return x && x.mark === "pending" && x.likely ? x.likely : "";
+  };
+  return html`<li class="${() => `group ${g()?.mark || ""}${likely() ? " is-likely" : ""}`}" hidden="${() => !g()}">
     <div>
+      <p class="likely" hidden="${() => !likely()}"><span class="pill venue"><i></i>Likely right</span> <span class="why">${() => likely()}</span></p>
       <p class="a">${() => g()?.display || ""}</p>
       <p class="who">${() => { const x = g(); if (!x || !page.view) return ""; const n = teamNames(page.view, x.teamIds); return n.join(", ") + (n.length > 1 ? ` (${n.length} teams)` : ""); }}
         <span class="near" hidden="${() => !near()}">${() => `· ${near()}`}</span></p>

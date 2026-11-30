@@ -16,6 +16,9 @@ import { ClockScheduler } from "../../src/server/night/scheduler.ts";
 import { fileSources, venueFrom } from "../../src/server/night/sources.ts";
 import { BrandingStore } from "../../src/server/branding/store.ts";
 import { FakeClock } from "../helpers/fake-clock.ts";
+import { FakeAi } from "../helpers/fake-ai.ts";
+import type { NightAi } from "../../src/server/night/ref.ts";
+import type { AiFeature } from "../../src/shared/formats.ts";
 
 // --- Rules: a small, literal implementation of TECH-SPEC 8 -------------------------
 
@@ -217,7 +220,7 @@ export interface Rig {
   close(): void;
 }
 
-export function rig(opts: { dataDir?: string; clock?: FakeClock; rules?: Rules; copy?: ReturnType<typeof fakeCopy>; log?: (m: string) => void } = {}): Rig {
+export function rig(opts: { dataDir?: string; clock?: FakeClock; rules?: Rules; copy?: ReturnType<typeof fakeCopy>; log?: (m: string) => void; ai?: NightAi } = {}): Rig {
   const dataDir = opts.dataDir ?? mkdtempSync(join(tmpdir(), "lockin-night-"));
   const clock = opts.clock ?? new FakeClock();
   const db = openDb(join(dataDir, "lockin.db"));
@@ -228,7 +231,7 @@ export function rig(opts: { dataDir?: string; clock?: FakeClock; rules?: Rules; 
   const engine = new Engine({
     db, clock, scheduler, sources: fileSources(dataDir, venueFrom(new BrandingStore(dataDir))), rules, copy,
     saveAcceptedAnswer: (quizId, qid, t) => { saved.push([quizId, qid, t]); }, publicUrl: "https://quiz.example.com",
-    log: opts.log,
+    log: opts.log, ai: opts.ai,
   });
   const events: Rig["events"] = [];
   engine.onChange = (e) => events.push(e);
@@ -238,7 +241,7 @@ export function rig(opts: { dataDir?: string; clock?: FakeClock; rules?: Rules; 
     advance(ms) { clock.advance(ms); scheduler.runDue(); },
     restart() {
       engine.stop(); scheduler.stop(); db.close();
-      return rig({ dataDir, clock, rules, copy });
+      return rig({ dataDir, clock, rules, copy, ai: opts.ai });
     },
     close() { engine.stop(); scheduler.stop(); db.close(); rmSync(dataDir, { recursive: true, force: true }); },
   };
@@ -265,3 +268,22 @@ export function host(r: Rig, name: Parameters<Engine["command"]>[1], args: Recor
 export function code(res: { ok: boolean; error?: { code: string } }): string {
   return res.ok ? "ok" : res.error!.code;
 }
+
+// --- AI help for the night (H-38 the Ref, T-24 the Regular) ------------------------------
+
+/**
+ * A NightAi on a FakeAi: `on` is what canUse answers for every feature (the venue's switches,
+ * the key and the cap in one). `asked` lists each call's feature.
+ */
+export function fakeNightAi(fake = new FakeAi()): NightAi & { fake: FakeAi; on: Partial<Record<AiFeature, boolean>>; asked: AiFeature[] } {
+  const asked: AiFeature[] = [];
+  const on: Partial<Record<AiFeature, boolean>> = { ref: true, regular: true };
+  return {
+    fake, on, asked,
+    canUse: (f) => on[f] === true,
+    ask: (f, req) => { asked.push(f); return fake.ask({ ...req, model: "claude-haiku-5-5", effort: "low", timeoutMs: 1_000 }); },
+  };
+}
+
+/** Lets pending promise callbacks (a fake AI's reply) run. */
+export const settle = () => new Promise((r) => setTimeout(r, 0));

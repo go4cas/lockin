@@ -700,7 +700,8 @@ interface EngineState {
   round: number;                    // 0-based current or upcoming round
   shown: number;                    // questions shown in this round so far
   questions: Record<string, { status: "hidden" | "open" | "locked"; openedAt?: number; lockedAt?: number;
-    clipLine?: string | null }>;     // a question with a clip: the phones' clip_video / clip_audio line, picked when it opens
+    clipLine?: string | null;        // a question with a clip: the phones' clip_video / clip_audio line, picked when it opens
+    ref?: Record<string, string> }>; // H-38, the Ref: group key -> reason, for typed answers it rates likely right; present (maybe empty) once it has looked
   timer: TimerState;
   revealIndex: number;
   halftimeShown: boolean;
@@ -805,6 +806,8 @@ In order: Unicode NFKD and drop combining marks (accents); lower-case; replace `
 Marking runs when a question locks. Text answers that stay `pending` go to the review queue as groups (`groupText`), ordered by `nearest.similarity` descending, so close matches come first. Similarity is `1 - distance / max(length)` with optimal string alignment (Damerau-Levenshtein) distance on normalised strings. Fuzzy matches are only suggestions; they are never marked correct without the host.
 
 After `mark.group` with `correct`, the group's `display` is added to `accepted`, and any other pending answers on that question whose normalised form now matches are marked too.
+
+**The Ref (H-38, AI marking help).** When a question locks and the Ref may run (`ai.canUse("ref")`), the engine sends the pending phone groups of each newly locked text question (at most 12 questions and 40 groups each, closest first) to the AI in one call, after the lock is written: question text, accepted answers, the host's note and the typed answers, never team names (`src/server/night/ref.ts`). The reply names the groups that are likely right, each with a reason of at most 60 characters; it is saved in `questions[id].ref` (7.5) in a unit of work of its own, so it survives a restart. The host view shows it as `MarkingGroup.likely` and `MarkingQuestion.ref` (10.3), and the console puts those groups first among the pending ones. Nothing is marked: the host still taps Accept or Reject (`mark.group`). Off, no key, over the cap, slow, failed or an unreadable reply: no badges, and marking is as above. A night never waits on it.
 
 ### 8.3 Scoring (S-06)
 
@@ -1128,9 +1131,13 @@ export interface QuestionHost extends QuestionPublic {
   note: string | null;
   answerText: string;
 }
+export interface MarkingGroup extends AnswerGroup {
+  likely: string | null;           // H-38: the Ref's reason when it rates the group likely right
+}
 export interface MarkingQuestion {
   question: QuestionHost;
-  groups: AnswerGroup[];           // text: grouped; other types: one group per distinct value, already marked
+  groups: MarkingGroup[];          // text: grouped; other types: one group per distinct value, already marked
+  ref: "checking" | "done" | null; // H-38: the Ref is looking / has looked / didn't (off, failed, not text)
   noAnswer: string[];              // phone team ids with no answer (marked wrong)
   paper: { teamId: string; value: AnswerValue | null; display: string | null; mark: Mark }[];   // H-29: every paper team in the question
   pending: number;                 // teams still pending on this question
