@@ -5,6 +5,7 @@ import { html, nextTick, reactive, watch } from "/vendor/arrow/index.mjs";
 import { loading, spinner } from "../loading.js";
 import { ApiError, getQuiz, isOffline, groupProblems, readinessLabel, saveQuiz, uploadImage, CLIP_RULES, clipProblem, uploadClip } from "./api.js";
 import { prepareImage } from "./image.js";
+import { importPanel } from "./importer.js";
 
 /** @typedef {import("./api.js").QuizDraft} QuizDraft */
 /** @typedef {import("./api.js").Problem} Problem */
@@ -503,10 +504,33 @@ export function mountBuilder(root, quizId) {
     <p class="muted">This quiz has no rounds yet.</p>
     <button type="button" class="btn primary" @click="${() => addRound()}">+ Add round</button></div>`;
 
+  /** A question nobody has written yet: no text and no media (an imported one fills it first). @param {Question} q */
+  const isBlank = (q) => q.text.trim() === "" && !q.media;
+
+  /**
+   * Puts imported questions in a round: first in place of blank questions, then at the end,
+   * up to 30. Returns how many went in.
+   * @param {Round} r @param {Question[]} qs
+   */
+  function addImported(r, qs) {
+    let k = 0;
+    for (let j = 0; j < r.questions.length && k < qs.length; j++) {
+      if (isBlank(/** @type {Question} */ (r.questions[j]))) r.questions[j] = /** @type {Question} */ (qs[k++]);
+    }
+    while (k < qs.length && r.questions.length < 30) r.questions.push(/** @type {Question} */ (qs[k++]));
+    return k;
+  }
+
   /** @param {Round} r */
   const roundEditor = (r) => {
     const i = roundIndex(r.id);
     const rounds = d().rounds;
+    const imp = importPanel({
+      room: () => 30 - r.questions.filter((q) => !isBlank(q)).length,
+      add: (/** @type {Question[]} */ qs) => addImported(r, qs),
+      newId: () => newId("q-"),
+      roundName: () => r.title.trim() || `round ${roundIndex(r.id) + 1}`,
+    });
     return html`<div class="b-pane">
       <div class="row between">
         <h1>Round ${i + 1}</h1>
@@ -523,11 +547,15 @@ export function mountBuilder(root, quizId) {
         <p class="muted s">Shown on the display when the round starts. ${() => count([...r.title].length, 60)}</p>
       </div>
       <h2>Questions</h2>
-      <ol class="q-list">${() => r.questions.map((q) => html`<li><a href="#" @click="${(/** @type {Event} */ e) => { e.preventDefault(); select("question", q.id); }}">${() => q.text.trim() || "No question text yet"}</a><span class="muted s">${() => ((q.points ?? 1) > 1 ? ` · ${q.points} points` : "")}</span></li>`.key(q.id))}</ol>
+      <ol class="q-list">${() => r.questions.map((q) => html`<li><a href="#" @click="${(/** @type {Event} */ e) => { e.preventDefault(); select("question", q.id); }}">${() => q.text.trim() || "No question text yet"}</a><span class="muted s">${() => ((q.points ?? 1) > 1 ? ` · ${q.points} points` : "")}</span><span class="muted s">${q.source ? ` · ${q.source.name}` : ""}</span></li>`.key(q.id))}</ol>
       <p class="muted s" hidden="${() => !r.questions.some((q) => (q.points ?? 1) > 1)}">${() => `This round is worth ${r.questions.reduce((n, q) => n + (q.points ?? 1), 0)} points.`}</p>
-      ${() => (r.questions.length < 30
-        ? html`<button type="button" class="btn ghost" @click="${() => addQuestion(r.questions, 30, false)}">+ Add question</button>`
-        : html`<p class="muted s">A round can have at most 30 questions.</p>`)}</div>`;
+      <div class="row">
+        ${() => (r.questions.length < 30
+          ? html`<button type="button" class="btn ghost" @click="${() => addQuestion(r.questions, 30, false)}">+ Add question</button>`
+          : html`<p class="muted s">A round can have at most 30 questions.</p>`)}
+        ${imp.button()}
+      </div>
+      ${imp.panel()}</div>`;
   };
 
   const sdEditor = () => html`<div class="b-pane">
@@ -723,6 +751,8 @@ export function mountBuilder(root, quizId) {
           <button type="button" class="btn danger" @click="${() => deleteQuestion(q.id)}">Delete</button>
         </div>
       </div>
+      <p class="b-source" hidden="${() => !q.source}"><span class="tag">${() => (q.source ? `From ${q.source.name}` : "")}</span>
+        <span class="muted s">${() => (q.source && q.source.licence ? `Shared under ${q.source.licence}. Lock-In credits it under the question on the display and in the phones' credits. Your edits stay under this licence.` : "Lock-In credits it under the question on the display and in the phones' credits.")}</span></p>
       <div class="field">
         <label class="l" for="q-text">Question</label>
         <textarea id="q-text" class="input" rows="3" maxlength="300" spellcheck="true" lang="${document.documentElement.lang || "en"}"

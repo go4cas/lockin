@@ -519,7 +519,7 @@ Done when:
 | H-27 | Wager rounds | Later | B |
 | H-28 | Bonus questions worth more than 1 point (moved to MVP 2026-11-29, see below) | MVP | N7, C |
 | H-29 | Paper mode: teams answer on paper sheets, the host adds them and marks them in the console (moved to MVP 2026-11-29, see below) | MVP | B, C |
-| H-30 | Import questions from the Open Trivia DB or other formats | Later | B, N6 |
+| H-30 | Import questions from the Open Trivia DB into a round: pick category, how many, difficulty and type, tick the ones to keep in a preview, fetch more to replace the rest; each imported question keeps its source and CC BY-SA licence, credited on the display and phones. Works with AI help off (Cas, 2026-11-30). Other formats stay Later | MVP | B, N6 |
 | H-31 | Grammar check in the builder | Later | N6, R |
 | H-32 | AI question generator, the QM reviews every question; optional, needs internet and an API key kept out of the repo | Launch | B, N6, C |
 | H-33 | AI verifier: checks the QM's questions and answers for accuracy, same conditions | Launch | N6, C |

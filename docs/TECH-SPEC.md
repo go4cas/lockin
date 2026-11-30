@@ -306,7 +306,16 @@ export interface Question {
   timerSeconds?: number;           // 10..300, overrides settings.timerSeconds
   points?: number;                 // H-28 bonus points: 1..10 for a right answer, default 1; ignored on sudden-death questions (they are not scored)
   media?: Media;
+  source?: QuestionSource;         // H-30: where an imported question came from; kept when the QM edits it
   answer: AnswerSpec;
+}
+
+/** H-30 (Cas, 2026-11-30): an imported question's source and licence. Open Trivia DB questions get
+ *  { name: "Open Trivia DB", licence: "CC BY-SA 4.0", url: "https://opentdb.com" }. */
+export interface QuestionSource {
+  name: string;                    // 1..60 chars, no control characters
+  licence?: string;                // 1..40 chars
+  url?: string;                    // https only, at most 200 chars
 }
 
 export type Media =
@@ -961,6 +970,7 @@ export interface NightInfo {
   lockMode: "question" | "round";
   teamCount: number;
   started: boolean;                // after Quiz Start
+  credits: string[];               // H-30: one entry per source of tonight's imported questions, "Open Trivia DB (CC BY-SA 4.0)"; phones list them under "Powered by Lock-In"
   clips: boolean;                  // the quiz has clips: the display asks for one press of OK in the lobby
 }
 export interface RoundInfo { index: number; title: string; questionCount: number; isHalftimeRound: boolean; isLast: boolean }
@@ -980,6 +990,7 @@ export interface QuestionPublic {
     line: string | null;           // phones: the clip_video / clip_audio line
     play: { state: "stopped" | "playing" | "paused"; positionMs: number; at: number | null };
   } | null;
+  credit: string | null;           // H-30: an imported question's "name (licence)"; the display shows "Question: ..." small under it
   input:
     | { type: "text" }
     | { type: "choice"; options: string[] }
@@ -1219,7 +1230,7 @@ The repo is public, and Lock-In runs on the open internet. Threats that matter: 
 
 ### 12.4 Web hardening
 
-- Every response: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and `Permissions-Policy: camera=(), microphone=(), geolocation=()` (SA-13). When `publicUrl` is https, also `Strict-Transport-Security: max-age=31536000`. Everything under `/api/` is `Cache-Control: no-store` unless the route sets its own (quizzes and history carry answers). Pages get a `Content-Security-Policy` of `default-src 'self'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'` (`'unsafe-inline'` for styles stays: Arrow sets `style` attributes and `style-src-attr` is not in the display baseline). Uploaded files (including SVG logos) are served with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and are only ever shown through `<img>`, so script in an SVG cannot run.
+- Every response: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and `Permissions-Policy: camera=(), microphone=(), geolocation=()` (SA-13). When `publicUrl` is https, also `Strict-Transport-Security: max-age=31536000`. Everything under `/api/` is `Cache-Control: no-store` unless the route sets its own (quizzes and history carry answers). Pages get a `Content-Security-Policy` of `default-src 'self'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`; the builder page `/host/build` alone adds `https://opentdb.com` to `connect-src`, for the Open Trivia DB import (H-30), which the QM's browser calls itself (`'unsafe-inline'` for styles stays: Arrow sets `style` attributes and `style-src-attr` is not in the display baseline). Uploaded files (including SVG logos) are served with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and are only ever shown through `<img>`, so script in an SVG cannot run.
 - Mutating HTTP requests and WebSocket upgrades must have an `Origin` that matches `publicUrl`; otherwise `403`.
 - **Sockets and messages (SA-04):** at most 600 open sockets in total and 120 per client IP (a full pub on one Wi-Fi address, with room for every phone reconnecting at once); over the cap the upgrade answers `429` and no socket is made. Each non-host socket has a message budget of 20, refilled at 10 a second, pings included; over it, `bye { reason: "protocol" }`. Frames are at most 32 KB. A socket with 1 MB of unsent data queued (it is not reading) is closed. Team commands are checked before the engine copies the night, and an `answer.submit` that repeats the team's current answer is answered without a write or a broadcast. Host-only view updates (team presence, display counts) are sent at most every 250 ms.
 - **Runtime (SA-05):** the binary carries the Bun runtime, so a Bun security release only helps once the binary is rebuilt. `serve` refuses to start on a Bun older than `MIN_BUN` (`src/server/runtime.ts`, now 1.4.5); `package.json` engines and CI match it. A weekly CI job fails when a newer 1.4.x is out. Release rule: when Bun publishes a security release, raise `MIN_BUN`, rebuild and redeploy.

@@ -80,10 +80,18 @@ const about = reactive({ version: "" });
 if (W.LockIn.version) W.LockIn.version((/** @type {string} */ v) => { about.version = v; });
 const versionTag = () => html`<span class="app-version">${() => (about.version ? "v" + about.version : "")}</span>`;
 
-/** The credit links to Lock-In's source (AGPL-3.0 section 13; the address is in shared/source.js). */
-const credit = () => (W.LockIn.SOURCE_URL
+/** Tonight's question sources, "Open Trivia DB (CC BY-SA 4.0)" (Cas, 2026-11-30), or "". */
+const sourcesLine = () => {
+  const list = /** @type {TeamView | null} */ (page.view)?.night?.credits ?? [];
+  return list.length ? `Questions from ${list.join(", ")}` : "";
+};
+
+/** The credit links to Lock-In's source (AGPL-3.0 section 13; the address is in shared/source.js).
+ *  Under it, the sources of tonight's imported questions; always mounted, hidden when there are none. */
+const credit = () => html`<div class="credit-block">${W.LockIn.SOURCE_URL
   ? html`<div class="credit">Powered by <a href="${W.LockIn.SOURCE_URL}" target="_blank" rel="noopener noreferrer" aria-label="Lock-In, free software">${lockup(html, "mono")}</a>${versionTag()}</div>`
-  : html`<div class="credit">Powered by ${lockup(html, "mono")}${versionTag()}</div>`);
+  : html`<div class="credit">Powered by ${lockup(html, "mono")}${versionTag()}</div>`}
+  <div class="credit-sources" hidden="${() => !sourcesLine()}">${() => sourcesLine()}</div></div>`;
 
 /** A host-voice line, or nothing (never carries information the team needs). */
 const voice = (/** @type {() => string | null} */ get) => html`${() => (get() ? html`<p class="voice">${() => get() ?? ""}</p>` : "")}`;

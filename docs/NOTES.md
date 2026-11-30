@@ -683,3 +683,53 @@ Cas asked for "Last used" in the Quizzes list, plus a date on each quiz so the l
   `tests/rules/standings.test.ts`, `tests/quizzes/draft-ready.test.ts`, the replay test in
   `tests/night/clips.test.ts`, and `tests/e2e/clips-browser.ts` (bonus pill on display and phone,
   builder Points, Play again at the reveal plays beside the answer and stops on the next answer).
+
+## Open Trivia DB import, H-30 (Cas, 2026-11-30)
+
+- **Asked by Cas:** an import in the builder, the same keep/replace pattern as Brewmaster, credit
+  shown to the QM, on the display and on phones. Works with AI help off. H-30 moves Later -> MVP.
+- **Flow.** A round's editor has "Import from Open Trivia DB" beside "+ Add question". The panel
+  loads the categories from `api_category.php`; the QM picks category, how many (up to 50, and
+  never more than the round has room for), difficulty, type (any, multiple choice, true or false)
+  and, for multiple choice, whether teams pick from the options or type the answer. The preview
+  lists each question with its options (right one in the venue colour), answer, category and
+  difficulty. Tick the keepers, "Fetch more to replace the rest" swaps only the unticked ones in
+  their places, "Add N to the round" fills the round's blank questions first, then adds at the
+  end (30 at most). They become normal questions; "+ Add question" still adds your own.
+- **Mapping.** url3986 decoding (`decodeURIComponent`; control characters dropped; Arrow renders
+  text, never HTML). True or false -> a choice with options True, False. Multiple choice -> a
+  choice with the options shuffled, or a typed answer with the right answer accepted. Anything
+  over Lock-In's limits (300 / 100 characters) or with repeated options is left out, with a note.
+- **Who calls opentdb.com: the QM's browser, not the server.** The AI groundwork pins the unit's
+  outbound traffic to Anthropic's published ranges with systemd `IPAddressAllow`, which only
+  takes addresses. Open Trivia DB publishes no fixed range, so a server-side call would need the
+  VPS egress loosened or a forward proxy (a security change for Cas). Calling from the browser
+  needs neither: only `/host/build` gets `connect-src 'self' https://opentdb.com`
+  (`BUILDER_CSP` in `src/server/http.ts`); every other page keeps `PAGE_CSP`. Requests go with
+  `credentials: "omit"` and no referrer, so nothing about the venue is sent. A self-hosted venue
+  needs nothing extra either. Not checked from this container (opentdb.com is blocked here):
+  that opentdb.com sends `Access-Control-Allow-Origin: *`; it is widely used from browser apps.
+  If it ever stopped, the panel shows "Can't reach Open Trivia DB" and nothing else breaks.
+- **Rate limit and token.** `public/host/build/opentdb.js`: one client per page, calls queued at
+  least 5.2 s apart ("Waiting 4 s: Open Trivia DB takes one request every 5 seconds"); a session
+  token (one request at a time, kept in `localStorage` with try/catch) so later imports skip
+  questions already sent. Codes: 1 -> "hasn't got that many", 3 -> new token, 4 -> reset the token
+  once and say repeats may come back, 5 -> wait and retry.
+- **Schema (contract change, Cas's OK with the feature).** `Question.source?` / `DraftQuestion.source?`
+  `{ name, licence?, url? }` in `formats.ts`, checked by `checkSource` in both the draft check and
+  readiness, kept when the question is edited (share-alike). Old quizzes are unchanged.
+  `QuestionPublic.credit` ("Open Trivia DB (CC BY-SA 4.0)" or null) and `NightInfo.credits`
+  (tonight's distinct sources) in `protocol.ts`. TECH-SPEC 5.2, 10.3 and 12.4 updated.
+- **Credits.** Builder: "From Open Trivia DB" tag on the question with the licence line, and
+  "· Open Trivia DB" in the round's question list. Display: "Question: Open Trivia DB (CC BY-SA
+  4.0)", small and muted, under the question, the reveal and the sudden-death question. Phones:
+  "Questions from Open Trivia DB (CC BY-SA 4.0)" under "Powered by Lock-In" when the night has
+  any. All always mounted and hidden when empty (Arrow pitfalls above).
+- **Shared review list for Brewmaster.** `public/host/build/review-list.js` knows nothing about
+  where candidates come from: `set`, `kept`, `unkept`, `replaceUnkept`, `tickAll`, `view`. Ticks
+  live outside the reactive state so ticking never redraws rows; a generation in each row key
+  gives fresh rows when the list changes. Brewmaster should reuse it (told the AI groundwork thread).
+- Tests: `tests/quizzes/opentdb.test.ts` (decoding, mapping, client gap/token/codes, source
+  checks, display and phone credits, builder CSP); fixtures `display/asking-credit`,
+  `team/lobby-credits`. Checked in Chromium against the real server with opentdb.com mocked:
+  fetch, tick, fetch more, add, autosave keeps `source`; no page errors.

@@ -229,6 +229,8 @@ img.idle-mark.small { height: 14vh; }
 .answered-row .bubble.tiny { width: 3vh; height: 3vh; margin: 0 0.8vh 0.8vh 0; }
 .answered-row .bubble.waiting { box-shadow: inset 0 0 0 0.3vh var(--line-strong); }
 .answered-row .answered { margin: 0 0 1.1vh 1.4vh; }
+/* An imported question's source and licence (Open Trivia DB, CC BY-SA), small and quiet like the Lock-In credit. */
+.q-credit { margin-top: 2vh; font-size: 1.9vh; letter-spacing: 0.02em; color: var(--ash); }
 .answered { font-size: var(--display-text-xs); color: var(--ash); white-space: nowrap; }
 .answered b { color: var(--bone); font-weight: 400; }
 

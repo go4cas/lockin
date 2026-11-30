@@ -42,7 +42,42 @@ export interface Question {
   timerSeconds?: number;           // 10..300, overrides settings.timerSeconds
   points?: number;                 // H-28 bonus points: 1..10 for a right answer, default 1; ignored on sudden-death questions (they are not scored)
   media?: Media;
+  source?: QuestionSource;         // where the question came from, when it was not written here (Open Trivia DB import); credited on the display
   answer: AnswerSpec;
+}
+
+/**
+ * Where an imported question came from and its licence (Cas, 2026-11-30). Kept when the
+ * QM edits the question: a CC BY-SA question stays under that licence after changes.
+ * The display credits it under the question; phones list it in their credits.
+ */
+export interface QuestionSource {
+  name: string;                    // 1..60 chars, e.g. "Open Trivia DB"
+  licence?: string;                // 1..40 chars, e.g. "CC BY-SA 4.0"
+  url?: string;                    // https address of the source, at most 200 chars
+}
+
+/** Open Trivia DB's credit, set on every question imported from it (opentdb.com, CC BY-SA 4.0). */
+export const OPENTDB_SOURCE: QuestionSource = { name: "Open Trivia DB", licence: "CC BY-SA 4.0", url: "https://opentdb.com" };
+
+/** The credit line for a source: "Open Trivia DB (CC BY-SA 4.0)". */
+export function sourceCredit(s: QuestionSource): string {
+  return s.licence ? `${s.name} (${s.licence})` : s.name;
+}
+
+/** Checks a question's source; null and a problem message when it is not valid. */
+export function checkSource(v: unknown): { ok: true; source: QuestionSource } | { ok: false; message: string } {
+  const bad = { ok: false as const, message: "source must have a name (at most 60 characters), and may have a licence (at most 40) and an https address (at most 200)." };
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return bad;
+  const o = v as Record<string, unknown>;
+  const text = (x: unknown, max: number) => typeof x === "string" && x.trim() !== "" && [...x].length <= max && !/[\u0000-\u001f\u007f]/.test(x);
+  if (!text(o.name, 60)) return bad;
+  if (o.licence !== undefined && !text(o.licence, 40)) return bad;
+  if (o.url !== undefined && !(text(o.url, 200) && /^https:\/\/[^\s"'<>]+$/.test(o.url as string))) return bad;
+  const source: QuestionSource = { name: o.name as string };
+  if (o.licence !== undefined) source.licence = o.licence as string;
+  if (o.url !== undefined) source.url = o.url as string;
+  return { ok: true, source };
 }
 
 export type Media =
@@ -111,6 +146,7 @@ export interface DraftQuestion {
   timerSeconds?: number;
   points?: number;                 // 1..10 (H-28)
   media?: DraftMedia;
+  source?: QuestionSource;         // as Question.source
   answer: DraftAnswer | FutureAnswer;
 }
 
@@ -534,6 +570,12 @@ function validateQuestion(v: unknown, path: string, label: string, seen: Set<str
     else media = m.alt === undefined ? { kind: m.kind, file: m.file } : { kind: m.kind, file: m.file, alt: m.alt as string };
   }
 
+  let source: QuestionSource | undefined;
+  if (v.source !== undefined) {
+    const c = checkSource(v.source);
+    if (c.ok) source = c.source; else err(`${path}.source`, `${label}'s ${c.message}`);
+  }
+
   const answer = validateAnswer(v.answer, `${path}.answer`, label, err);
 
   if (before.count > 0 || !answer) return null;
@@ -542,6 +584,7 @@ function validateQuestion(v: unknown, path: string, label: string, seen: Set<str
   if (v.timerSeconds !== undefined) q.timerSeconds = v.timerSeconds as number;
   if (v.points !== undefined) q.points = v.points as number;
   if (media) q.media = media;
+  if (source) q.source = source;
   return q;
 }
 
