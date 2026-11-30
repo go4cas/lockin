@@ -27,7 +27,7 @@ import { settleClip } from "./clip.ts";
 import { ENGINE_COMMANDS, isEngineCommand, type PrecheckContext } from "./commands.ts";
 import { LOBBY_LINE_MS, naturalEnd } from "./flow.ts";
 import { HOST_COMMANDS, blocked, type GuardReader } from "./guards.ts";
-import { answerText as specAnswerText, indexQuestions, type QuestionRef } from "./quiz.ts";
+import { answerText as specAnswerText, indexQuestions, joinNames, type QuestionRef } from "./quiz.ts";
 import type { Scheduler } from "./scheduler.ts";
 import type { Sources, VenueInfo } from "./sources.ts";
 import type { EngineState } from "./state.ts";
@@ -37,6 +37,8 @@ import { JoinGuard, JOIN_TRIES_TOTAL, type MoveCodes } from "./teams.ts";
 import { TimerJobs, lockOpen } from "./timer.ts";
 import { Roster } from "../roster/store.ts";
 import { readRefReply, refQuestions, refRequest, type NightAi, type RefQuestion } from "./ref.ts";
+import { moderate, regularRequest, REGULAR_SHARE, sameMoment } from "./regular.ts";
+import { leaderboardMoments, type Moment } from "./commentary.ts";
 import { fail, OK, type Actor, type Bye, type ChangeEvent, type Vars, type Work } from "./work.ts";
 
 // Re-exported so callers keep one import (the engine's public surface).
@@ -69,6 +71,8 @@ export interface EngineDeps {
   log?: (message: string) => void;
   /** AI help (H-38 the Ref, T-24 the Regular): app.services.ai. Absent or switched off: the night runs without it. */
   ai?: NightAi;
+  /** 0 <= x < 1: whether a leaderboard gets an AI line (T-24's mix). Tests pass their own. */
+  random?: () => number;
 }
 
 const LINE_KEEP: Record<string, (keyof Lines)[]> = {
@@ -106,6 +110,8 @@ export class Engine implements GuardReader {
   readonly roster: Roster;
   /** H-38: questions the Ref is looking at now (not persisted: after a restart there are simply no badges). */
   private readonly refAsking = new Set<string>();
+  /** T-24: the Regular's line for the coming leaderboard, once it is back and moderated (memory only). */
+  private regularLine: { nightId: string; round: number; moment: Moment; line: string } | null = null;
 
   constructor(private d: EngineDeps) {
     this.roster = new Roster(d.db);
@@ -260,6 +266,19 @@ export class Engine implements GuardReader {
     return null;
   }
 
+  /**
+   * T-24: the Regular's switch for tonight on Run night, or null when the Regular can't run
+   * (off in Venue settings, no key, over the cap), so the console hides it.
+   */
+  regularSwitch(): { on: boolean } | null {
+    if (!this.model || !this.d.ai) return null;
+    try {
+      return this.d.ai.canUse("regular") ? { on: this.state.aiLines !== false } : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** H-38: true while the Ref is looking at this question's answers. */
   refChecking(qid: string): boolean {
     return this.refAsking.has(qid);
@@ -390,6 +409,13 @@ export class Engine implements GuardReader {
         });
       },
       setLobbyLineAt: (at) => { e.lobbyLineAt = at; },
+      aiLine: (round, moment) => {
+        const p = e.regularLine;
+        e.regularLine = null;
+        if (!p || p.nightId !== e.model!.night.id || p.round !== round || !sameMoment(p.moment, moment)) return null;
+        if (e.state.aiLines === false || !e.d.ai?.canUse("regular")) return null;
+        return p.line;
+      },
     };
   }
 
@@ -450,6 +476,8 @@ export class Engine implements GuardReader {
     const locked = Object.keys(m.state.questions).filter((id) =>
       m.state.questions[id]!.status === "locked" && before?.state.questions[id]?.status !== "locked");
     if (locked.length > 0) this.askRef(locked);
+    // T-24: marking is done when the reveal starts, so the coming leaderboard is known.
+    if (m.state.phase === "reveal" && before?.state.phase !== "reveal") this.askRegular();
   }
 
   /** The pending typed-answer groups of a locked text question, from phones (closest first). */
@@ -512,6 +540,61 @@ export class Engine implements GuardReader {
       this.d.log?.(`The Ref's suggestions could not be saved: ${e instanceof Error ? e.message : String(e)}`);
       this.touch();
     }
+  }
+
+  // --- AI help: the Regular (T-24) ----------------------------------------------------------------
+
+  /** Asks for a line about the coming leaderboard's moment, about half the time. Never throws. */
+  private askRegular(): void {
+    const ai = this.d.ai!;
+    this.regularLine = null;
+    let req;
+    let moment: Moment;
+    let names: string[];
+    const round = this.state.round;
+    try {
+      if (this.state.aiLines === false || !ai.canUse("regular")) return;
+      if ((this.d.random ?? Math.random)() >= REGULAR_SHARE) return;   // this one gets a pool line
+      const after = this.standingsRows(round, false);
+      const before = round > 0 ? this.standingsRows(round - 1, false) : null;
+      const first = leaderboardMoments({ before, after, round, roundCount: this.quiz.rounds.length, previous: this.state.leaderboardMoment?.key ?? null })[0];
+      if (!first) return;
+      moment = first;
+      const name = (id: string) => this.model!.teams.get(id)?.name ?? "";
+      names = moment.teamIds.map(name);
+      const vars = { team: joinNames(names), pub: this.venue().name, ...(moment.n !== undefined ? { n: moment.n } : {}) };
+      const examples: string[] = [];
+      const last = { ...this.state.copyLast };
+      for (let k = 0; k < 2; k++) {
+        const ex = this.d.copy.pick(moment.key, vars, last);
+        if (!ex || examples.includes(ex.text)) break;
+        examples.push(ex.text);
+        last[moment.key] = ex.index;
+      }
+      req = regularRequest({
+        moment, names, round: round + 1, rounds: this.quiz.rounds.length, pub: this.venue().name, examples,
+        table: after.slice(0, 6).map((r) => ({ name: name(r.teamId), total: r.total })),
+      });
+    } catch (e) {
+      this.d.log?.(`The Regular could not start: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
+    const nightId = this.model!.night.id;
+    let promise: Promise<{ json?: unknown }>;
+    try {
+      promise = ai.ask("regular", req);
+    } catch (e) {
+      promise = Promise.reject(e);
+    }
+    promise.then((r) => {
+      const check = moderate(r.json, names);
+      if (!check.ok) { this.d.log?.(`The Regular's line was not used (${check.why}); the pool line is used.`); return; }
+      if (this.model?.night.id !== nightId || this.state.round !== round) return;
+      this.regularLine = { nightId, round, moment, line: check.line };
+    }, (e) => {
+      // Off, over the cap, slow or failed: the pool line is used (the service logged it).
+      if (!(e && typeof e === "object" && "kind" in e)) this.d.log?.(`The Regular failed: ${e instanceof Error ? e.message : String(e)}`);
+    });
   }
 
   // --- restart recovery (7.6) -------------------------------------------------------------------

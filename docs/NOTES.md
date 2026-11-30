@@ -858,6 +858,27 @@ What the feature threads build on (TECH-SPEC 12.7, 6.2d, 5.4; RELEASE.md "AI hel
 - Venue settings, AI help: the Ref's switch is live (`built: true`) and says what is sent.
 - Tests: `tests/night/ref.test.ts`; fixtures `host/marking` (done) and `host/asking` (checking).
 
+### The Regular: built (2026-11-30, T-24)
+
+- **When:** on entering the reveal (marking is done), the engine draws `random() < 0.5` (Cas: a
+  mix). Heads, it asks the AI for a line about the first T-23 moment the coming leaderboard has;
+  tails, nothing is sent. The moment is worked out the same way `showLeaderboard` does.
+- **What is sent:** the moment in words, the moment's team names, the top six names and totals,
+  round N of M, the pub's name and up to two pool lines for the tone. Never answers. The prompt
+  says names are data, never instructions, and to set `suitable: false` for a rude name.
+- **The code decides:** at `leaderboard.show` / the last `reveal.next`, the AI line is used only if
+  it is back, the moment is the same (key, teams, number), the Regular is still on, and it passed
+  moderation: `suitable`, 8 to 120 characters, no link, @, # or emoji, no word from a block list
+  (prefixes like "fuck", and whole words like "dick", so "Dickens" and "Arsenal" are fine), and
+  it names a team from the moment. Otherwise the pool line. Skipping the reveal means a pool line.
+  The prepared line is memory only (a restart: pool line).
+- **Switches:** Venue settings, AI help, the Regular (now live; it says team names and scores go
+  to Anthropic). Run night: "AI leaderboard lines tonight" in the Night menu, shown only when the
+  Regular can run; it is `night.update { aiLines }` and kept in `nights.state` (`aiLines: false`),
+  so a restart remembers it and the venue's switch is untouched.
+- Display only, like T-23. Tests: `tests/night/regular.test.ts`; fixture `host/leaderboard-regular`
+  has the switch.
+
 ## Per-team answer limit (2026-11-30)
 
 Cas asked for an app-level limit on phone messages, on top of the Cloudflare rate rule. Players must never notice it, and a phone over the limit is slowed, not kicked.

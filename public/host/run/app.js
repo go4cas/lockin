@@ -103,6 +103,8 @@ function menuDialog() {
       <button type="button" role="menuitem" hidden="${() => !page.view?.night}" @click="${() => { resetPairCard(); openDialog("displays"); }}">Displays: pair, check or unpair</button>
       <button type="button" role="menuitem" hidden="${() => !page.view?.night}" @click="${() => openDialog("teams")}">Teams: rename, move to a new phone, remove</button>
       <button type="button" role="menuitem" hidden="${() => !(page.view?.night && enabled("night.update"))}" @click="${() => openDialog("prizes", { prizes: prizeRowsFrom(page.view?.night?.prizes || []) })}">Prizes tonight</button>
+      <button type="button" role="menuitemcheckbox" hidden="${() => !(page.view?.regular && enabled("night.update"))}" aria-checked="${() => (page.view?.regular?.on ? "true" : "false")}"
+        title="The Regular writes about half the leaderboard lines. Team names and scores go to Anthropic." @click="${() => send("night.update", { aiLines: !page.view?.regular?.on })}">AI leaderboard lines tonight<span class="${() => (page.view?.regular?.on ? "mini-switch on" : "mini-switch")}" aria-hidden="true"></span></button>
       <button type="button" role="menuitemcheckbox" aria-checked="${() => (ui.hideAnswers ? "true" : "false")}" @click="${toggleHideAnswers}">Hide answers on this screen<span class="${() => (ui.hideAnswers ? "mini-switch on" : "mini-switch")}" aria-hidden="true"></span></button>
       <hr>
       <button type="button" role="menuitem" class="${() => (endAction(page.view)?.tone === "danger" ? "danger-text" : "")}" hidden="${() => !endAction(page.view)}"

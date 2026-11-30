@@ -86,7 +86,7 @@ type None = Record<string, never>;
  */
 export interface CommandArgs {
   "night.open": { quizId: string; plannedStart?: number | null; prizes?: Prize[] };
-  "night.update": { plannedStart?: number | null; prizes?: Prize[] };
+  "night.update": { plannedStart?: number | null; prizes?: Prize[]; aiLines?: boolean };   // aiLines: T-24, the Regular tonight
   "night.close": None;
   "quiz.start": None;
   "quiz.end": { early?: boolean };
@@ -412,6 +412,8 @@ export interface HostView extends Common {
   waiting?: HostTeam[];
   /** H-37: the venue asks the host before a new team is in (venue joinApproval). */
   joinApproval?: boolean;
+  /** T-24: the Regular's switch for tonight, when it can run (on in Venue settings, a key, under the cap); absent otherwise. */
+  regular?: { on: boolean };
   /** SA-01: server time until which joins by typed room code are paused because someone is guessing the code; absent or past when not paused. */
   joinPausedUntil?: number;
 }

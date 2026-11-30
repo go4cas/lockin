@@ -6,6 +6,6 @@ export default {
   ...hostBase(),
   teams: hostTeams(6, { totals: true }),
   standings: standings(6),
-  can: { "round.next": true, "mark.team": true, "quiz.end": true },
+  can: { "round.next": true, "mark.team": true, "quiz.end": true, "night.update": true },
   lines: lines({ leaderboard: "Quizteama Aguilera take the lead." }),
 } satisfies HostView;

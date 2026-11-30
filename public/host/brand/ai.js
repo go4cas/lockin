@@ -24,8 +24,8 @@ export const AI_FEATURES = [
   { id: "ref", name: "The Ref", where: "Run night, marking", built: true,
     what: "While you mark, points out typed answers that are likely right (\"misspelling of Kennedy\"). You still decide every mark.",
     sends: "the question, its accepted answers and the typed answers that need a look (not team names)" },
-  { id: "regular", name: "The Regular", where: "Display, leaderboard", built: false,
-    what: "Writes some of the leaderboard lines on the display. The rest are Lock-In's own lines.",
+  { id: "regular", name: "The Regular", where: "Display, leaderboard", built: true,
+    what: "Writes about half of the leaderboard lines on the display. The rest are Lock-In's own lines, which are also used whenever an AI line is late or doesn't pass Lock-In's checks. You can switch it off for one night in Run night's Night menu.",
     sends: "team names and scores" },
 ];
 

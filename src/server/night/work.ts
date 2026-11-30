@@ -14,6 +14,7 @@ import type { EngineState } from "./state.ts";
 import type { AnswerRec, Dirty, Model, TeamRec } from "./store.ts";
 import type { JoinGuard, MoveCodes } from "./teams.ts";
 import type { Roster } from "../roster/store.ts";
+import type { Moment } from "./commentary.ts";
 
 export type Vars = Parameters<CopyPicker["pick"]>[1];
 
@@ -135,6 +136,11 @@ export interface Work {
   closeNight(): void;
   /** When the lobby line next changes (lobby only, not persisted). */
   setLobbyLineAt(at: number): void;
+  /**
+   * T-24: the Regular's line for this round's leaderboard, if it is back, passed moderation and is
+   * about this same moment, and the Regular is still on; else null (use the pool). Used once.
+   */
+  aiLine(round: number, moment: Moment): string | null;
 }
 
 /** One command's handler: parses its own arguments (they are untrusted) and changes the night through `w`. */

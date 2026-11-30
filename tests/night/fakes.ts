@@ -220,7 +220,7 @@ export interface Rig {
   close(): void;
 }
 
-export function rig(opts: { dataDir?: string; clock?: FakeClock; rules?: Rules; copy?: ReturnType<typeof fakeCopy>; log?: (m: string) => void; ai?: NightAi } = {}): Rig {
+export function rig(opts: { dataDir?: string; clock?: FakeClock; rules?: Rules; copy?: ReturnType<typeof fakeCopy>; log?: (m: string) => void; ai?: NightAi; random?: () => number } = {}): Rig {
   const dataDir = opts.dataDir ?? mkdtempSync(join(tmpdir(), "lockin-night-"));
   const clock = opts.clock ?? new FakeClock();
   const db = openDb(join(dataDir, "lockin.db"));
@@ -231,7 +231,7 @@ export function rig(opts: { dataDir?: string; clock?: FakeClock; rules?: Rules; 
   const engine = new Engine({
     db, clock, scheduler, sources: fileSources(dataDir, venueFrom(new BrandingStore(dataDir))), rules, copy,
     saveAcceptedAnswer: (quizId, qid, t) => { saved.push([quizId, qid, t]); }, publicUrl: "https://quiz.example.com",
-    log: opts.log, ai: opts.ai,
+    log: opts.log, ai: opts.ai, random: opts.random,
   });
   const events: Rig["events"] = [];
   engine.onChange = (e) => events.push(e);
@@ -241,7 +241,7 @@ export function rig(opts: { dataDir?: string; clock?: FakeClock; rules?: Rules; 
     advance(ms) { clock.advance(ms); scheduler.runDue(); },
     restart() {
       engine.stop(); scheduler.stop(); db.close();
-      return rig({ dataDir, clock, rules, copy, ai: opts.ai });
+      return rig({ dataDir, clock, rules, copy, ai: opts.ai, random: opts.random });
     },
     close() { engine.stop(); scheduler.stop(); db.close(); rmSync(dataDir, { recursive: true, force: true }); },
   };

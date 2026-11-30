@@ -57,7 +57,7 @@ Rules, no AI, works offline. Code: `src/server/night/commentary.ts`.
 - **Fallback:** a moment whose pool is missing (a venue theme can remove one) or whose lines are all skipped gives way to the next. No moment, no line.
 - **Display only** (Cas, 2026-11-29): the leaderboard line shows in the display footer and never on phones, since a phone is the team's own screen and some moments tease (`big_drop`, `wooden_spoon`).
 - **Gentle digs:** `big_drop` and `wooden_spoon` lines encourage rather than mock, and a team gets at most one of them per leaderboard.
-- **T-24 (AI, later)** writes lines for the same moments and falls back to these pools.
+- **T-24, the Regular (AI)** writes about half the leaderboard lines, for the same moments. The code picks the moment and whether to ask; the AI line is used only when it is back in time and passes moderation (the model's own check, a word list, 8 to 120 characters, no links or emoji, names a team in the moment). Otherwise, and whenever it is off, these pools are used. Pool lines are sent as examples of the tone.
 
 ## Changes made
 

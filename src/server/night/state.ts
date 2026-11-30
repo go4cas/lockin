@@ -68,6 +68,8 @@ export interface EngineState {
   clip?: ClipState | null;
   /** T-23: the moment behind the current leaderboard line (kept for the next leaderboard, and for T-24 AI lines); absent before the first leaderboard. */
   leaderboardMoment?: Moment | null;
+  /** T-24: false when the host switched the Regular's AI lines off for tonight on Run night; absent = on. */
+  aiLines?: false;
   /** D1: the join key in the QR code and join link (10 characters); absent on nights opened before it existed. */
   joinKey?: string;
 }

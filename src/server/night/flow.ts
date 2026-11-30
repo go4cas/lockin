@@ -50,6 +50,12 @@ export function nightOpen(w: Work, a: Record<string, unknown>): CommandResult {
     plannedStart = ps;
   }
   let prizes = w.venue().venue.prizes;
+  if (a.aiLines !== undefined) {
+    // T-24: the Regular's switch for tonight on Run night (the venue's switch stays as it is).
+    if (typeof a.aiLines !== "boolean") return fail("bad_args");
+    if (a.aiLines) delete w.s.aiLines;
+    else w.s.aiLines = false;
+  }
   if (a.prizes !== undefined) {
     const p = parsePrizes(a.prizes, (ref) => w.sources.themeAssetExists(ref));
     if (!p) return fail("bad_args", PRIZES_BAD);
@@ -89,6 +95,12 @@ export function nightUpdate(w: Work, a: Record<string, unknown>): CommandResult 
     const ps = parsePlannedStart(a.plannedStart);
     if (ps === undefined) return fail("bad_args");
     n.plannedStart = ps;
+  }
+  if (a.aiLines !== undefined) {
+    // T-24: the Regular's switch for tonight on Run night (the venue's switch stays as it is).
+    if (typeof a.aiLines !== "boolean") return fail("bad_args");
+    if (a.aiLines) delete w.s.aiLines;
+    else w.s.aiLines = false;
   }
   if (a.prizes !== undefined) {
     const p = parsePrizes(a.prizes, (ref) => w.sources.themeAssetExists(ref));
@@ -199,6 +211,14 @@ function showLeaderboard(w: Work): void {
   // round's line never lingers on this leaderboard.
   const name = (id: string) => w.m.teams.get(id)?.name ?? "";
   const moments = leaderboardMoments({ before, after, round: r, roundCount: w.quiz.rounds.length, previous: w.s.leaderboardMoment?.key ?? null });
+  // T-24: the Regular's line, when one was asked for this moment and is back in time and clean.
+  const first = moments[0];
+  const ai = first ? w.aiLine(r, first) : null;
+  if (first && ai) {
+    w.s.lines.leaderboard = ai;
+    w.s.leaderboardMoment = first;
+    return;
+  }
   for (const m of moments) {
     const vars: Vars = { team: joinNames(m.teamIds.map(name)) };
     if (m.n !== undefined) vars.n = m.n;
