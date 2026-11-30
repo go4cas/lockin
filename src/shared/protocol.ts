@@ -371,9 +371,16 @@ export interface QuestionHost extends QuestionPublic {
   note: string | null;
   answerText: string;
 }
+/** An answer group in the marking queue. `likely`: H-38, the Ref's reason when it rates the group as likely right, else null. */
+export interface MarkingGroup extends AnswerGroup {
+  likely: string | null;
+}
+
 export interface MarkingQuestion {
   question: QuestionHost;
-  groups: AnswerGroup[];           // text: grouped; other types: one group per distinct value, already marked
+  groups: MarkingGroup[];          // text: grouped; other types: one group per distinct value, already marked
+  /** H-38, the Ref: "checking" while it looks at the typed answers, "done" once it has, null when it hasn't (off, failed, not a text question). */
+  ref: "checking" | "done" | null;
   noAnswer: string[];              // phone team ids with no answer (marked wrong)
   /** H-29: every paper team in this question, with what the host typed in (if anything) and its mark. */
   paper: { teamId: string; value: AnswerValue | null; display: string | null; mark: Mark }[];

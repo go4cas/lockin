@@ -274,17 +274,38 @@ export function displayNow(view) {
 }
 
 /**
- * Groups to mark first: pending ones, nearest matches first; then marked ones.
- * @param {AnswerGroup[]} groups
+ * Groups to mark first: pending ones (the ones the Ref rates as likely right first, H-38, then
+ * nearest matches first); then marked ones.
+ * @template {AnswerGroup & { likely?: string | null }} G
+ * @param {G[]} groups
+ * @returns {G[]}
  */
 export function sortGroups(groups) {
-  const sim = (/** @type {AnswerGroup} */ g) => (g.nearest ? g.nearest.similarity : -1);
+  const sim = (/** @type {G} */ g) => (g.nearest ? g.nearest.similarity : -1);
   return groups.slice().sort((a, b) => {
     const pa = a.mark === "pending" ? 0 : 1;
     const pb = b.mark === "pending" ? 0 : 1;
     if (pa !== pb) return pa - pb;
+    const la = pa === 0 && a.likely ? 0 : 1;
+    const lb = pb === 0 && b.likely ? 0 : 1;
+    if (la !== lb) return la - lb;
     return sim(b) - sim(a);
   });
+}
+
+/**
+ * H-38: one line about the Ref on a typed-answer question with answers still to mark.
+ * @param {import("../../../src/shared/protocol").MarkingQuestion | null | undefined} x
+ */
+export function refNote(x) {
+  if (!x || x.question.answer.type !== "text") return "";
+  if (!x.groups.some((g) => g.mark === "pending")) return "";
+  if (x.ref === "checking") return "The Ref is looking at these answers…";
+  if (x.ref === "done") {
+    const n = x.groups.filter((g) => g.mark === "pending" && g.likely).length;
+    return n ? `The Ref thinks ${n === 1 ? "1 answer is" : `${n} answers are`} likely right. You decide.` : "The Ref found nothing likely right here.";
+  }
+  return "";
 }
 
 /**

@@ -21,6 +21,11 @@ export interface QuestionState {
   lockedAt?: number;
   /** A question with a clip: the phones' line (copy pool clip_audio or clip_video), picked when it opened. */
   clipLine?: string | null;
+  /**
+   * H-38, the Ref: typed answers it rates as likely right, group key (normalised text) -> short
+   * reason. Present once the Ref has looked (empty when it found none); absent when it didn't.
+   */
+  ref?: Record<string, string>;
 }
 
 /**

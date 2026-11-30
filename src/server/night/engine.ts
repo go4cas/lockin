@@ -36,6 +36,7 @@ import { needed as sdNeededFor, outcomes as sdOutcomes } from "./sudden-death.ts
 import { JoinGuard, JOIN_TRIES_TOTAL, type MoveCodes } from "./teams.ts";
 import { TimerJobs, lockOpen } from "./timer.ts";
 import { Roster } from "../roster/store.ts";
+import { readRefReply, refQuestions, refRequest, type NightAi, type RefQuestion } from "./ref.ts";
 import { fail, OK, type Actor, type Bye, type ChangeEvent, type Vars, type Work } from "./work.ts";
 
 // Re-exported so callers keep one import (the engine's public surface).
@@ -66,6 +67,8 @@ export interface EngineDeps {
   saveAcceptedAnswer: (quizId: string, questionId: string, text: string) => void | Promise<void>;
   publicUrl: string;
   log?: (message: string) => void;
+  /** AI help (H-38 the Ref, T-24 the Regular): app.services.ai. Absent or switched off: the night runs without it. */
+  ai?: NightAi;
 }
 
 const LINE_KEEP: Record<string, (keyof Lines)[]> = {
@@ -101,6 +104,8 @@ export class Engine implements GuardReader {
   private readonly precheckContext: PrecheckContext;
   /** Venue teams and the hall of fame (S-23, H-21). */
   readonly roster: Roster;
+  /** H-38: questions the Ref is looking at now (not persisted: after a restart there are simply no badges). */
+  private readonly refAsking = new Set<string>();
 
   constructor(private d: EngineDeps) {
     this.roster = new Roster(d.db);
@@ -255,6 +260,11 @@ export class Engine implements GuardReader {
     return null;
   }
 
+  /** H-38: true while the Ref is looking at this question's answers. */
+  refChecking(qid: string): boolean {
+    return this.refAsking.has(qid);
+  }
+
   specAnswerText(qid: string): string {
     const ref = this.questions.get(qid);
     return ref ? specAnswerText(ref.q.answer) : "";
@@ -324,6 +334,7 @@ export class Engine implements GuardReader {
     const post = this.post;
     this.post = [];
     for (const p of post) p();
+    this.askAi(backup);
     const byes = this.byes;
     this.byes = [];
     this.syncTimers();
@@ -427,6 +438,80 @@ export class Engine implements GuardReader {
     s.phase = phase;
     const keep = LINE_KEEP[phase] ?? [];
     for (const k of Object.keys(s.lines)) if (!keep.includes(k as keyof Lines)) s.lines[k] = null;
+  }
+
+  // --- AI help: the Ref (H-38) -------------------------------------------------------------------
+
+  /** After a commit: questions that just locked go to the Ref. Never throws, never waits. */
+  private askAi(before: Model | null): void {
+    const m = this.model;
+    if (!m || !this.d.ai) return;
+    if (before && before.night.id !== m.night.id) return;
+    const locked = Object.keys(m.state.questions).filter((id) =>
+      m.state.questions[id]!.status === "locked" && before?.state.questions[id]?.status !== "locked");
+    if (locked.length > 0) this.askRef(locked);
+  }
+
+  /** The pending typed-answer groups of a locked text question, from phones (closest first). */
+  private refQuestion(qid: string): RefQuestion | null {
+    const q = this.questions.get(qid)?.q;
+    if (!q || q.answer.type !== "text") return null;
+    const spec = q.answer;
+    const answers = this.participants(qid).filter((t) => !this.isPaper(t)).map((t) => this.answer(t, qid))
+      .filter((a): a is AnswerRec => !!a && a.value?.type === "text" && a.mark === "pending")
+      .map((a) => ({ teamId: a.teamId, text: (a.value as { text: string }).text, mark: a.mark }));
+    if (answers.length === 0) return null;
+    const groups = this.rules.groupText(spec, answers).filter((g) => g.mark === "pending").map((g) => ({ key: g.key, text: g.display }));
+    return { id: qid, text: q.text, accepted: [...spec.accepted], note: q.note ?? null, groups };
+  }
+
+  private askRef(qids: string[]): void {
+    const ai = this.d.ai!;
+    let qs: RefQuestion[];
+    try {
+      if (!ai.canUse("ref")) return;
+      qs = refQuestions(qids.map((id) => this.refQuestion(id)).filter((x): x is RefQuestion => x !== null));
+    } catch (e) {
+      this.d.log?.(`The Ref could not start: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
+    if (qs.length === 0) return;
+    const nightId = this.model!.night.id;
+    for (const q of qs) this.refAsking.add(q.id);
+    let promise: Promise<unknown>;
+    try {
+      promise = ai.ask("ref", refRequest(qs));
+    } catch (e) {
+      promise = Promise.reject(e);
+    }
+    promise.then(
+      (r) => this.refDone(nightId, qs, readRefReply(qs, (r as { json?: unknown }).json)),
+      (e) => {
+        // Off, over the cap, slow or failed: no badges, marking as without AI (the service logged it).
+        if (!(e && typeof e === "object" && "kind" in e)) this.d.log?.(`The Ref failed: ${e instanceof Error ? e.message : String(e)}`);
+        this.refDone(nightId, qs, null);
+      },
+    );
+  }
+
+  /** Keeps the Ref's verdicts in the night (QuestionState.ref) and sends fresh views. */
+  private refDone(nightId: string, qs: RefQuestion[], verdicts: Record<string, Record<string, string>> | null): void {
+    for (const q of qs) this.refAsking.delete(q.id);
+    if (!this.model || this.model.night.id !== nightId) return;
+    if (!verdicts) { this.touch(); return; }
+    try {
+      this.run(() => {
+        for (const q of qs) {
+          const st = this.state.questions[q.id];
+          if (st?.status === "locked") st.ref = verdicts[q.id] ?? {};
+        }
+        return OK;
+      });
+    } catch (e) {
+      // For example the database is busy: the badges are only a help, so marking goes on without them.
+      this.d.log?.(`The Ref's suggestions could not be saved: ${e instanceof Error ? e.message : String(e)}`);
+      this.touch();
+    }
   }
 
   // --- restart recovery (7.6) -------------------------------------------------------------------

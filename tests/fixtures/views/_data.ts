@@ -6,7 +6,7 @@ import type {
   HostTeam, Lines, MarkingQuestion, NightInfo, QuestionHost, QuestionPublic, Standings, SuddenDeathPublic, TeamChip, TimerView,
 } from "../../../src/shared/protocol.ts";
 import { emptyLines } from "../../../src/shared/protocol.ts";
-import type { AnswerGroup } from "../../../src/shared/rules-api.ts";
+import type { MarkingGroup } from "../../../src/shared/protocol.ts";
 
 /** Server time every fixture is written at. The fixture server makes clients' clocks start here. */
 export const NOW = Date.UTC(2026, 10, 20, 20, 0, 0);
@@ -141,23 +141,25 @@ export function standings(n: number, round = 2, jokerAt: number[] = [1]): Standi
   };
 }
 
-export function textGroups(): AnswerGroup[] {
+export function textGroups(): MarkingGroup[] {
   return [
-    { key: "fleetwood mac", display: "Fleetwood Mac", teamIds: [teamId(0), teamId(2), teamId(3)], mark: "correct", nearest: { accepted: "Fleetwood Mac", similarity: 1 } },
-    { key: "fleetwod mac", display: "fleetwod mac", teamIds: [teamId(1)], mark: "pending", nearest: { accepted: "Fleetwood Mac", similarity: 0.92 } },
-    { key: "mac", display: "The Mac", teamIds: [teamId(4)], mark: "pending", nearest: { accepted: "Fleetwood Mac", similarity: 0.23 } },
+    { key: "fleetwood mac", display: "Fleetwood Mac", teamIds: [teamId(0), teamId(2), teamId(3)], mark: "correct", nearest: { accepted: "Fleetwood Mac", similarity: 1 }, likely: null },
+    { key: "fleetwod mac", display: "fleetwod mac", teamIds: [teamId(1)], mark: "pending", nearest: { accepted: "Fleetwood Mac", similarity: 0.92 }, likely: null },
+    // H-38: the Ref rates this one as likely right, so it moves above the closer spelling.
+    { key: "mac", display: "The Mac", teamIds: [teamId(4)], mark: "pending", nearest: { accepted: "Fleetwood Mac", similarity: 0.23 }, likely: "the band's nickname" },
   ];
 }
 
-export function marking(n: number, locked: number): MarkingQuestion[] {
+/** `ref`: H-38, what the Ref shows on the typed-answer question (the first one). */
+export function marking(n: number, locked: number, ref: MarkingQuestion["ref"] = "done"): MarkingQuestion[] {
   return Array.from({ length: locked }, (_, k) => {
     const q = questionHost(k + 1, { status: "locked", timer: timer.done(), answered: n - 1, of: n });
     const text = q.input.type === "text" && k === 0;
-    const groups: AnswerGroup[] = text ? textGroups() : [
-      { key: "a", display: q.answerText, teamIds: chips(n).slice(0, 3).map((c) => c.id), mark: "correct", nearest: null },
-      { key: "b", display: "something else", teamIds: chips(n).slice(3, n - 1).map((c) => c.id), mark: "wrong", nearest: null },
+    const groups: MarkingGroup[] = text ? textGroups().map((g) => (ref === "done" ? g : { ...g, likely: null })) : [
+      { key: "a", display: q.answerText, teamIds: chips(n).slice(0, 3).map((c) => c.id), mark: "correct", nearest: null, likely: null },
+      { key: "b", display: "something else", teamIds: chips(n).slice(3, n - 1).map((c) => c.id), mark: "wrong", nearest: null, likely: null },
     ];
-    return { question: q, groups, noAnswer: [teamId(n - 1)], paper: [], pending: text ? 2 : 0 };
+    return { question: q, groups, ref: text ? ref : null, noAnswer: [teamId(n - 1)], paper: [], pending: text ? 2 : 0 };
   });
 }
 
