@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lock-In · The pub quiz, on every phone and the pub TV</title>
+<meta name="description" content="Lock-In runs a pub quiz night: teams answer on their phones, the quiz plays on the pub TV, and the host runs it from a laptop or tablet. Free and open source.">
+<meta name="theme-color" content="#0b0b0c">
+<meta property="og:title" content="Lock-In · Pens down. Phones up.">
+<meta property="og:description" content="Free, open-source pub quiz software. Phones for teams, the pub TV for the quiz, one console for the host.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="img/og.png">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/funnel-display-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/funnel-sans-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="top" id="top">
+  <div class="top-in">
+    <a class="lockup" href="#main" aria-label="Lock-In, back to the top">
+      <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><circle class="mk-ring" cx="50" cy="50" r="38" stroke-dasharray="179 239" stroke-dashoffset="-60" transform="rotate(-90 50 50)"/><circle class="mk-arc" cx="50" cy="50" r="38" stroke-dasharray="54 239" transform="rotate(-90 50 50)"/><circle class="mk-hole" cx="50" cy="45" r="8"/><path class="mk-hole" d="M45 48 L55 48 L57 66 L43 66 Z"/></svg><span>Lock-In</span>
+    </a>
+    <nav class="top-nav" aria-label="Sections">
+      <a href="#night">The night</a>
+      <a href="#features">Features</a>
+      <a href="#colour">Your look</a>
+      <a href="#ai">AI help</a>
+      <a href="#run">Run it</a>
+    </nav>
+    <a class="btn ghost small" href="https://github.com/go4cas/lockin">
+      <svg viewBox="0 0 16 16" aria-hidden="true" class="gh"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      Source
+    </a>
+  </div>
+  <div class="top-progress" aria-hidden="true"><span id="progress"></span></div>
+</header>
+
+<main id="main">
+
+<!-- ============================================================ HERO -->
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="overline reveal">Pub quiz software · free and open source</p>
+    <h1 id="hero-title" class="hero-title">
+      <span class="ln"><span>Pens down.</span></span>
+      <span class="ln"><span>Phones <em>up.</em></span></span>
+    </h1>
+    <p class="hero-lede reveal">Lock-In runs the whole quiz night. Teams answer on their phones, the quiz plays on the pub TV, and the host runs it from a laptop or tablet. Nothing to install, no accounts, and every screen wears your pub's colours.</p>
+    <div class="hero-go reveal">
+      <a class="btn primary" href="#night">Watch a night play out</a>
+      <a class="btn ghost" href="https://github.com/go4cas/lockin">Get it on GitHub</a>
+    </div>
+    <dl class="hero-meta reveal">
+      <div><dt>Licence</dt><dd>AGPL-3.0</dd></div>
+      <div><dt>Teams</dt><dd>Up to 30</dd></div>
+      <div><dt>Apps to install</dt><dd>None</dd></div>
+    </dl>
+  </div>
+  <figure class="li-art hero-art" id="art">
+<svg viewBox="0 0 800 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="li-t">
+<title id="li-t">A pint glass draining like a countdown timer, beside a pub quiz answer sheet, a pencil, beer mats and a phone showing the answer Saturn.</title>
+<defs><clipPath id="li-glass"><path d="M12 8 L308 8 L298 64 Q314 86 298 108 L262 520 Q160 534 58 520 L22 108 Q6 86 22 64 Z"></path></clipPath><clipPath id="li-tclip"><rect x="0" y="22" width="150" height="40"></rect></clipPath></defs>
+<g transform="translate(420 490)">
+<circle r="360" fill="none" stroke="#161618" stroke-width="22"></circle>
+<g transform="rotate(-90)"><circle class="li-ring li-venue-s" r="360" fill="none" stroke-width="22" stroke-linecap="round" stroke-dasharray="2261.9"></circle><g class="li-ring-hot"><circle class="li-ring" r="360" fill="none" stroke="var(--li-ember)" stroke-width="22" stroke-linecap="round" stroke-dasharray="2261.9"></circle></g></g>
+<g class="li-dots"><circle r="300" fill="none" stroke="#2a2a2c" stroke-dasharray="2 14"></circle></g>
+</g>
+<g transform="translate(255 225) scale(1.5)"><g class="li-mat">
+<path id="li-m1" d="M0 0 m-36 0 a36 36 0 1 1 72 0 a36 36 0 1 1 -72 0" fill="none"></path>
+<circle r="49" fill="#ff8a5c"></circle><circle r="44" fill="none" stroke="#0b0b0c" stroke-opacity=".35" stroke-width=".8" stroke-dasharray="1.5 2"></circle>
+<text class="li-sans" font-size="8.2" font-weight="700" letter-spacing="2" fill="#0b0b0c"><textPath href="#li-m1">QUIZ NIGHT · EVERY FRIDAY · </textPath></text>
+</g></g>
+<g transform="translate(215 595)"><g class="li-paper"><rect x="-129" y="-163" width="270" height="350" rx="4" fill="#000" opacity=".35" transform="translate(6 18)"></rect><rect x="-135" y="-175" width="270" height="350" rx="4" fill="#edede8"></rect><text class="li-sans" x="-111" y="-141" font-size="11" letter-spacing="1.5" fill="#5f5f5b">ROUND 3 · SPACE</text><text class="li-sans" x="111" y="-141" font-size="11" letter-spacing="1.5" fill="#5f5f5b" text-anchor="end">TABLE 4</text><text class="li-sans" x="-111" y="-115" font-size="15" font-weight="600" fill="#0b0b0c">Les Quizérables</text><line x1="-111" y1="-71" x2="111" y2="-71" stroke="#c4c4be"></line><text class="li-sans" x="-111" y="-78" font-size="13" fill="#5f5f5b">1.</text><text class="li-sans" x="-77" y="-78" font-size="19" font-style="italic" fill="#1f1f21">Mercury</text><line x1="-111" y1="-37" x2="111" y2="-37" stroke="#c4c4be"></line><text class="li-sans" x="-111" y="-44" font-size="13" fill="#5f5f5b">2.</text><text class="li-sans" x="-77" y="-44" font-size="19" font-style="italic" fill="#1f1f21">Venus</text><line x1="-111" y1="-3" x2="111" y2="-3" stroke="#c4c4be"></line><text class="li-sans" x="-111" y="-10" font-size="13" fill="#5f5f5b">3.</text><text class="li-sans" x="-77" y="-10" font-size="19" font-style="italic" fill="#1f1f21">Olympus Mons</text><line x1="-111" y1="31" x2="111" y2="31" stroke="#c4c4be"></line><text class="li-sans" x="-111" y="24" font-size="13" fill="#5f5f5b">4.</text><text class="li-sans" x="-77" y="24" font-size="19" font-style="italic" fill="#1f1f21">Neil Armstrong</text><line x1="-111" y1="65" x2="111" y2="65" stroke="#c4c4be"></line><text class="li-sans" x="-111" y="58" font-size="13" fill="#5f5f5b">5.</text><text class="li-sans" x="-77" y="58" font-size="19" font-style="italic" fill="#1f1f21">Pluto</text><line x1="-111" y1="99" x2="111" y2="99" stroke="#c4c4be"></line><text class="li-sans" x="-111" y="92" font-size="13" fill="#5f5f5b">6.</text><text class="li-sans" x="-77" y="92" font-size="19" font-style="italic" fill="#1f1f21">Halley’s Comet</text><line x1="-111" y1="133" x2="111" y2="133" stroke="#c4c4be"></line><text class="li-sans" x="-111" y="126" font-size="13" fill="#5f5f5b">7.</text><text class="li-sans" x="-77" y="126" font-size="19" font-style="italic" fill="#1f1f21">Saturn</text><path d="M-79 123 C-77 107, 1 105, 5 119 C9 133, -67 137, -81 127 C-85 123, -73 115, -57 113" fill="none" stroke="#2fa866" stroke-width="2.5" stroke-linecap="round"></path><line x1="-111" y1="167" x2="111" y2="167" stroke="#c4c4be"></line><text class="li-sans" x="-111" y="160" font-size="13" fill="#5f5f5b">8.</text><path class="li-ink" transform="translate(-77 141)" d="M2 18 c4 -12 8 -12 10 0 s6 8 10 -3 c3 -9 6 -9 8 0 s5 6 9 -4 c2 -7 6 -7 8 2 s6 4 10 -7 c3 -6 7 -4 8 4 s6 5 10 -4 c2 -5 6 -5 8 2 s5 6 10 0 c4 -6 8 -6 12 -2" fill="none" stroke="#1f1f21" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="240"></path><g transform="translate(-75 159)"><g class="li-writer"><path d="M0 0 L42 -9 L292 -9 L292 9 L42 9 Z" fill="#000" opacity=".3" transform="translate(6 16)"></path><path d="M0 0 L42 -9 L42 9 Z" fill="#edede8"></path><path d="M0 0 L12 -2.6 L12 2.6 Z" fill="#1f1f21"></path><rect x="42" y="-9" width="214" height="18" fill="#ffd166"></rect><path d="M42 -2.7h214M42 2.7h214" stroke="#d99a1e"></path><rect x="256" y="-10" width="12" height="20" fill="#95958f"></rect><rect x="266" y="-9" width="26" height="18" rx="4" fill="#f58fd2"></rect></g></g></g></g>
+<g transform="translate(260 236)">
+<path d="M12 8 L308 8 L298 64 Q314 86 298 108 L262 520 Q160 534 58 520 L22 108 Q6 86 22 64 Z" fill="#edede8" fill-opacity=".04"></path>
+<g clip-path="url(#li-glass)"><g class="li-liq">
+<rect y="96" width="320" height="460" fill="var(--li-venue)"></rect>
+<rect class="li-beer-hot" y="96" width="320" height="460" fill="var(--li-ember)"></rect>
+<path d="M0 100 Q20 70 44 92 Q66 62 96 90 Q122 64 150 88 Q178 60 206 90 Q234 66 262 90 Q290 64 320 92 L320 128 L0 128 Z" fill="#edede8"></path>
+<rect y="122" width="320" height="10" fill="#edede8" fill-opacity=".5"></rect>
+<circle class="li-fz li-d0" cx="90" cy="500" r="4" fill="#0b0b0c" fill-opacity=".35"></circle><circle class="li-fz li-d2" cx="140" cy="470" r="3" fill="#0b0b0c" fill-opacity=".35"></circle><circle class="li-fz li-d5" cx="200" cy="510" r="5" fill="#0b0b0c" fill-opacity=".35"></circle><circle class="li-fz li-d7" cx="240" cy="450" r="3" fill="#0b0b0c" fill-opacity=".35"></circle><circle class="li-fz li-d3" cx="120" cy="420" r="3" fill="#0b0b0c" fill-opacity=".35"></circle><circle class="li-fz li-d9" cx="180" cy="380" r="4" fill="#0b0b0c" fill-opacity=".35"></circle><circle class="li-fz li-d1" cx="220" cy="330" r="3" fill="#0b0b0c" fill-opacity=".35"></circle><circle class="li-fz li-d6" cx="100" cy="300" r="3" fill="#0b0b0c" fill-opacity=".35"></circle>
+</g></g>
+<path d="M12 8 L308 8 L298 64 Q314 86 298 108 L262 520 Q160 534 58 520 L22 108 Q6 86 22 64 Z" fill="none" stroke="#edede8" stroke-width="3" stroke-linejoin="round"></path>
+<path d="M44 130 L72 490" stroke="#edede8" stroke-opacity=".35" stroke-width="6" stroke-linecap="round"></path>
+</g>
+<g transform="translate(353 193)"><g class="li-bub li-d0"><circle r="23" fill="#7df0c3"></circle><text class="li-sans" y="5" font-size="14" font-weight="700" fill="#0b0b0c" text-anchor="middle">QA</text></g></g><g transform="translate(433 143)"><g class="li-bub li-d4"><circle r="23" fill="#ff8a5c"></circle><text class="li-sans" y="5" font-size="14" font-weight="700" fill="#0b0b0c" text-anchor="middle">LQ</text></g></g><g transform="translate(513 198)"><g class="li-bub li-d8"><circle r="23" fill="#6fb6ff"></circle><text class="li-sans" y="5" font-size="14" font-weight="700" fill="#0b0b0c" text-anchor="middle">BB</text></g></g><g transform="translate(393 83)"><g class="li-bub li-d10"><circle r="23" fill="#ffd166"></circle><text class="li-sans" y="5" font-size="14" font-weight="700" fill="#0b0b0c" text-anchor="middle">TQ</text></g></g>
+<g transform="translate(640 730) scale(1.6)"><g class="li-mat">
+<path id="li-m2" d="M0 0 m-36 0 a36 36 0 1 1 72 0 a36 36 0 1 1 -72 0" fill="none"></path>
+<circle r="49" fill="#161618"></circle><circle r="44" fill="none" stroke="#0b0b0c" stroke-opacity=".35" stroke-width=".8" stroke-dasharray="1.5 2"></circle>
+<text class="li-sans" font-size="8.2" font-weight="700" letter-spacing="2" fill="#95958f"><textPath href="#li-m2">LOCK-IN · THE PUB QUIZ · </textPath></text><circle r="22" fill="none" stroke="#2a2a2c" stroke-width="5"></circle><circle class="li-venue-s" r="22" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="34.5 138.2" transform="rotate(-90)"></circle><circle cy="-3.5" r="5.5" fill="#edede8"></circle><path d="M-2.5 0 L-4.4 9.5 L4.4 9.5 L2.5 0 Z" fill="#edede8"></path>
+</g></g>
+<g transform="translate(610 190)">
+<rect width="150" height="74" rx="12" fill="#161618" stroke="#2a2a2c"></rect>
+<g class="li-sans" font-size="12" fill="#95958f"><text class="li-lbl-open" x="16" y="24">Answers lock in</text><text class="li-lbl-locked" x="16" y="24">Answers locked</text></g>
+<g clip-path="url(#li-tclip)"><g class="li-disp li-count"><g class="li-strip-l" font-size="34" font-weight="300"><text x="16" y="56">00:20</text><text x="16" y="96">00:19</text><text x="16" y="136">00:18</text><text x="16" y="176">00:17</text><text x="16" y="216">00:16</text><text x="16" y="256">00:15</text><text x="16" y="296">00:14</text><text x="16" y="336">00:13</text><text x="16" y="376">00:12</text><text x="16" y="416">00:11</text><text x="16" y="456">00:10</text><text x="16" y="496">00:09</text><text x="16" y="536">00:08</text><text x="16" y="576">00:07</text><text x="16" y="616">00:06</text><text x="16" y="656">00:05</text><text x="16" y="696">00:04</text><text x="16" y="736">00:03</text><text x="16" y="776">00:02</text><text x="16" y="816">00:01</text><text x="16" y="856">00:00</text></g></g></g>
+</g>
+<g transform="translate(760 920) rotate(-12)"><rect x="-110" y="-220" width="220" height="440" rx="40" fill="#0b0b0c" stroke="#3a3a3c"></rect><rect x="-32" y="-198" width="64" height="6" rx="3" fill="#1f1f21"></rect><text class="li-sans" x="-94" y="-164" font-size="12" fill="#95958f">Q7 · Space</text><clipPath id="li-pclip"><rect x="30" y="-182" width="66" height="24"></rect></clipPath><g clip-path="url(#li-pclip)"><g class="li-disp li-count" text-anchor="end"><g class="li-strip-s" font-size="17" font-weight="400"><text x="94" y="-163">00:20</text><text x="94" y="-139">00:19</text><text x="94" y="-115">00:18</text><text x="94" y="-91">00:17</text><text x="94" y="-67">00:16</text><text x="94" y="-43">00:15</text><text x="94" y="-19">00:14</text><text x="94" y="5">00:13</text><text x="94" y="29">00:12</text><text x="94" y="53">00:11</text><text x="94" y="77">00:10</text><text x="94" y="101">00:09</text><text x="94" y="125">00:08</text><text x="94" y="149">00:07</text><text x="94" y="173">00:06</text><text x="94" y="197">00:05</text><text x="94" y="221">00:04</text><text x="94" y="245">00:03</text><text x="94" y="269">00:02</text><text x="94" y="293">00:01</text><text x="94" y="317">00:00</text></g></g></g><rect x="-94" y="-146" width="188" height="48" rx="14" fill="#161618"></rect><circle cx="-70" cy="-122" r="12" fill="none" stroke="#3a3a3c"></circle><text class="li-sans" x="-70" y="-118" font-size="11" font-weight="600" fill="#95958f" text-anchor="middle">A</text><text class="li-sans" x="-48" y="-117" font-size="15" fill="#edede8">Jupiter</text><rect x="-94" y="-88" width="188" height="48" rx="14" fill="#161618"></rect><circle cx="-70" cy="-64" r="12" fill="none" stroke="#3a3a3c"></circle><text class="li-sans" x="-70" y="-60" font-size="11" font-weight="600" fill="#95958f" text-anchor="middle">B</text><text class="li-sans" x="-48" y="-59" font-size="15" fill="#edede8">Saturn</text><g class="li-pick"><rect x="-93" y="-87" width="186" height="46" rx="13" fill="var(--li-venue-tint)" stroke="var(--li-venue)" stroke-width="2"></rect><circle cx="-70" cy="-64" r="12" fill="var(--li-venue)"></circle><text class="li-sans" x="-70" y="-60" font-size="11" font-weight="700" fill="#0b0b0c" text-anchor="middle">B</text><text class="li-sans" x="-48" y="-59" font-size="15" font-weight="600" fill="#edede8">Saturn</text></g><rect x="-94" y="-30" width="188" height="48" rx="14" fill="#161618"></rect><circle cx="-70" cy="-6" r="12" fill="none" stroke="#3a3a3c"></circle><text class="li-sans" x="-70" y="-2" font-size="11" font-weight="600" fill="#95958f" text-anchor="middle">C</text><text class="li-sans" x="-48" y="-1" font-size="15" fill="#edede8">Uranus</text><rect x="-94" y="28" width="188" height="48" rx="14" fill="#161618"></rect><circle cx="-70" cy="52" r="12" fill="none" stroke="#3a3a3c"></circle><text class="li-sans" x="-70" y="56" font-size="11" font-weight="600" fill="#95958f" text-anchor="middle">D</text><text class="li-sans" x="-48" y="57" font-size="15" fill="#edede8">Neptune</text></g>
+</svg>
+  </figure>
+</section>
+
+<!-- ============================================================ TICKER -->
+<div class="ticker" aria-label="Question types and moments">
+  <div class="ticker-track">
+    <ul>
+      <li>Text answers</li><li>Multiple choice</li><li>Numbers</li><li>Closest wins</li><li>Dates and times</li><li>Picture rounds</li><li>Video clips</li><li>Sound clips</li><li>Bonus points</li><li>Jokers</li><li>Deadlock</li><li>Paper teams</li><li>Hall of fame</li>
+    </ul>
+    <ul aria-hidden="true">
+      <li>Text answers</li><li>Multiple choice</li><li>Numbers</li><li>Closest wins</li><li>Dates and times</li><li>Picture rounds</li><li>Video clips</li><li>Sound clips</li><li>Bonus points</li><li>Jokers</li><li>Deadlock</li><li>Paper teams</li><li>Hall of fame</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================ THE NIGHT (simulator) -->
+<section class="night" id="night" aria-labelledby="night-title">
+  <div class="sec-head">
+    <p class="overline">01 · How a night runs</p>
+    <h2 id="night-title">Three screens. <span class="dim">One night.</span></h2>
+    <p class="sec-lede">Every phone, the pub TV and the host's console stay in step with the server, second by second. Step through a question below, or tap an answer on the phone yourself.</p>
+  </div>
+
+  <div class="sim" id="sim" data-phase="0">
+    <ol class="sim-steps" role="tablist" aria-label="Phases of a question">
+      <li role="presentation"><button role="tab" id="st-0" aria-controls="sim-stage" aria-selected="true" data-go="0"><span>Lobby</span><i></i></button></li>
+      <li role="presentation"><button role="tab" id="st-1" aria-controls="sim-stage" aria-selected="false" tabindex="-1" data-go="1"><span>Ask</span><i></i></button></li>
+      <li role="presentation"><button role="tab" id="st-2" aria-controls="sim-stage" aria-selected="false" tabindex="-1" data-go="2"><span>Lock</span><i></i></button></li>
+      <li role="presentation"><button role="tab" id="st-3" aria-controls="sim-stage" aria-selected="false" tabindex="-1" data-go="3"><span>Reveal</span><i></i></button></li>
+      <li role="presentation"><button role="tab" id="st-4" aria-controls="sim-stage" aria-selected="false" tabindex="-1" data-go="4"><span>Table</span><i></i></button></li>
+    </ol>
+
+    <div class="sim-body">
+      <div class="sim-captions" aria-live="polite">
+        <div class="cap" data-p="0">
+          <p class="cap-n">01</p>
+          <h3>Teams scan in</h3>
+          <p>The TV shows a QR code and tonight's room code. Teams scan, pick a silly name and they're in. It's a web page, so there's no app and no sign-up. Next week, their phone asks "Playing as Les Quizérables again?"</p>
+          <p class="cap-host"><span>Host presses</span> <kbd>Start the quiz</kbd></p>
+        </div>
+        <div class="cap" data-p="1">
+          <p class="cap-n">02</p>
+          <h3>The question goes up</h3>
+          <p>The host reads it out, the TV shows it with a countdown, and every phone shows the same seconds. A tap sends the answer, and teams can change it right up to the lock.</p>
+          <p class="cap-host try"><span>Try it</span> Tap an answer on the phone. Tap another to change your mind.</p>
+        </div>
+        <div class="cap" data-p="2">
+          <p class="cap-n">03</p>
+          <h3>Answers lock. For real.</h3>
+          <p>When time's up the server locks every answer at once, per question or per round. An answer that arrives a second late is late. No take-backs, no "we did write it down".</p>
+          <p class="cap-host"><span>Host presses</span> <kbd>Mark answers</kbd></p>
+        </div>
+        <div class="cap" data-p="3">
+          <p class="cap-n">04</p>
+          <h3>Moment of truth</h3>
+          <p>Exact matches mark themselves. The host taps right or wrong on the odd ones ("fleetwod mac"), once per answer, not once per team. Then the TV reveals the answers one by one while phones say "Eyes on the TV".</p>
+          <p class="cap-host"><span>Host presses</span> <kbd>Show the table</kbd></p>
+        </div>
+        <div class="cap" data-p="4">
+          <p class="cap-n">05</p>
+          <h3>The table flips in</h3>
+          <p>Standings land from the bottom up, with arrows for who climbed and a line of commentary for the room. Each phone gets its own place card.</p>
+          <p class="cap-host"><span>Host presses</span> <kbd>Next round</kbd></p>
+        </div>
+        <div class="sim-ctrl">
+          <button class="btn ghost small" id="sim-prev" aria-label="Previous phase">←</button>
+          <button class="btn ghost small" id="sim-play" aria-pressed="true"><span class="when-on">Pause</span><span class="when-off">Play</span></button>
+          <button class="btn ghost small" id="sim-next" aria-label="Next phase">→</button>
+        </div>
+      </div>
+
+      <div class="sim-stage" id="sim-stage" role="tabpanel" aria-label="The pub TV and a team's phone">
+        <!-- the pub TV -->
+        <div class="tv" aria-hidden="true">
+          <div class="tv-screen">
+            <div class="tv-head">
+              <span class="lockup tv-lock"><svg class="mark" viewBox="0 0 100 100"><circle class="mk-ring" cx="50" cy="50" r="38" stroke-dasharray="179 239" stroke-dashoffset="-60" transform="rotate(-90 50 50)"/><circle class="mk-arc" cx="50" cy="50" r="38" stroke-dasharray="54 239" transform="rotate(-90 50 50)"/><circle class="mk-hole" cx="50" cy="45" r="8"/><path class="mk-hole" d="M45 48 L55 48 L57 66 L43 66 Z"/></svg><span>The Crown</span></span>
+              <span class="tv-round">Round 3 · Space</span>
+              <span class="tv-count"><b>07</b> / 10</span>
+            </div>
+
+            <div class="tv-scene" data-p="0">
+              <div class="tvl-main">
+                <p class="tv-moment">Join the quiz</p>
+                <p class="tv-voice">Grab a drink. Pick a silly name.</p>
+                <ul class="tv-bubbles">
+                  <li style="--c:var(--team-1)"><b>QA</b>Quizteama Aguilera</li>
+                  <li style="--c:var(--team-2)"><b>LQ</b>Les Quizérables</li>
+                  <li style="--c:var(--team-3)"><b>AQ</b>Agatha Quiztie</li>
+                  <li style="--c:var(--team-4)"><b>FP</b>The Fellowship of the Pint</li>
+                  <li style="--c:var(--team-5)"><b>UC</b>Universally Challenged</li>
+                  <li style="--c:var(--team-6)"><b>TM</b>Tequila Mockingbird</li>
+                </ul>
+              </div>
+              <div class="tvl-side">
+                <div class="tv-qr"><svg id="qr" viewBox="0 0 29 29" shape-rendering="crispEdges"></svg></div>
+                <p class="tv-lbl">Room code</p>
+                <p class="tv-code">KBKR</p>
+              </div>
+            </div>
+
+            <div class="tv-scene" data-p="1">
+              <div class="tvq">
+                <p class="tv-q">Which planet has the most known moons?</p>
+                <ol class="tv-opts">
+                  <li><b>A</b>Jupiter</li><li><b>B</b>Saturn</li><li><b>C</b>Uranus</li><li><b>D</b>Neptune</li>
+                </ol>
+                <p class="tv-in"><span class="dots" id="tv-dots"><i style="--c:var(--team-1)"></i><i style="--c:var(--team-2)"></i><i style="--c:var(--team-3)"></i><i style="--c:var(--team-4)"></i><i style="--c:var(--team-5)"></i><i style="--c:var(--team-6)"></i></span><span><b id="tv-ans">0</b> of 6 in</span></p>
+              </div>
+              <div class="tv-timer">
+                <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="trk"/><circle cx="50" cy="50" r="44" class="arc" id="tv-arc"/></svg>
+                <span id="tv-secs">20</span>
+              </div>
+            </div>
+
+            <div class="tv-scene" data-p="2">
+              <div class="tv-locked">
+                <svg class="mark tv-bigmark" viewBox="0 0 100 100"><circle class="mk-ring" cx="50" cy="50" r="38" stroke-dasharray="179 239" stroke-dashoffset="-60" transform="rotate(-90 50 50)"/><circle class="mk-arc" cx="50" cy="50" r="38" stroke-dasharray="54 239" transform="rotate(-90 50 50)"/><circle class="mk-hole" cx="50" cy="45" r="8"/><path class="mk-hole" d="M45 48 L55 48 L57 66 L43 66 Z"/></svg>
+                <p class="tv-moment">Answers locked</p>
+                <p class="tv-voice">Too late to Google now.</p>
+                <p class="tv-small">Every team answered</p>
+              </div>
+            </div>
+
+            <div class="tv-scene" data-p="3">
+              <div class="tv-reveal">
+                <p class="tv-q tv-q-s">Which planet has the most known moons?</p>
+                <p class="tv-answer"><span>B · Saturn</span><em><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Right</em></p>
+                <p class="tv-in tv-got"><span class="dots"><i class="y"></i><i class="y"></i><i class="y"></i><i class="y"></i><i></i><i></i></span><span><b>4</b> of 6 teams got it</span></p>
+              </div>
+            </div>
+
+            <div class="tv-scene" data-p="4">
+              <div class="tv-table">
+                <p class="tv-lbl">Standings <span>after round 3 of 6</span></p>
+                <ol class="tv-rows">
+                  <li style="--i:5;--c:var(--team-1)"><span class="pos">1</span><b>QA</b><span class="nm">Quizteama Aguilera</span><span class="mv"></span><span class="pts">18</span></li>
+                  <li style="--i:4;--c:var(--team-2)" class="you"><span class="pos">2</span><b>LQ</b><span class="nm">Les Quizérables</span><span class="mv up">▲2</span><span class="pts">17</span></li>
+                  <li style="--i:3;--c:var(--team-3)"><span class="pos">3</span><b>AQ</b><span class="nm">Agatha Quiztie</span><span class="mv dn">▼1</span><span class="pts">15</span></li>
+                  <li style="--i:2;--c:var(--team-4)"><span class="pos">4</span><b>FP</b><span class="nm">The Fellowship of the Pint</span><span class="mv dn">▼1</span><span class="pts">14</span></li>
+                  <li style="--i:1;--c:var(--team-5)"><span class="pos">5</span><b>UC</b><span class="nm">Universally Challenged</span><span class="mv"></span><span class="pts">11</span></li>
+                  <li style="--i:0;--c:var(--team-6)"><span class="pos">6</span><b>TM</b><span class="nm">Tequila Mockingbird</span><span class="mv"></span><span class="pts">9</span></li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="tv-foot">
+              <span class="tv-foot-voice" id="tv-foot-voice">Warming up the questions. Warm up your brain.</span>
+              <span class="tv-credit">Powered by <span class="lockup"><svg class="mark mono" viewBox="0 0 100 100"><circle class="mk-ring" cx="50" cy="50" r="38" stroke-dasharray="179 239" stroke-dashoffset="-60" transform="rotate(-90 50 50)"/><circle class="mk-arc" cx="50" cy="50" r="38" stroke-dasharray="54 239" transform="rotate(-90 50 50)"/><circle class="mk-hole" cx="50" cy="45" r="8"/><path class="mk-hole" d="M45 48 L55 48 L57 66 L43 66 Z"/></svg>Lock-In</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- a team's phone -->
+        <div class="phone">
+          <div class="ph-screen">
+            <div class="ph-scene" data-p="0" aria-hidden="true">
+              <p class="ph-lbl">Quiz night</p>
+              <span class="lockup ph-lock"><svg class="mark" viewBox="0 0 100 100"><circle class="mk-ring" cx="50" cy="50" r="38" stroke-dasharray="179 239" stroke-dashoffset="-60" transform="rotate(-90 50 50)"/><circle class="mk-arc" cx="50" cy="50" r="38" stroke-dasharray="54 239" transform="rotate(-90 50 50)"/><circle class="mk-hole" cx="50" cy="45" r="8"/><path class="mk-hole" d="M45 48 L55 48 L57 66 L43 66 Z"/></svg>The Crown</span>
+              <p class="ph-voice">Name your team. Choose wisely, it goes on the telly.</p>
+              <label class="ph-field on"><span>Team name</span><b><span id="ph-typed"></span><i class="caret"></i></b></label>
+              <label class="ph-field"><span>Room code</span><b class="code">KBKR</b></label>
+              <span class="ph-btn">Join the quiz</span>
+            </div>
+
+            <div class="ph-scene" data-p="1">
+              <div class="ph-bar"><b class="bub" style="--c:var(--team-2)">LQ</b><span>Les Quizérables</span><em>R3 · 07/10</em></div>
+              <div class="ph-time"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="trk"/><circle cx="50" cy="50" r="42" class="arc" id="ph-arc"/></svg><b id="ph-secs">20</b><span>seconds left</span></div>
+              <p class="ph-lbl">Multiple choice</p>
+              <p class="ph-q">Which planet has the most known moons?</p>
+              <div class="ph-opts" role="radiogroup" aria-label="Pick an answer">
+                <button role="radio" aria-checked="false" data-a="Jupiter"><b>A</b>Jupiter</button>
+                <button role="radio" aria-checked="false" data-a="Saturn"><b>B</b>Saturn</button>
+                <button role="radio" aria-checked="false" data-a="Uranus"><b>C</b>Uranus</button>
+                <button role="radio" aria-checked="false" data-a="Neptune"><b>D</b>Neptune</button>
+              </div>
+              <p class="ph-strip" id="ph-strip" aria-live="polite">Tap an answer to send it.</p>
+            </div>
+
+            <div class="ph-scene" data-p="2" aria-hidden="true">
+              <div class="ph-locked">
+                <svg class="ph-shackle" viewBox="0 0 120 70"><path class="sh" d="M14 66 V34 a24 24 0 0 1 48 0 V50"/><path class="base" d="M0 66 H120"/></svg>
+                <p class="ph-big">Locked in.</p>
+                <p class="ph-lbl">Your answer</p>
+                <p class="ph-yours" id="ph-yours">Saturn</p>
+                <p class="ph-voice">Sealed. Signed. Probably right.</p>
+              </div>
+            </div>
+
+            <div class="ph-scene" data-p="3" aria-hidden="true">
+              <div class="ph-mid">
+                <p class="ph-lbl">Round 3 is in</p>
+                <p class="ph-big ph-big-s">Eyes on the TV</p>
+                <p class="ph-sub">The answers are coming up on the big screen.</p>
+                <p class="ph-voice">Moment of truth.</p>
+              </div>
+            </div>
+
+            <div class="ph-scene" data-p="4" aria-hidden="true">
+              <p class="ph-lbl">After round 3 of 6</p>
+              <div class="ph-card">
+                <p class="ph-pos">2nd</p>
+                <p class="ph-move">▲ Up 2 places since last round</p>
+                <div class="ph-nums"><p><b>17</b>total</p><p><b>+4</b>this round</p></div>
+              </div>
+              <p class="ph-row"><span>Joker</span><span class="muted">Still available</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ FEATURES -->
+<section class="features" id="features" aria-labelledby="feat-title">
+  <div class="sec-head">
+    <p class="overline">02 · What's in the box</p>
+    <h2 id="feat-title">Everything a quiz night needs. <span class="dim">Nothing it doesn't.</span></h2>
+  </div>
+
+  <div class="index">
+    <div class="index-shot" aria-hidden="true">
+      <div class="shot-frame" id="shot-frame">
+        <img id="shot-img" src="img/display-question.webp" alt="" width="1280" height="720" decoding="async">
+      </div>
+      <p class="shot-cap" id="shot-cap">The pub TV, mid-question</p>
+    </div>
+
+    <div class="index-list">
+      <h3 class="chapter"><span>A</span>On the night</h3>
+      <ol class="rows">
+        <li class="row" data-shot="img/phone-question.webp" data-kind="phone" data-cap="A team's phone, mid-question">
+          <span class="row-n">01</span>
+          <div><h4>Phones are the answer sheets</h4>
+          <p>Scan the QR code on the TV and you're in. It installs to the home screen like an app, keeps working through a dropped signal, and a team can swap to a new phone without losing a point.</p></div>
+        </li>
+        <li class="row" data-shot="img/display-question.webp" data-kind="tv" data-cap="The pub TV, mid-question">
+          <span class="row-n">02</span>
+          <div><h4>The pub TV runs the show</h4>
+          <p>Questions, pictures, countdowns, reveals and the table, sized to read from the back of the room. Any TV browser, a Google TV stick or a laptop on HDMI. Pair it once with a short code.</p></div>
+        </li>
+        <li class="row" data-shot="img/console-asking.webp" data-kind="desk" data-cap="Run night on the host's laptop">
+          <span class="row-n">03</span>
+          <div><h4>One console for the host</h4>
+          <p>Lobby, Ask, Lock, Reveal, Table: one big button for the next step, the answer and your notes in front of you, and every team's status down the side. Works on a laptop or a tablet.</p></div>
+        </li>
+        <li class="row" data-shot="img/display-locked.webp" data-kind="tv" data-cap="Answers locked on the TV">
+          <span class="row-n">04</span>
+          <div><h4>Locks that actually lock</h4>
+          <p>The server holds the lock, not the phone. Lock each question on its timer, or keep a whole round open and collect it at the end, like paper sheets.</p></div>
+        </li>
+        <li class="row" data-shot="img/display-choice.webp" data-kind="tv" data-cap="A six-option question on the TV">
+          <span class="row-n">05</span>
+          <div><h4>Every kind of question</h4>
+          <p>Typed answers with as many accepted spellings as you like, multiple choice from two to six options, numbers, closest-wins, and dates or times to the year, day or minute. Add a picture to any of them.</p></div>
+        </li>
+        <li class="row" data-shot="img/display-picture.webp" data-kind="tv" data-cap="A picture question on the TV">
+          <span class="row-n">06</span>
+          <div><h4>Picture, sound and video rounds</h4>
+          <p>Clips play on the TV through the pub speakers, with Play, Pause and Restart on the console, and again at the reveal. Phones get a nudge to look up instead.</p></div>
+        </li>
+        <li class="row" data-shot="img/phone-joker.webp" data-kind="phone" data-cap="Playing the joker on a phone">
+          <span class="row-n">07</span>
+          <div><h4>Bonus points and jokers</h4>
+          <p>Make a hard one worth up to ten points. Each team gets a joker to play before a round: that round counts double, bonus points included.</p></div>
+        </li>
+        <li class="row" data-shot="img/display-deadlock.webp" data-kind="tv" data-cap="Deadlock, the sudden-death tie-breaker">
+          <span class="row-n">08</span>
+          <div><h4>Deadlock settles ties</h4>
+          <p>Level on points, then on round wins? Sudden death, one question at a time, with its own red look on every screen. You set how many goes before they share it.</p></div>
+        </li>
+        <li class="row" data-shot="img/paper-marking.webp" data-kind="desk" data-cap="Marking a paper team on the console">
+          <span class="row-n">09</span>
+          <div><h4>Paper teams still welcome</h4>
+          <p>No phone, no problem. Add a paper team in the lobby, print answer sheets, and tick them off as you mark. They're on the same table as everyone else.</p></div>
+        </li>
+        <li class="row" data-shot="img/display-table.webp" data-kind="tv" data-cap="The table, with commentary">
+          <span class="row-n">10</span>
+          <div><h4>Commentary between rounds</h4>
+          <p>The table spots the story (a runaway leader, a three-way fight, a big drop) and the TV says something about it. "Three teams, two points, one quiz."</p></div>
+        </li>
+        <li class="row" data-shot="img/approval-lobby.webp" data-kind="desk" data-cap="A team waiting to be let in">
+          <span class="row-n">11</span>
+          <div><h4>You decide who plays</h4>
+          <p>Turn on host approval and new teams wait for a tap before they join, so a room code passed round outside the pub goes nowhere. Regulars can still walk straight in.</p></div>
+        </li>
+      </ol>
+
+      <h3 class="chapter"><span>B</span>Before the night</h3>
+      <ol class="rows" start="12">
+        <li class="row" data-shot="img/builder.webp" data-kind="desk" data-cap="Building a round">
+          <span class="row-n">12</span>
+          <div><h4>A builder made for quizmasters</h4>
+          <p>Rounds, timers, host notes and accepted answers in plain forms, saved as you type. A "What needs fixing" list tells you what's missing before the night, not during it.</p></div>
+        </li>
+        <li class="row" data-shot="img/opentdb.webp" data-kind="tv" data-cap="An Open Trivia DB question, credited on the TV">
+          <span class="row-n">13</span>
+          <div><h4>Thousands of questions on tap</h4>
+          <p>Short of a round? Pull questions from Open Trivia DB by category and difficulty, keep the good ones, swap the rest. They're credited on screen, as the licence asks.</p></div>
+        </li>
+        <li class="row" data-shot="img/library.webp" data-kind="desk" data-cap="The quiz library">
+          <span class="row-n">14</span>
+          <div><h4>Demo quizzes and a tidy library</h4>
+          <p>Two demo quizzes come built in: a quick one for a test run and a full tour of every feature. Date your quizzes, see when each last ran, and open tonight's in one tap.</p></div>
+        </li>
+        <li class="row" data-shot="img/history.webp" data-kind="desk" data-cap="A past night in History">
+          <span class="row-n">15</span>
+          <div><h4>Every night on record</h4>
+          <p>Scores, answers and results are kept from the first night, so a dispute at the bar can be settled with the actual answer, and the hall of fame has something to count.</p></div>
+        </li>
+      </ol>
+
+      <h3 class="chapter"><span>C</span>Your pub, your look</h3>
+      <ol class="rows" start="16">
+        <li class="row" data-shot="img/branding.webp" data-kind="desk" data-cap="Branding, with a live TV and phone preview">
+          <span class="row-n">16</span>
+          <div><h4>Your name, your logo, your colour</h4>
+          <p>Set one colour and every screen follows: TV, phones and console. Add your logo, a picture for behind the TV, and pick a countdown style. <a href="#colour">Try it on this page.</a></p></div>
+        </li>
+        <li class="row" data-shot="img/themes.webp" data-kind="desk" data-cap="Saved themes in Venue settings">
+          <span class="row-n">17</span>
+          <div><h4>Themes to switch and share</h4>
+          <p>Save a look for Christmas, switch back on Boxing Day. Export a theme as one file and import it at your other pub.</p></div>
+        </li>
+        <li class="row" data-shot="img/hall-of-fame.webp" data-kind="tv" data-cap="The hall of fame on the holding screen">
+          <span class="row-n">18</span>
+          <div><h4>Regulars and a hall of fame</h4>
+          <p>Phones remember their team, so regulars are back in a tap. Most wins, most nights and recent winners go up on the holding screen. Rename, merge or retire teams as you like.</p></div>
+        </li>
+        <li class="row" data-shot="img/display-holding.webp" data-kind="tv" data-cap="The holding page before the quiz">
+          <span class="row-n">19</span>
+          <div><h4>A holding page that sells the night</h4>
+          <p>Before the quiz, the TV turns through the start time, tonight's prizes with pictures, your poster and the hall of fame, with the QR code always in the corner.</p></div>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ COLOUR -->
+<section class="colour" id="colour" aria-labelledby="colour-title">
+  <div class="colour-in">
+    <div>
+      <p class="overline">03 · Your look</p>
+      <h2 id="colour-title">One colour. <span class="dim">Every screen.</span></h2>
+      <p class="sec-lede">A venue sets a single main colour and Lock-In works out the rest, the same way the real Branding page does. Pick one and watch this whole page change.</p>
+    </div>
+    <div class="swatches" role="radiogroup" aria-label="Main colour">
+      <button role="radio" aria-checked="true" style="--s:#7df0c3" data-c="#7df0c3"><span>Mint</span></button>
+      <button role="radio" aria-checked="false" style="--s:#f79b28" data-c="#f79b28"><span>Brass</span></button>
+      <button role="radio" aria-checked="false" style="--s:#ff6b8b" data-c="#ff6b8b"><span>Neon</span></button>
+      <button role="radio" aria-checked="false" style="--s:#6fb6ff" data-c="#6fb6ff"><span>Sky</span></button>
+      <button role="radio" aria-checked="false" style="--s:#c3a8ff" data-c="#c3a8ff"><span>Lilac</span></button>
+      <button role="radio" aria-checked="false" style="--s:#e8e14a" data-c="#e8e14a"><span>Lager</span></button>
+      <label class="sw-own"><input type="color" id="own-colour" value="#7df0c3" aria-label="Pick your own colour"><span>Your own</span></label>
+    </div>
+    <p class="colour-note" id="colour-note" aria-live="polite">Mint: easy to read on the dark screens.</p>
+  </div>
+</section>
+
+<!-- ============================================================ AI -->
+<section class="ai" id="ai" aria-labelledby="ai-title">
+  <div class="sec-head">
+    <p class="overline">04 · AI help, if you want it</p>
+    <h2 id="ai-title">Four extra hands <span class="dim">behind the bar.</span></h2>
+    <p class="sec-lede">Optional help from AI, each with one job. It suggests and you decide: nothing changes a question, a mark or a score until you tap.</p>
+  </div>
+
+  <ol class="staff">
+    <li class="hand">
+      <div class="hand-who"><p class="hand-where">In the builder</p><h3>The Brewmaster</h3></div>
+      <p class="hand-what">Writes a round's questions from its title. Pick how many, which types and how hard. Each one comes back already checked, and you keep the ones you like.</p>
+      <div class="spec spec-brew" aria-hidden="true">
+        <p class="spec-lbl">Round 4 · Rivers of the world</p>
+        <ul><li><i></i>Which river flows through Baghdad?</li><li><i></i>What is the longest river in Western Europe?</li><li><i></i>The Zambezi ends in which ocean?</li></ul>
+      </div>
+    </li>
+    <li class="hand">
+      <div class="hand-who"><p class="hand-where">In the builder</p><h3>The Bouncer</h3></div>
+      <p class="hand-what">Checks your questions before the night: wrong answers (with a source), answers that could be read two ways, things out of date, spelling, and questions that don't fit the round.</p>
+      <div class="spec spec-bounce" aria-hidden="true">
+        <p class="spec-q">What is the <u>captial</u> of Australia?</p>
+        <p><span class="pill bad">Wrong answer</span> Canberra, not Sydney.</p>
+        <p><span class="pill warn">Out of date</span> "current champion"</p>
+      </div>
+    </li>
+    <li class="hand">
+      <div class="hand-who"><p class="hand-where">While you mark</p><h3>The Ref</h3></div>
+      <p class="hand-what">Looks over the typed answers that weren't an exact match and flags the ones that are likely right, with a reason. You still make the call. It never awards a point.</p>
+      <div class="spec spec-ref" aria-hidden="true">
+        <p><span class="pill ok">Likely right</span> <span class="muted">the band's nickname</span></p>
+        <p class="spec-ans">The Mac</p>
+        <p class="muted">Universally Challenged</p>
+      </div>
+    </li>
+    <li class="hand">
+      <div class="hand-who"><p class="hand-where">On the TV</p><h3>The Regular</h3></div>
+      <p class="hand-what">Writes some of the lines under the table, using the real team names and scores. The rules still choose the moment; the Regular only finds the words. Lines are checked before they reach the TV.</p>
+      <div class="spec spec-reg" aria-hidden="true">
+        <p class="type" data-lines="Agatha Quiztie up three places. Someone check their sleeves.|Two points in it. Nobody touch the jukebox.|Tequila Mockingbird, still bravely holding up the table."></p>
+      </div>
+    </li>
+  </ol>
+
+  <ul class="ai-rules">
+    <li><b>Off</b> until you switch it on, feature by feature.</li>
+    <li><b>Your key.</b> You pay Anthropic directly, a few pence a round. Lock-In takes nothing.</li>
+    <li><b>$5</b> a month cap by default, with this month's spend shown.</li>
+    <li><b>Never waits.</b> If AI is slow or off, the night carries on as normal.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ NUMBERS -->
+<section class="numbers" aria-label="Lock-In in numbers">
+  <dl>
+    <div><dt>Screens in step</dt><dd data-count="3">3</dd></div>
+    <div><dt>Teams it's built for</dt><dd data-count="30">30</dd></div>
+    <div><dt>Program files to run</dt><dd data-count="1">1</dd></div>
+    <div><dt>Runtime dependencies</dt><dd data-count="0">0</dd></div>
+  </dl>
+</section>
+
+<!-- ============================================================ RUN IT -->
+<section class="run" id="run" aria-labelledby="run-title">
+  <div class="sec-head">
+    <p class="overline">05 · Run it</p>
+    <h2 id="run-title">Yours to run. <span class="dim">Free for good.</span></h2>
+  </div>
+  <div class="run-grid">
+    <div class="run-col">
+      <h3>Run it yourself</h3>
+      <p>Lock-In is a single program. Put it on a small server, point a web address at it, and every pub night runs from there. The self-hosting guide walks through it, behind a Cloudflare Tunnel or Caddy, with daily backups.</p>
+      <ol class="steps">
+        <li><span>1</span>Get a small Linux server</li>
+        <li><span>2</span>Download the latest release and run the setup</li>
+        <li><span>3</span>Open <code>/host</code>, set a password, build a quiz</li>
+      </ol>
+      <a class="btn primary" href="https://github.com/go4cas/lockin/blob/main/docs/SELF-HOSTING.md">Read the self-hosting guide</a>
+    </div>
+    <div class="run-col">
+      <h3>Or have it run for you</h3>
+      <p>Not every pub wants a server. A hosted Lock-In, set up and kept running for your venue, is in the works. Watch the project on GitHub to hear when it's ready, or open an issue to say you're interested.</p>
+      <a class="btn ghost" href="https://github.com/go4cas/lockin/issues">Tell us you're interested</a>
+      <div class="licence">
+        <p class="overline">Open source</p>
+        <p>Free software under the GNU AGPL-3.0. Any pub can run it, changed or not. Your theme, logo and quizzes are your data, not ours.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ LAST ORDERS -->
+<section class="last" aria-labelledby="last-title">
+  <p class="overline">Time, gentlemen, please</p>
+  <h2 id="last-title" class="last-title">Last orders<span class="dot">.</span></h2>
+  <p class="sec-lede">Get the quiz in before the bell.</p>
+  <div class="hero-go">
+    <a class="btn primary" href="https://github.com/go4cas/lockin">Get Lock-In on GitHub</a>
+    <a class="btn ghost" href="#night">See the night again</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <span class="lockup"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><circle class="mk-ring" cx="50" cy="50" r="38" stroke-dasharray="179 239" stroke-dashoffset="-60" transform="rotate(-90 50 50)"/><circle class="mk-arc" cx="50" cy="50" r="38" stroke-dasharray="54 239" transform="rotate(-90 50 50)"/><circle class="mk-hole" cx="50" cy="45" r="8"/><path class="mk-hole" d="M45 48 L55 48 L57 66 L43 66 Z"/></svg><span>Lock-In</span></span>
+    <nav aria-label="Project links">
+      <a href="https://github.com/go4cas/lockin">Source</a>
+      <a href="https://github.com/go4cas/lockin/blob/main/docs/SELF-HOSTING.md">Self-hosting</a>
+      <a href="https://github.com/go4cas/lockin/releases">Releases</a>
+      <a href="https://github.com/go4cas/lockin/blob/main/SECURITY.md">Security</a>
+      <a href="https://github.com/go4cas/lockin/blob/main/LICENSE">Licence</a>
+    </nav>
+    <p class="foot-small">Lock-In is free software under the AGPL-3.0. Fonts: Funnel Display and Funnel Sans, SIL Open Font License. Team names on this page are made up.</p>
+  </div>
+</footer>
+</body>
+</html>
