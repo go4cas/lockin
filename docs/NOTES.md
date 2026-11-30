@@ -712,10 +712,10 @@ them before `v1.0.0`, so they move from Launch to MVP. Nothing is built yet.
 
 ### The features
 
-Cas wants role names, pub themed. **Proposed (Cas to confirm):** Brewmaster, Bouncer, the Ref, the
+Cas wants role names, pub themed. **Agreed (Cas, 2026-11-30):** Brewmaster, Bouncer, the Ref, the
 Regular. Buttons stay plain ("Brew questions", "Check questions").
 
-| Role (proposed) | Req | Where | What it does | Model |
+| Role | Req | Where | What it does | Model |
 |---|---|---|---|---|
 | **Brewmaster** | H-32 | Builder | Writes questions for a round | Sonnet 5.5 |
 | **Bouncer** | H-33 | Builder | Checks questions and answers before the night | Sonnet 5.5 + web search |
