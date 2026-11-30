@@ -6,6 +6,9 @@ import { loading, spinner } from "../loading.js";
 import { ApiError, getQuiz, isOffline, groupProblems, readinessLabel, saveQuiz, uploadImage, CLIP_RULES, clipProblem, uploadClip } from "./api.js";
 import { prepareImage } from "./image.js";
 import { importPanel } from "./importer.js";
+import { aiWhy, loadAiHelp } from "./ai-help.js";
+import { brewPanel } from "./brewer.js";
+import { checkPanel } from "./checker.js";
 
 /** @typedef {import("./api.js").QuizDraft} QuizDraft */
 /** @typedef {import("./api.js").Problem} Problem */
@@ -521,10 +524,30 @@ export function mountBuilder(root, quizId) {
     return k;
   }
 
+  /**
+   * Bouncer's "Check questions" for a list of questions (a round's, or Sudden death's).
+   * @param {string} key @param {() => Question[]} list @param {() => string} title
+   */
+  const checker = (key, list, title) => checkPanel({
+    key, questions: list, roundTitle: title, quizTitle: () => d().title,
+    find: (id) => { const f = findQuestion(id); return f ? { q: f.q, n: f.i + 1 } : null; },
+    open: (id) => select("question", id),
+  });
+
   /** @param {Round} r */
   const roundEditor = (r) => {
     const i = roundIndex(r.id);
     const rounds = d().rounds;
+    const brew = brewPanel({
+      key: r.id,
+      room: () => 30 - r.questions.filter((q) => !isBlank(q)).length,
+      add: (/** @type {Question[]} */ qs) => addImported(r, qs),
+      roundName: () => r.title.trim() || `round ${roundIndex(r.id) + 1}`,
+      roundTitle: () => r.title,
+      quizTitle: () => d().title,
+      texts: () => r.questions.map((q) => q.text),
+    });
+    const chk = checker(r.id, () => r.questions, () => r.title);
     const imp = importPanel({
       room: () => 30 - r.questions.filter((q) => !isBlank(q)).length,
       add: (/** @type {Question[]} */ qs) => addImported(r, qs),
@@ -554,17 +577,29 @@ export function mountBuilder(root, quizId) {
           ? html`<button type="button" class="btn ghost" @click="${() => addQuestion(r.questions, 30, false)}">+ Add question</button>`
           : html`<p class="muted s">A round can have at most 30 questions.</p>`)}
         ${imp.button()}
+        ${brew.suggest()}
+        ${brew.button()}
+        ${chk.button()}
       </div>
-      ${imp.panel()}</div>`;
+      ${aiWhy()}
+      ${imp.panel()}
+      ${brew.panel()}
+      ${chk.panel()}</div>`;
   };
 
-  const sdEditor = () => html`<div class="b-pane">
+  const sdEditor = () => {
+    const chk = checker("sd", () => d().suddenDeath, () => "");
+    return html`<div class="b-pane">
     <div class="row between"><h1>Sudden death</h1></div>
     <p class="muted">Used only when teams are still tied after the tie breaker (most round wins). The tied teams answer one question at a time; right beats wrong. Typed answers, multiple choice and closest number only.</p>
     <ol class="q-list">${() => d().suddenDeath.map((q) => html`<li><a href="#" @click="${(/** @type {Event} */ e) => { e.preventDefault(); select("question", q.id); }}">${() => q.text.trim() || "No question text yet"}</a></li>`.key(q.id))}</ol>
     ${() => (d().suddenDeath.length < 20
       ? html`<button type="button" class="btn ghost" @click="${() => addQuestion(d().suddenDeath, 20, true)}">+ Add sudden-death question</button>`
-      : html`<p class="muted s">A quiz can have at most 20 sudden-death questions.</p>`)}</div>`;
+      : html`<p class="muted s">A quiz can have at most 20 sudden-death questions.</p>`)}
+    <div class="row">${chk.button()}</div>
+    ${aiWhy()}
+    ${chk.panel()}</div>`;
+  };
 
   /** @param {Question} q */
   const textAnswer = (q) => {
@@ -819,6 +854,7 @@ export function mountBuilder(root, quizId) {
   }}`(root);
 
   document.body.classList.add("builder-open");
+  void loadAiHelp();
 
   getQuiz(quizId).then((res) => {
     // Every quiz gets a date key ("" = none) before it becomes reactive, so the autosave watch sees

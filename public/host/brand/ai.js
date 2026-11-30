@@ -15,10 +15,10 @@ import { spinner } from "../loading.js";
  * @type {{ id: AiFeature, name: string, where: string, what: string, sends: string, built: boolean }[]}
  */
 export const AI_FEATURES = [
-  { id: "brewmaster", name: "Brewmaster", where: "Quiz builder", built: false,
-    what: "Writes questions for a round. You pick how many, the type and how hard, then keep the ones you like. Bouncer checks them first.",
-    sends: "the round's title and its questions" },
-  { id: "bouncer", name: "Bouncer", where: "Quiz builder", built: false,
+  { id: "brewmaster", name: "Brewmaster", where: "Quiz builder", built: true,
+    what: "Writes questions for a round. You pick how many, the type and how hard, then keep the ones you like. Bouncer checks them first, as part of the brew (even with Bouncer's own switch off).",
+    sends: "the quiz and round titles and the round's questions, so they aren't repeated" },
+  { id: "bouncer", name: "Bouncer", where: "Quiz builder", built: true,
     what: "Checks questions before the night: wrong answers, answers that could be read two ways, things out of date, spelling. It searches the web to check facts.",
     sends: "the questions and answers you check" },
   { id: "ref", name: "The Ref", where: "Run night, marking", built: true,

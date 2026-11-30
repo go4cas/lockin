@@ -835,6 +835,49 @@ What the feature threads build on (TECH-SPEC 12.7, 6.2d, 5.4; RELEASE.md "AI hel
   features; the adapter is tested with a stand-in `fetch`. No test calls the real API. One manual
   check: a real request with a fake key came back 401 and showed "Key not working".
 
+## Bouncer and Brewmaster: built (2026-11-30)
+
+The builder side of the AI plan above (H-33, then H-32). TECH-SPEC 9.2 and 12.7 have the API.
+
+- **Where.** A round's button row now has "+ Add question", "Import from Open Trivia DB", "Suggest
+  a question", "Brew questions" and "Check questions"; Sudden death has "Check questions". With
+  AI help off, no key, the feature off or the month's limit reached, the AI buttons are greyed out
+  and one line under them says why, with a link to the AI help tab. Nothing is sent.
+- **Jobs, not long requests.** A check with web searches can take a couple of minutes, past Bun's
+  idle timeout and Cloudflare's 100 s. The POST returns a job id and the builder asks every 2 s.
+  Jobs are in memory (15 minutes after finishing); one per feature at a time.
+- **Bouncer.** Tick questions (all with text, by default), Check. Findings most important first,
+  each with the question, the message, a source link, what Apply would do, Apply and Dismiss.
+  Apply refuses ("edited since the check") when the host changed that part since. Dismissed
+  findings are not remembered: a new check can raise them again (fine for 1.0; say if you want
+  them remembered, which would need a place in the quiz file).
+- **"Never rewrites the host's style"** is enforced in code as well as asked for in the prompt: a
+  suggested question text that changes more than 20% of the characters (spelling) or 40%
+  (clarity, out of date) is dropped and the finding shows without Apply. Wrong answers keep the
+  answer type (a choice fix only moves the right option).
+- **Brewmaster.** Count 1 to 10 a brew (brew again for more; a round holds 30), types (Mix, or any
+  of the five), difficulty (Easy, Medium, Hard, Varied), family friendly (on by default). The round
+  title is the topic and must be set. The round's question texts and everything already brewed
+  for it are sent as "avoid". Results use the Open Trivia DB review list: tick, "Brew again to
+  replace the rest", "Add N to the round" (fills blank questions first). Each shows ✓ Checked by
+  Bouncer, ⚠ with the reason and source, or "Not checked" with why.
+- **Decision made here (tell Cas):** the auto-check of brewed questions counts under Brewmaster's
+  switch and spend, not Bouncer's, so Brewmaster alone still gives checked questions. The AI help
+  tab says so.
+- **Brewed questions have no `source`,** so no credit line on the display or phones; the model's
+  note (a source or fun fact) becomes the host note.
+- **Panels survive opening a question.** The round editor is rebuilt on every selection, so the
+  check and brew panels keep their state per round id (and `review-list.js` got an optional
+  memory) instead of losing paid-for results.
+- **No data schema change.** Nothing new is stored: jobs are in memory, findings and brewed
+  questions live in the page until applied or added, then they are ordinary quiz edits.
+- Tests: `tests/ai/builder-ai.test.ts` (requests, prompts, findings and fixes, the style guard,
+  brewed question mapping, jobs, routes with the fake provider, Apply and the review list memory).
+  Checked in Chromium against an in-process server with a scripted fake AI: greyed out when off,
+  ranked findings, Apply three, Dismiss one, open a question and back, stale Apply refused, saved
+  quiz has the fixes, brew 3, ⚠ shown, brew again replaces only the unticked one, add to the
+  round, Suggest a question. No page errors. Not tried against the real API from here.
+
 ### The Ref: built (2026-11-30, H-38)
 
 - **When:** after any commit that locks questions (a host lock, the timer, a per-round lock, Quiz End,
