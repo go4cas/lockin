@@ -436,6 +436,28 @@ kbd { display: inline-block; background: var(--venue); color: var(--on-venue); f
 .colour-note b { color: var(--warn); font-weight: 500; }
 @media (max-width: 900px) { .colour-in { grid-template-columns: minmax(0, 1fr); } .swatches { justify-content: flex-start; } }
 
+/* ---- sample pubs: the two sample themes that ship with Lock-In ---- */
+.pubs { grid-column: 1 / -1; display: grid; gap: 18px; padding-top: 28px; border-top: 1px solid var(--line); }
+.pubs-lbl { font-size: 15px; color: var(--fog); max-width: 62ch; }
+.pub-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.pub { display: grid; grid-template-columns: minmax(0, 1fr); text-align: left; background: var(--smoke); border: 1px solid var(--line); border-radius: 16px; padding: 0; overflow: hidden; cursor: pointer; color: var(--bone); font: inherit; transition: border-color .35s var(--ease), transform .35s var(--ease), box-shadow .35s var(--ease); }
+.pub:hover { transform: translateY(-3px); border-color: var(--line-strong); }
+.pub[aria-pressed="true"] { border-color: var(--venue); box-shadow: 0 0 0 1px var(--venue); }
+.pub-art { position: relative; aspect-ratio: 16 / 7; background-size: cover; background-position: center; display: grid; place-items: center; }
+.pub-art::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,12,.3), rgba(11,11,12,.7)); }
+.pub-art img { position: relative; width: 30%; max-width: 112px; height: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.6)); transition: transform .5s var(--ease); }
+.pub:hover .pub-art img { transform: scale(1.05) rotate(-2deg); }
+.pub-txt { display: grid; gap: 6px; padding: 18px 20px 20px; font-size: 14px; color: var(--ash); }
+.pub-txt b { font-family: var(--f-display); font-weight: 500; font-size: 22px; letter-spacing: -0.03em; color: var(--bone); }
+.pub-txt i { display: inline-flex; align-items: center; gap: 8px; font-style: normal; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--fog); margin-top: 4px; }
+.pub-txt i::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--s); }
+@media (max-width: 700px) { .pub-list { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .pub, .pub-art img { transition: none; } .pub:hover, .pub:hover .pub-art img { transform: none; } }
+
+/* a sample pub dresses the simulator: its logo and name, and its TV picture under the 78% scrim */
+.lockup .pub-logo { width: 1.25em; height: 1.25em; object-fit: contain; }
+.tv-screen.has-pub { background-image: linear-gradient(rgba(11,11,12,.78), rgba(11,11,12,.78)), var(--pub-bg); background-size: cover; background-position: center; }
+
 /* ================================================================ AI */
 .ai { padding: var(--sec) 0 calc(var(--sec) * .6); }
 .staff { list-style: none; max-width: calc(var(--max) + 2 * var(--gut)); margin: 64px auto 0; padding: 0 var(--gut); }

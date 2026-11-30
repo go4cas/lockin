@@ -11,6 +11,7 @@ import { UPLOAD_CSP, errorResponse, json, BodyTooLarge, readBodyBytes, readFormB
 import { ASSET_KINDS, ASSET_RULES, type AssetKind } from "./assets.ts";
 import { themeCss } from "./theme-css.ts";
 import { IMPORT_MAX_BYTES, type LibraryResult } from "./themes.ts";
+import { addSampleThemes, isSampleThemeId } from "./samples.ts";
 
 export { BrandingStore } from "./store.ts";
 
@@ -140,6 +141,15 @@ export function register(app: App): void {
     }
     const name = (ctx.url.searchParams.get("name") ?? "").replace(/\.json$/i, "").replace(/\.lockin-theme$/i, "").replace(/[-_]+/g, " ").trim();
     return answer(themes.importFile(bytes, name || undefined));
+  }, { host: true });
+
+  // Sample themes (Cas, 2026-11-30): adds shipped made-up pubs to the saved themes.
+  // Body: { samples: ["magpie-and-lantern", "glitch-and-tonic"] }.
+  app.route("POST", "/api/themes/samples", async (req) => {
+    const body = await readJsonBody(req);
+    const ids: unknown[] = body && Array.isArray(body.samples) ? body.samples : [];
+    if (ids.length === 0 || ids.length > 10 || !ids.every(isSampleThemeId)) return errorResponse(400, "bad_request", "Pick at least one sample theme to add.");
+    return answer(await addSampleThemes(app.files, themes, ids));
   }, { host: true });
 
   // Live preview (H-16): the CSS for an unsaved theme, scoped to the preview so it never restyles the console.

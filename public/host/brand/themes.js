@@ -6,7 +6,8 @@
 // API: GET /api/themes, POST /api/themes { label } (copy the theme in use),
 // POST /api/theme/name { label } (name the theme in use), PUT /api/themes/:slug/name { label },
 // POST /api/themes/:slug/use, DELETE /api/themes/:slug, GET /api/themes/:slug/export,
-// GET /api/theme/export, POST /api/themes/import?name=<file name> (the file as the body).
+// GET /api/theme/export, POST /api/themes/import?name=<file name> (the file as the body),
+// POST /api/themes/samples { samples: [id] } (add shipped sample themes, Cas 2026-11-30).
 import { html, reactive } from "/vendor/arrow/index.mjs";
 import { loading, spinner } from "../loading.js";
 import { assetUrl } from "./derive.js";
@@ -31,7 +32,20 @@ const st = reactive({
   /** What the editor is doing: "" (closed), "name" (the theme in use), "copy", or "rename:<slug>". */
   edit: "",
   text: "",
+  /** The sample themes ticked in the "Add sample themes" card, or null while it is closed. @type {string[] | null} */
+  samples: null,
 });
+
+/**
+ * The sample themes the server ships (src/server/branding/samples.ts SAMPLE_THEMES; Cas, 2026-11-30):
+ * two made-up pubs to try a venue look with, or to start your own from.
+ */
+export const SAMPLE_THEMES = [
+  { id: "magpie-and-lantern", label: "The Magpie & Lantern", accent: "#e3b563",
+    summary: "A traditional old English pub: brass and cream pub sign, a back bar of bottles under lamplight, flip countdown." },
+  { id: "glitch-and-tonic", label: "Glitch & Tonic", accent: "#ff4fa0",
+    summary: "A modern bar for a younger crowd: hot pink, neon on bare concrete, bar countdown." },
+];
 
 /** Set by brand.js: whether Branding has unsaved changes, and what to do after the theme in use changed. */
 const hooks = {
@@ -122,6 +136,7 @@ const path = (/** @type {string} */ slug) => "/api/themes/" + encodeURIComponent
 
 /** @param {string} edit @param {string} text */
 function startEdit(edit, text) {
+  st.samples = null;
   st.edit = edit;
   st.text = text;
   st.problem = "";
@@ -192,6 +207,60 @@ async function importFile(e) {
     await call("/api/themes/import?name=" + encodeURIComponent(file.name), { raw: text });
     return call("/api/themes");
   }, "Added the theme. Press Use on it to switch to it.", false);
+}
+
+function openSamples() {
+  st.edit = "";
+  st.problem = "";
+  st.message = "";
+  st.samples = SAMPLE_THEMES.filter((x) => !st.themes.some((t) => t.label === x.label)).map((x) => x.id);
+}
+
+/** @param {string} id @param {boolean} on */
+function pickSample(id, on) {
+  const picked = (st.samples ?? []).filter((x) => x !== id);
+  st.samples = on ? [...picked, id] : picked;
+}
+
+function addSamples() {
+  const ids = SAMPLE_THEMES.map((x) => x.id).filter((id) => (st.samples ?? []).includes(id));
+  if (ids.length === 0) { st.problem = "Tick at least one sample theme."; return; }
+  /** @type {{ added: ThemeSummary[], skipped: string[] }} */
+  let res = { added: [], skipped: [] };
+  const names = (/** @type {string[]} */ l) => l.length === 1 ? l[0] : l.slice(0, -1).join(", ") + " and " + l[l.length - 1];
+  change(async () => {
+    res = await call("/api/themes/samples", { body: { samples: ids } });
+    return call("/api/themes");
+  }, "", false).then(() => {
+    if (st.problem) return;
+    st.samples = null;
+    const added = res.added.map((t) => t.label);
+    st.message = [
+      added.length ? `Added ${names(added)}. Press Use on ${added.length === 1 ? "it" : "one"} to switch to it, then make it your own in Branding.` : "",
+      res.skipped.length ? `${names(res.skipped)} ${res.skipped.length === 1 ? "is" : "are"} in your list already, so ${res.skipped.length === 1 ? "it was" : "they were"} left as ${res.skipped.length === 1 ? "it is" : "they are"}.` : "",
+    ].filter(Boolean).join(" ");
+  });
+}
+
+/** The "Add sample themes" card. Always mounted, shown while picking. */
+function samplesCard() {
+  return html`<section class="card stack theme-samples" hidden="${() => st.samples === null}">
+    <h3 class="label">Add sample themes</h3>
+    <p class="hint">Two made-up pubs to try Lock-In's look with. They're added to your themes, nothing changes until you press Use, and you can change or delete them like any other theme.</p>
+    <div class="sample-picks">
+      ${SAMPLE_THEMES.map((x) => html`
+        <label class="sample-pick">
+          <input type="checkbox" checked="${() => (st.samples ?? []).includes(x.id)}"
+            @change="${(/** @type {Event} */ e) => pickSample(x.id, /** @type {HTMLInputElement} */ (e.target).checked)}">
+          <span class="theme-thumb" style="${"--thumb: " + x.accent}" aria-hidden="true"></span>
+          <span><b>${x.label}</b><span class="hint">${x.summary}</span></span>
+        </label>`)}
+    </div>
+    <div class="row gap">
+      <button type="button" class="btn primary" disabled="${() => st.busy}" @click="${addSamples}">${() => (st.busy ? html`${spinner()}Adding` : "Add")}</button>
+      <button type="button" class="btn ghost" @click="${() => { st.samples = null; st.problem = ""; }}">Cancel</button>
+    </div>
+  </section>`;
 }
 
 /** A small picture of a theme: its logo on its colour, or the Lock-In mark. @param {ThemeSummary} t */
@@ -284,18 +353,20 @@ export function themesTab(o) {
     <div hidden="${() => !(st.loading && !st.loaded)}">${loading("Loading the themes")}</div>
     ${unnamed()}
     ${editor()}
+    ${samplesCard()}
     <section class="card stack" hidden="${() => !st.loaded}">
       <div class="row between wrap">
         <h3 class="label">Themes</h3>
         <div class="row gap">
           <button type="button" class="btn ghost small" hidden="${() => !st.inUse.label}" @click="${() => startEdit("copy", "")}">Save a copy</button>
+          <button type="button" class="btn ghost small" @click="${openSamples}">Add sample themes</button>
           <label class="btn ghost small file-btn">${() => (st.busy ? html`${spinner()}Working` : "Import a theme")}
             <input type="file" accept=".json,application/json" @change="${importFile}">
           </label>
         </div>
       </div>
       <div class="theme-list">${defaultRow()}${() => st.themes.map(row)}</div>
-      <p class="muted" hidden="${() => st.themes.length > 0}">No saved themes yet. Name the theme in use to start, or import one.</p>
+      <p class="muted" hidden="${() => st.themes.length > 0}">No saved themes yet. Name the theme in use to start, import one, or add the sample themes.</p>
       <p class="hint">An export is one file with the theme and its pictures. It holds no password, quizzes, teams or other settings.</p>
     </section>
   </div>`;
