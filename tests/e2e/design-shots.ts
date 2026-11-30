@@ -4,10 +4,11 @@
 // A Playwright tool like browser-night.ts, not a check: it fails only when a step
 // cannot be reached, and it lists page errors it saw at the end of the index.
 //
-//   bun tests/e2e/design-shots.ts [outDir] [default|branded]
+//   bun tests/e2e/design-shots.ts [outDir] [default|branded|sample:<id>]
 //
 // "default" walks a whole night in the out-of-the-box theme; "branded" walks a short
-// night with a made-up venue theme, to show what branding changes.
+// night with a made-up venue theme, to show what branding changes. "sample:<id>" walks the
+// same short night in one of the shipped sample themes (assets/sample-themes/<id>).
 
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +21,8 @@ import { TEST_PASSWORD } from "../helpers/server.ts";
 import { Night, ok, waitFor, type Labelled } from "./driver.ts";
 
 const OUT = process.argv[2] ?? join(import.meta.dir, "../../dist/design-shots");
-const MODE = (process.argv[3] ?? "default") as "default" | "branded";
+const MODE = (process.argv[3] ?? "default") as "default" | "branded" | `sample:${string}`;
+const SAMPLE = MODE.startsWith("sample:") ? MODE.slice("sample:".length) : null;
 const PORT = 18000 + Math.floor(Math.random() * 2000);
 const PUBLIC = `http://127.0.0.1:${PORT}`;
 rmSync(OUT, { recursive: true, force: true });
@@ -189,7 +191,18 @@ async function main() {
     holding: { minutesBefore: 30, panels: ["countdown", "teams", "join", "install", "poster", "prizes"] },
     afterWinner: { mode: "host", seconds: 15 },
   }, null, 2));
-  if (MODE === "branded") {
+  if (SAMPLE) {
+    const from = join(import.meta.dir, "../../assets/sample-themes", SAMPLE);
+    mkdirSync(join(dataDir, "theme", "assets"), { recursive: true });
+    copyFileSync(join(from, "logo.svg"), join(dataDir, "theme", "assets", "logo.svg"));
+    copyFileSync(join(from, "picture.webp"), join(dataDir, "theme", "assets", "picture.webp"));
+    copyFileSync(join(from, "theme.json"), join(dataDir, "theme", "theme.json"));
+    writeFileSync(join(dataDir, "venue.json"), JSON.stringify({
+      format: "lockin.venue/1", prizes: [{ place: 1, text: "£50 bar tab" }],
+      holding: { minutesBefore: 30, panels: ["countdown", "join", "prizes"], panelSeconds: 12 },
+      afterWinner: { mode: "host", seconds: 15 },
+    }, null, 2));
+  } else if (MODE === "branded") {
     mkdirSync(join(dataDir, "theme", "assets"), { recursive: true });
     writeFileSync(join(dataDir, "theme", "assets", "logo.svg"),
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="94" fill="#d9a441"/><circle cx="100" cy="100" r="80" fill="none" stroke="#1f2a24" stroke-width="6"/><path d="M52 70 L78 48 L92 80 L108 80 L122 48 L148 70 L132 120 L100 150 L68 120 Z" fill="#1f2a24"/></svg>`);

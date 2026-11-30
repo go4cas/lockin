@@ -1,0 +1,15 @@
+{
+  "format": "lockin.theme/1",
+  "label": "Glitch & Tonic",
+  "name": "Glitch & Tonic",
+  "logo": "assets/logo.svg",
+  "colours": { "accent": "#ff4fa0" },
+  "countdown": "bar",
+  "displayBackground": { "image": "assets/picture.webp" },
+  "copy": {
+    "lobby": { "mode": "add", "lines": ["Team name first, drinks second. Make it a good one.", "It's going on the big screen. No pressure."] },
+    "halftime": { "mode": "add", "lines": ["Halftime. Tap's open, playlist's on.", "Halftime. Charge your phone, charge your glass."] },
+    "winner": { "mode": "add", "lines": ["{team} takes it. Screenshot this for the group chat."] },
+    "goodbye": { "mode": "add", "lines": ["That's the night. Same time next week at {pub}?", "Lights up. Thanks for playing at {pub}."] }
+  }
+}

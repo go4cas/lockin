@@ -177,6 +177,13 @@
   .theme-row { flex-wrap: wrap; }
   .theme-row .row-actions { flex-basis: 100%; justify-content: flex-start; }
 }
+/* Sample themes (Cas, 2026-11-30): pick the made-up pubs to add */
+.sample-picks { display: grid; gap: 12px; }
+.sample-pick { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+.sample-pick input { flex: none; }
+.sample-pick .theme-thumb { width: 32px; height: 32px; padding: 0; border-radius: 50%; background: var(--thumb); box-shadow: inset 0 0 0 1px var(--line); }
+.sample-pick > span:last-child { display: grid; gap: 4px; }
+.sample-pick .hint { margin: 0; }
 
 /* H-37: Teams tab, Letting teams in */
 .joining { margin-bottom: 28px; }

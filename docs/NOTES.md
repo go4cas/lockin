@@ -1019,3 +1019,34 @@ for a quick end-to-end run, and a bigger one showing every Lock-In feature.
   in the binary, the tour covers every feature, the route), `tests/night/demos.test.ts` (both
   demos played through the real engine and rules; the tour through halftime, jokers, bonus
   points, a clip and a tie settled by sudden death), browser check `tests/e2e/demos-browser.ts`.
+
+## Sample themes: two made-up pubs (Cas, 2026-11-30)
+
+Cas asked for two fictitious pubs as sample themes, one like a traditional old English pub and
+one modern for a younger crowd, and to show them in the landing page's "Your look" section.
+
+- **The pubs.** "The Magpie & Lantern" (traditional): brass `#e3b563` (10.4:1 on Ink), flip
+  countdown, a round brass and cream pub sign with a magpie on a lantern bracket ("Free house,
+  est. 1784"), and a TV picture of a back bar of bottles under lamplight. "Glitch & Tonic"
+  (modern): hot pink `#ff4fa0` (6.4:1 on Ink), bar countdown, a "G&T" badge with an RGB-split
+  glitch and pixel bubbles, and a TV picture of neon (sound wave, lime wheel, tall glass) on bare
+  concrete. Names checked against pub listings: no pub with either name found. "The Crown" (the
+  landing page's demo venue) and "The Hanks Arms" were avoided.
+- **Own artwork.** `tools/sample-themes/make.py` draws everything (Pillow, numpy, fontTools,
+  fixed seeds). Logo lettering is turned into outlines from OFL fonts (Liberation Serif Bold;
+  Funnel Display 800 from `assets/fonts/`), so the SVGs fetch nothing and render the same
+  everywhere. Logos 15 to 40 KB, pictures 25 to 60 KB WebP; tests keep them under 64 KB / 150 KB.
+- **Copy lines.** Each theme adds a few lines to the `lobby`, `halftime`, `winner` and `goodbye`
+  pools (mode `add`), so the pubs have their own voice on the TV. Branding saves keep them.
+- **Adding.** Venue settings, Themes, "Add sample themes": a card with both ticked (only those not
+  in the list yet). `POST /api/themes/samples` (`src/server/branding/samples.ts`) builds a theme
+  export from `assets/sample-themes/<id>/` and runs it through `ThemeLibrary.importFile`, so the
+  pictures are checked like uploads and stored with hashed names. Nothing switches until the
+  host presses Use; a sample already in the list is skipped. Nothing new in the theme format, the
+  venue file or SQLite: a sample becomes an ordinary saved theme once added.
+- **Landing page.** "Your look" gains two pub cards (picture, logo, colour). Picking one sets the
+  page colour and dresses the simulator's TV and phone with the pub's logo, name and TV picture
+  under the same 78% scrim; a plain swatch puts The Crown back. `site/img/pub-*`.
+- **Checks.** `tests/branding/sample-themes.test.ts` (files valid, contrast, sizes, route);
+  `tests/e2e/sample-themes-browser.ts` (in `tools/browser/checks.ts`); previews with
+  `bun tests/e2e/design-shots.ts <dir> sample:<id>`.

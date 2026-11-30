@@ -86,6 +86,11 @@ export class ThemeLibrary {
     return { inUse: { label: active.label, slug: inUseSlug, isDefault: isDefault(active) }, themes };
   }
 
+  /** True when a saved theme is kept under this slug. */
+  has(slug: string): boolean {
+    return THEME_SLUG.test(slug) && existsSync(this.pathOf(slug));
+  }
+
   // --- changing -----------------------------------------------------------
 
   /** Gives the theme in use a name, which saves it as a theme. Renames it when it has one. */

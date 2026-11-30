@@ -88,3 +88,4 @@ These need a setting changed, so they are not part of a demo run. Change them on
 - **Closest within a range:** Quiz settings, Closest-number scoring "Everyone within range". Every answer within the question's range scores.
 - **Winner screen timing:** Venue settings, After the winner, "Wait until I press Next on the host screen" instead of the timer.
 - **Hide answers on this screen** on the console, and **returning teams** ("Playing as X again?") on a second night with the same phones.
+- **Sample themes:** Venue settings, Themes, **Add sample themes**, then **Use** on The Magpie & Lantern (brass, flip countdown) and later Glitch & Tonic (hot pink, bar countdown). The display shows the pub's logo, name and TV picture from its next screen; check the logo is crisp on the TV and the countdown style changes on all three screens. Switch back with **Use** on Lock-In default.

@@ -9,7 +9,7 @@
 
 <p align="center"><em>Lock in your answers.</em></p>
 
-Lock-In is a pub quiz app. Teams answer on their phones, the quiz plays on the pub's display, and the host runs the night from a laptop or tablet. It is open source, and each venue can brand it with its own name, logo, colours and fonts.
+Lock-In is a pub quiz app. Teams answer on their phones, the quiz plays on the pub's display, and the host runs the night from a laptop or tablet. It is open source, and each venue can brand it with its own name, logo, main colour, countdown style and TV picture.
 
 > **Status:** early development, heading for a first pilot night. Proper docs and a landing page are on the way.
 
@@ -19,7 +19,7 @@ Lock-In is a pub quiz app. Teams answer on their phones, the quiz plays on the p
 - **The quiz runs on the big screen.** Questions, timers, reveals and the leaderboard on the pub display.
 - **The host stays in control.** Build quizzes, run the night, mark answers, settle disputes and handle tie breakers from one console.
 - **Answers lock for real.** Locking is enforced by the server, so there are no take-backs.
-- **Venue branding.** Every screen picks up the venue's look, set from a settings screen rather than by editing files.
+- **Venue branding.** Every screen picks up the venue's look, set from a settings screen rather than by editing files. Two made-up pubs ship as sample themes to try or start from.
 
 ## Stack
 

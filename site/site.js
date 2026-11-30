@@ -283,8 +283,37 @@
     if (own) own.value = hex;
     if (save) store.set("lockin-site-colour", hex);
   }
+  // A sample pub (the sample themes that ship with Lock-In) also swaps the simulator's
+  // venue logo, name and TV picture. A plain colour puts The Crown back.
+  var pubBtns = $$(".pub"), locks = $$(".tv-lock, .ph-lock"), tvScreen = $(".tv-screen");
+  var crown = locks.map(function (l) { return l.innerHTML; });
+  function applyPub(btn, save) {
+    pubBtns.forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+    locks.forEach(function (l, i) {
+      if (!btn) { l.innerHTML = crown[i]; return; }
+      var img = document.createElement("img"), name = document.createElement("span");
+      img.className = "pub-logo"; img.src = btn.getAttribute("data-logo"); img.alt = "";
+      name.textContent = btn.getAttribute("data-name");
+      l.textContent = "";
+      l.appendChild(img); l.appendChild(name);
+    });
+    if (tvScreen) {
+      tvScreen.classList.toggle("has-pub", !!btn);
+      tvScreen.style.setProperty("--pub-bg", btn ? 'url("' + btn.getAttribute("data-bg") + '")' : "none");
+    }
+    if (btn && ownLbl) ownLbl.classList.remove("on");
+    if (save) store.set("lockin-site-pub", btn ? btn.getAttribute("data-logo") : "");
+  }
+  pubBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (b.getAttribute("aria-pressed") === "true") { applyPub(null, true); applyColour("#7df0c3", "Mint", true); return; }
+      applyColour(b.getAttribute("data-c"), b.getAttribute("data-name"), true);
+      applyPub(b, true);
+      if (note) note.textContent = b.getAttribute("data-name") + ": one of the sample themes. Scroll up to the night to see it on the TV and the phone.";
+    });
+  });
   swBtns.forEach(function (b) {
-    b.addEventListener("click", function () { applyColour(b.getAttribute("data-c"), b.textContent.trim(), true); });
+    b.addEventListener("click", function () { applyColour(b.getAttribute("data-c"), b.textContent.trim(), true); applyPub(null, true); });
     b.addEventListener("keydown", function (e) {
       var i = swBtns.indexOf(b), d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
       if (!d) return;
@@ -293,12 +322,15 @@
       nb.focus(); nb.click();
     });
   });
-  if (own) own.addEventListener("input", function () { applyColour(own.value, null, true); });
+  if (own) own.addEventListener("input", function () { applyColour(own.value, null, true); applyPub(null, true); });
   var saved = store.get("lockin-site-colour");
   if (saved && /^#[0-9a-f]{6}$/i.test(saved)) {
     var sb = swBtns.filter(function (b) { return b.getAttribute("data-c") === saved; })[0];
     applyColour(saved, sb ? sb.textContent.trim() : null, false);
   }
+  var savedPub = store.get("lockin-site-pub");
+  var pb = savedPub ? pubBtns.filter(function (b) { return b.getAttribute("data-logo") === savedPub; })[0] : null;
+  if (pb) { applyColour(pb.getAttribute("data-c"), pb.getAttribute("data-name"), false); applyPub(pb, false); }
 
   /* ---------------------------------------------------------------- the Regular types a line */
   var typer = $(".spec-reg .type");

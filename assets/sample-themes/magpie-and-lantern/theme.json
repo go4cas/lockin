@@ -1,0 +1,15 @@
+{
+  "format": "lockin.theme/1",
+  "label": "The Magpie & Lantern",
+  "name": "The Magpie & Lantern",
+  "logo": "assets/logo.svg",
+  "colours": { "accent": "#e3b563" },
+  "countdown": "flip",
+  "displayBackground": { "image": "assets/picture.webp" },
+  "copy": {
+    "lobby": { "mode": "add", "lines": ["Pull up a stool. The fire's lit.", "Find a table, find a pen, find a name."] },
+    "halftime": { "mode": "add", "lines": ["Halftime. The bar's open and the fire's lit.", "Halftime. Mind the step on your way to the bar."] },
+    "winner": { "mode": "add", "lines": ["{team} wins. Their name goes on the slate behind the bar."] },
+    "goodbye": { "mode": "add", "lines": ["Time at the bar. Thanks for playing at {pub}.", "Lanterns out. See you next week at {pub}."] }
+  }
+}
