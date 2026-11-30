@@ -73,6 +73,7 @@
 .home-tag { font-family: var(--font-display); font-weight: 300; font-size: 28px; line-height: 1.2; letter-spacing: -0.02em; color: var(--fog); margin: 0; }
 .home-copy p.home-intro { margin: 0; color: var(--ash); max-width: 46ch; line-height: 1.5; }
 .home-go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.home-links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .home-art { justify-self: center; width: 100%; }
 @media (max-width: 899px) {
   .home-hero { grid-template-columns: minmax(0, 1fr); gap: 32px; min-height: 0; }

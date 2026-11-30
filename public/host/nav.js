@@ -232,6 +232,12 @@
 
   // "Powered by Lock-In", linked to the source (AGPL-3.0 section 13; the address is in shared/source.js).
   const source = w.LockIn.SOURCE_URL;
+  // Self-hosting guide links (home, How Lock-In works) follow the source, so a changed copy links its own guide.
+  if (typeof source === "string" && /^https:\/\/github\.com\//.test(source)) {
+    for (const el of document.querySelectorAll("a[data-self-hosting]")) {
+      el.setAttribute("href", source.replace(/\/$/, "") + "/blob/main/docs/SELF-HOSTING.md");
+    }
+  }
   if (source) {
     const credit = document.createElement("footer");
     credit.className = "host-credit";
