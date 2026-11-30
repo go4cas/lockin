@@ -431,7 +431,7 @@ Unknown panel names are ignored, so more panels can be added later (H-17). A ven
 
 - The default pools are `assets/copy.en.json` (embedded in the binary). The theme's `copy` replaces or adds to any pool by key.
 - The engine asks for lines by **pool key**. Keys used by the engine (Design's copy review, `docs/COPY.md`): `lobby`, `team_joined`, `round_start`, `last_seconds`, `locked`, `all_locked`, `no_answer`, `joker_played`, `reveal`, `lead_change`, `lead_change_shared` (joint new leaders, `{team}` names them all), `big_climb`, `close_race`, `three_way`, `runaway_leader`, `final_round`, `round_best`, `big_drop`, `wooden_spoon` (the T-23 leaderboard moments), `halftime`, `tie_breaker`, `sudden_death`, `sudden_death_again` (everyone right or everyone wrong, next question follows), `sudden_death_won` (`{team}` took the place), `sudden_death_shared` (still tied after the maximum), `winner`, `winner_shared` (`{team}` is the names joined as "A, B and C"), `last_place`, `goodbye`. The old `tiebreak` pool is gone. A missing pool gives no line (the screen shows without one).
-- **Selection rules:** a line containing `{n}` is skipped when `n < 2`. A leaderboard shows at most one line (T-23), from the first moment that has a line, in this order: `tie_breaker`, `lead_change` (or `lead_change_shared`), `final_round`, `three_way`, `close_race`, `runaway_leader`, `big_climb`, `round_best`, `big_drop`, `wooden_spoon`. The kind shown on the previous leaderboard goes last unless it is news (`tie_breaker`, a lead change, `final_round`). The rules live in `src/server/night/commentary.ts`; thresholds are in `docs/COPY.md`. With no moment the leaderboard has no line. The leaderboard line is for the display only: team views always carry `lines.leaderboard: null` (Cas, 2026-11-29). `rules.leaderboardLine` (section 8) stays in the contract but the engine no longer uses it.
+- **Selection rules:** a line containing `{n}` is skipped when `n < 2`. A leaderboard shows at most one line (T-23), from the first moment that has a line, in this order: `tie_breaker`, `lead_change` (or `lead_change_shared`), `final_round`, `three_way`, `close_race`, `runaway_leader`, `big_climb`, `round_best`, `big_drop`, `wooden_spoon`. The kind shown on the previous leaderboard goes last unless it is news (`tie_breaker`, a lead change, `final_round`). The rules live in `src/server/night/commentary.ts`; thresholds are in `docs/COPY.md`. With no moment the leaderboard has no line. **The Regular (T-24, AI):** when the reveal starts and the Regular may run (`ai.canUse("regular")` and not switched off tonight), the engine draws at random (`REGULAR_SHARE`, half the time) whether to ask the AI for a line about the first moment the coming leaderboard has (team names and scores, never answers; `src/server/night/regular.ts`). The line is used only if it is back before the leaderboard shows, the moment is still the same (key, teams, number), and it passes moderation: the model's own `suitable` flag, 8 to 120 characters, no link, handle, hashtag or emoji, no word from the block list, and it names a team in the moment. Otherwise the pool line above is used. The prepared line is kept in memory only. The leaderboard line is for the display only: team views always carry `lines.leaderboard: null` (Cas, 2026-11-29). `rules.leaderboardLine` (section 8) stays in the contract but the engine no longer uses it.
 - Lines are picked on the server (B4's `CopyPicker`, section 8.6), so the display and phones agree and "never the same line twice in a row" holds per pool for the whole night.
 
 ---
@@ -639,7 +639,7 @@ In the engine (`src/server/night/`), `commands.ts` has one entry per engine comm
 |---|---|---|---|
 | **Host** | | | |
 | `night.open` | `{ quizId, plannedStart?: number \| null, prizes?: Prize[] }` | idle | Snapshots a ready quiz, creates the night and a room code, goes to lobby. Prizes default to `venue.json`. |
-| `night.update` | `{ plannedStart?: number \| null, prizes?: Prize[] }` | lobby to ended | Changes the planned start or the night's prizes. |
+| `night.update` | `{ plannedStart?: number \| null, prizes?: Prize[], aiLines?: boolean }` | lobby to ended | Changes the planned start or the night's prizes. `aiLines` (T-24): `false` switches the Regular's AI leaderboard lines off for tonight, `true` back on; the venue's switch is unchanged. |
 | `quiz.start` | `{}` | lobby, needs at least 1 team | Closes joining for new teams, goes to round_intro for round 0. |
 | `round.start` | `{}` | round_intro | Locks in jokers for this round, goes to asking with no question shown. |
 | `question.next` | `{}` | asking | Shows the round's next question. Per-question mode: only when the previous question is locked. Per-round mode: earlier questions stay open. |
@@ -723,6 +723,8 @@ interface EngineState {
   // T-23: the moment behind the current leaderboard line (5.5), kept so the next leaderboard can
   // avoid the same kind, and for T-24 AI lines. Absent on older nights and before the first leaderboard.
   leaderboardMoment?: { key: string; teamIds: string[]; n?: number } | null;
+  // T-24: false when the host switched the Regular's AI lines off for tonight (night.update aiLines); absent = on.
+  aiLines?: false;
 }
 ```
 
@@ -1158,6 +1160,7 @@ export interface HostView extends Common {
   lines: Lines;                              // what the display is showing, for the host's reference
   displays?: { paired: number; connected: number; waiting: number; list?: { id: string; pairedAt: number; lastSeenAt: number; connected: boolean; ip: string | null }[]; bySession?: number }; // display pairing (12.6)
   joinPausedUntil?: number;        // SA-01: typed room codes paused until this server time (11.2a)
+  regular?: { on: boolean };       // T-24: the Regular's switch for tonight, only when it can run (venue switch on, a key, under the cap)
   waiting?: HostTeam[];            // H-37: teams waiting for the host to let them in (11.2b)
   joinApproval?: boolean;          // H-37: venue joinApproval is on
 }

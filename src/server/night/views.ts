@@ -441,6 +441,7 @@ export function hostView(e: Engine): HostView {
   const flash = fresh(e, s.flash);
   let needed: HostView["suddenDeathNeeded"] = null;
   if ((s.phase === "leaderboard" && e.isLastRound()) || s.phase === "sudden_death") needed = e.sdNeeded();
+  const regular = s.phase === "ended" ? null : e.regularSwitch();
   return {
     ...base,
     flash: flash && flash.key !== "no_answer" ? flash : null,
@@ -461,6 +462,7 @@ export function hostView(e: Engine): HostView {
     finalStandingsAt: s.phase === "ended" ? s.finalStandingsAt ?? null : null,
     can: e.can(),
     lines: lines(e),
+    ...(regular ? { regular } : {}),
   };
 }
 
