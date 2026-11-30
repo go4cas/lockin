@@ -27,6 +27,13 @@ interface Route { method: Method; parts: string[]; handler: Handler; opts: Route
 // SA-13: base-uri, form-action, object-src and script-src added. style-src keeps 'unsafe-inline'
 // because Arrow sets style attributes and style-src-attr is not in the display baseline (Safari 14).
 export const PAGE_CSP = "default-src 'self'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
+/**
+ * The quiz builder's page (/host/build) may also call Open Trivia DB from the quiz master's
+ * browser, for "Import from Open Trivia DB" (Cas, 2026-11-30). Only connect-src changes: no
+ * script, picture or frame from there. The server itself never calls out for it.
+ */
+export const OPENTDB_ORIGIN = "https://opentdb.com";
+export const BUILDER_CSP = PAGE_CSP.replace("connect-src 'self'", `connect-src 'self' ${OPENTDB_ORIGIN}`);
 /** SA-13: sent on every response when the public URL is https. */
 export const HSTS = "max-age=31536000";
 export const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";

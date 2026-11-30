@@ -323,7 +323,7 @@ function createDisplay(root, now) {
 
   /** Stand-ins used for one last redraw of a screen whose data just left the view. */
   /** @type {QuestionPublic} */
-  const EMPTY_Q = { id: "", roundIndex: 0, number: 0, text: "", points: 1, image: null, clip: null, input: { type: "text" }, status: "locked", timer: { state: "done", durationMs: 1, locksAt: null, remainingMs: null }, answered: 0, answeredIds: [], of: 0 };
+  const EMPTY_Q = { id: "", roundIndex: 0, number: 0, text: "", points: 1, image: null, clip: null, credit: null, input: { type: "text" }, status: "locked", timer: { state: "done", durationMs: 1, locksAt: null, remainingMs: null }, answered: 0, answeredIds: [], of: 0 };
   /** @type {NonNullable<DisplayView["suddenDeath"]>} */
   const EMPTY_SD = { position: 1, teams: [], out: [], questionNumber: 0, maxQuestions: 0, question: null, status: "waiting", rightIds: null, outcome: null };
 
@@ -598,6 +598,16 @@ function createDisplay(root, now) {
     return countdown(html, { style: () => (page.view ? v().venue.countdown : "ring"), timer, now: () => page.now, size: "tv" });
   }
 
+  /**
+   * An imported question's credit, small and muted under it: "Question: Open Trivia DB (CC BY-SA 4.0)"
+   * (Cas, 2026-11-30). Always mounted and hidden when the question has none (Arrow pitfalls in NOTES).
+   * @param {() => QuestionPublic | null} get
+   */
+  function qCredit(get) {
+    const c = () => { const x = get(); return x && x.credit ? x.credit : ""; };
+    return html`<div class="q-credit" hidden="${() => !c()}">${() => (c() ? "Question: " + c() : "")}</div>`;
+  }
+
   function questionScreen() {
     return html`<div class="${() => "display-main row question-main" + (q().image || q().clip ? " with-image" : "") + (compact() ? " compact" : "")}">
       ${() => (q().image ? html`<div class="q-img"><img src="${() => q().image || ""}" alt=""></div>` : "")}
@@ -607,6 +617,7 @@ function createDisplay(root, now) {
         <div class="${() => "q-text t-" + questionSize(q().text, compact())}">${() => q().text}</div>
         ${() => (q().input.type === "choice" ? html`<div class="${() => "opts" + (manyOpts() ? " many" : "")}">${() => options(-1)}</div>` : "")}
         <div class="answered-row">${() => answeredBubbles(q())}<span class="answered"><b>${() => q().answered}</b> of ${() => q().of} in</span></div>
+        ${qCredit(q)}
       </div>
       <div class="q-cd"><div class="q-cd-in">${tvCountdown(() => q().timer)}</div>
         <div class="t-xs muted cd-note">${() => (q().timer.state === "paused" ? "Paused" : "")}</div></div>
@@ -680,6 +691,7 @@ function createDisplay(root, now) {
         ? html`<div class="${() => "opts reveal-in" + (many() ? " many" : "")}">${() => { const qq = rq(); const opts = qq.input.type === "choice" ? qq.input.options : []; return revealOptions(opts, choiceIndex(opts, r().answerText)); }}</div>`
         : html`<div class="answer reveal-in"><span class="answer-text">${() => r().answerText}</span><span class="verdict">${tick()}Right</span></div>`)}
       <div class="tally reveal-in"><span class="${() => (Math.min(of(), 30) > 15 ? "dots small" : "dots")}">${() => tallyDots(r().rightCount, of())}</span><span><b>${() => r().rightCount + " of " + of()}</b> ${() => (of() === 1 ? "team got it" : "teams got it")}</span><span class="tally-points" hidden="${() => rq().points <= 1}">${() => `· ${rq().points} points each`}</span></div>
+      ${qCredit(rq)}
       </div>
     </div>`;
   }
@@ -863,6 +875,7 @@ function createDisplay(root, now) {
         <div class="grow col">
           <div class="${() => "q-text t-" + questionSize(sdq().text, many() || !!sdq().image || !!sdq().clip)}">${() => sdq().text}</div>
           ${() => (sdq().input.type === "choice" ? html`<div class="${() => "opts" + (many() ? " many" : "")}">${() => { const qq = sdq(); return qq.input.type === "choice" ? qq.input.options.map(function (o, i) { return html`<div class="opt"><b>${letter(i)}</b><span class="opt-text">${o}</span></div>`.key(i); }) : []; }}</div>` : "")}
+          ${qCredit(sdq)}
         </div>
         <div class="q-cd dl-cd"><div class="q-cd-in">${tvCountdown(() => sdq().timer)}</div></div>
       </div>

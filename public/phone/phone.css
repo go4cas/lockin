@@ -207,6 +207,7 @@ input[type="date"].input, input[type="time"].input { -webkit-appearance: none; a
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
 /* The server's version after the credit (UI-28). */
+.credit-sources { text-align: center; font-size: 11px; color: var(--ash); margin: -8px 0 12px; padding: 0 16px; }
 .credit .app-version { letter-spacing: 0.04em; text-transform: none; }
 
 /* A question's clip plays on the display only (H-24, H-25); the phone says so. */

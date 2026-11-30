@@ -10,7 +10,7 @@ const local = { bye: null, joinMode: "join" as const, moving: false };
 
 describe("screenOf: every team fixture has a screen", () => {
   const expected: Record<string, string> = {
-    idle: "no-night", "lobby-join": "join", "lobby-waiting": "let-in", lobby: "lobby", round_intro: "round-intro", asking: "asking",
+    idle: "no-night", "lobby-join": "join", "lobby-waiting": "let-in", lobby: "lobby", "lobby-credits": "lobby", round_intro: "round-intro", asking: "asking",
     "asking-round": "asking", "asking-locked": "asking", marking: "waiting", reveal: "waiting",
     leaderboard: "score", "leaderboard-30": "score", halftime: "halftime", sudden_death: "deadlock-in",
     "sudden_death-watching": "deadlock-watch", ended: "end",

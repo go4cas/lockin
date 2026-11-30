@@ -8,8 +8,8 @@
 // every object in the format's field order, so files diff cleanly (5.1).
 
 import {
-  MEDIA_FILE, QUESTION_ID, QUIZ_DATE_PROBLEM, QUIZ_FORMAT, isQuizDate, QUIZ_LIMITS, ROUND_ID, defaultQuizDefaults, validateSettings,
-  type DraftAnswer, type DraftMedia, type DraftQuestion, type DraftRound, type FutureAnswer, type Problem, type QuizDefaults, type QuizDraft, type QuizSettings,
+  MEDIA_FILE, QUESTION_ID, checkSource, QUIZ_DATE_PROBLEM, QUIZ_FORMAT, isQuizDate, QUIZ_LIMITS, ROUND_ID, defaultQuizDefaults, validateSettings,
+  type DraftAnswer, type DraftMedia, type DraftQuestion, type DraftRound, type FutureAnswer, type Problem, type QuizDefaults, type QuizDraft, type QuestionSource, type QuizSettings,
 } from "../../shared/formats.ts";
 
 // The ids, file names, limits and settings rules are the ones readiness uses (LI-009).
@@ -135,6 +135,11 @@ function checkQuestion(q: unknown, path: string, label: string, seen: Set<string
     else if (m.alt !== undefined && !str(m.alt, L.textChars)) bad(".media.alt", `${label}'s image description can be at most ${L.textChars} characters.`);
     else media = m.alt === undefined ? { kind: m.kind, file: m.file } : { kind: m.kind, file: m.file, alt: m.alt };
   }
+  let source: QuestionSource | undefined;
+  if (q.source !== undefined) {
+    const c = checkSource(q.source);
+    if (c.ok) source = c.source; else bad(".source", `${label}'s ${c.message}`);
+  }
   const answer = checkAnswer(q.answer, label, (p, m) => bad(`.answer${p}`, m));
   if (!ok || !answer) return null;
   // Field order of Question in formats.ts. Each field was checked above (ok is still true).
@@ -145,6 +150,7 @@ function checkQuestion(q: unknown, path: string, label: string, seen: Set<string
     ...(q.timerSeconds !== undefined ? { timerSeconds: q.timerSeconds as number } : {}),
     ...(q.points !== undefined ? { points: q.points as number } : {}),
     ...(media ? { media } : {}),
+    ...(source ? { source } : {}),
     answer,
   };
 }

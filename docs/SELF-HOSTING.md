@@ -386,6 +386,8 @@ If it shows another address, allow that one for Lock-In with `sudo systemctl edi
 
 **Models.** Lock-In picks the model for each helper (Claude Sonnet 5.5 in the builder, Claude Haiku 5.5 during a night). If Anthropic retires one before you update Lock-In, add a line such as `LOCKIN_AI_MODEL_BOUNCER=claude-sonnet-5` to `/etc/lockin/ai.env` (also `_BREWMASTER`, `_REF`, `_REGULAR`) and restart.
 
+**Open Trivia DB import needs no server change.** The quiz builder's "Import from Open Trivia DB" is called from the quiz master's own browser, not the server, so the outbound rule above stays as it is. The laptop or tablet you build quizzes on needs to reach `https://opentdb.com`. Imported questions are under CC BY-SA 4.0, and Lock-In credits them on the display and on phones for you.
+
 ## 13. Before your first night
 
 Check these with the real devices, at the pub if you can:

@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { App } from "./app.ts";
-import { redirect } from "./http.ts";
+import { BUILDER_CSP, redirect } from "./http.ts";
 
 /** Reads a file by its repo-relative path, e.g. "public/shared/base.css". */
 export interface FileSource {
@@ -203,6 +203,10 @@ export function registerStatic(app: App): void {
   app.route("GET", "/host/:section", async (req, ctx) => {
     const section = ctx.params.section!;
     if (!(section in HOST_SECTIONS)) return notFound();
-    return gate(!!ctx.hostSession, `/host/${section}`) ?? page(req, `public/host/${section}/index.html`);
+    const gated = gate(!!ctx.hostSession, `/host/${section}`);
+    if (gated) return gated;
+    // The builder may call Open Trivia DB from the browser (BUILDER_CSP); every other page keeps PAGE_CSP.
+    if (section === "build") return (await serveFile(req, files, "public/host/build/index.html", { "Content-Security-Policy": BUILDER_CSP })) ?? notFound();
+    return page(req, `public/host/${section}/index.html`);
   });
 }

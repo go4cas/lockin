@@ -234,6 +234,7 @@ export interface NightInfo {
   lockMode: "question" | "round";
   teamCount: number;
   started: boolean;                // after Quiz Start
+  credits: string[];               // sources of tonight's imported questions, "Open Trivia DB (CC BY-SA 4.0)" (one each); phones list them under their credit
   clips: boolean;                  // the quiz has sound or video clips: the display asks for one press of OK so they may play with sound
 }
 /** A prize as the screens get it: the stored prize plus its picture's URL (UI-47). */
@@ -250,6 +251,7 @@ export interface QuestionPublic {
   points: number;                  // H-28: points for a right answer before any joker (1 = a normal question); always 1 in sudden death
   image: string | null;            // "/media/q/<id>?v=<night and image version>" (LI-003)
   clip: ClipPublic | null;         // a sound or video clip, played on the display only (H-24, H-25)
+  credit: string | null;           // an imported question's source and licence, "Open Trivia DB (CC BY-SA 4.0)"; the display shows it under the question
   input:
     | { type: "text" }
     | { type: "choice"; options: string[] }

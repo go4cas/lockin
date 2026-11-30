@@ -12,7 +12,7 @@ import { answerText, halftimeRound, inputOf, timerSecondsOf, valueKey, valueText
 import { LINE_SLOTS } from "./state.ts";
 import { mediaUrl } from "./media.ts";
 import { clipPlay } from "./clip.ts";
-import { questionPoints } from "../../shared/formats.ts";
+import { questionPoints, sourceCredit } from "../../shared/formats.ts";
 import { assetUrl } from "../branding/derive.ts";
 
 function common(e: Engine): Omit<Common, "flash"> {
@@ -52,6 +52,7 @@ function nightInfo(e: Engine): NightInfo | null {
     lockMode: n.quiz.settings.lockMode,
     teamCount: e.teams().length,
     started: n.startedAt !== null,
+    credits: [...new Set([...n.quiz.rounds.flatMap((r) => r.questions), ...n.quiz.suddenDeath].flatMap((q) => (q.source ? [sourceCredit(q.source)] : [])))],
     clips: [...n.quiz.rounds.flatMap((r) => r.questions), ...n.quiz.suddenDeath].some((q) => q.media?.kind === "audio" || q.media?.kind === "video"),
   };
 }
@@ -116,6 +117,7 @@ function questionPublic(e: Engine, qid: string): QuestionPublic {
       kind: q.media.kind, url: mediaUrl(e.m.night.id, q.id, q.media.file),
       line: e.state.questions[qid]?.clipLine ?? null, play: clipPlay(e.state, qid),
     } : null,
+    credit: q.source ? sourceCredit(q.source) : null,
     input: inputOf(q.answer),
     status: e.state.questions[qid]?.status === "locked" ? "locked" : "open",
     timer: timerView(e, qid),
@@ -340,7 +342,7 @@ function forPhone(q: QuestionPublic): QuestionPublic {
 function unboundTeamView(base: Omit<TeamView, "flash" | "self" | "teams" | "questions" | "answers" | "standings" | "suddenDeath" | "lines">, lobby: Lines["lobby"]): TeamView {
   const night: NightInfo | null = base.night ? {
     id: "", roomCode: "", joinUrl: "", quizTitle: "", plannedStart: null, holdingFrom: null, holdingPanels: [], holdingSeconds: 12, poster: null, prizes: [], fame: null,
-    roundCount: 0, round: null, joker: false, lockMode: "question", teamCount: 0, started: base.night.started, clips: false,
+    roundCount: 0, round: null, joker: false, lockMode: "question", teamCount: 0, started: base.night.started, credits: [], clips: false,
   } : null;
   return {
     ...base, night, flash: null, self: null, teams: [], questions: [], answers: [], standings: null, suddenDeath: null,

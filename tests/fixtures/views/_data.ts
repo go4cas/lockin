@@ -63,6 +63,7 @@ export function night(over: Partial<NightInfo> = {}): NightInfo {
     round: null,
     joker: true,
     lockMode: "question",
+    credits: [],
     clips: false,
     teamCount: 6,
     started: false,
@@ -98,7 +99,7 @@ export function question(n: number, over: Partial<QuestionPublic> = {}, round = 
   const q = SAMPLE[(n - 1) % SAMPLE.length]!;
   const id = questionId(round, n);
   return {
-    id, roundIndex: round, number: n, text: q.text, points: 1, image: q.image ? `/media/q/${id}` : null, clip: null, input: q.input,
+    id, roundIndex: round, number: n, text: q.text, points: 1, image: q.image ? `/media/q/${id}` : null, clip: null, credit: null, input: q.input,
     status: "open", timer: timer.running(), answered: 4, of: 6, ...over,
     answeredIds: over.answeredIds ?? Array.from({ length: over.answered ?? 4 }, (_, i) => teamId(i)),
   };
@@ -170,7 +171,7 @@ export function suddenDeath(status: SuddenDeathPublic["status"], over: Partial<S
     questionNumber: 1,
     maxQuestions: 3,
     question: status === "waiting" ? null : {
-      id, roundIndex: -1, number: 1, text: "How many pints are in a gallon?", points: 1, image: null, clip: null, input: { type: "number" },
+      id, roundIndex: -1, number: 1, text: "How many pints are in a gallon?", points: 1, image: null, clip: null, credit: null, input: { type: "number" },
       status: status === "open" ? "open" : "locked", timer: status === "open" ? timer.running(30, 18) : timer.done(30), answered: 2, of: 3, answeredIds: [teamId(0), teamId(1)],
     },
     status,

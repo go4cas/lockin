@@ -20,6 +20,7 @@ describe("screenFor: every display fixture has a screen (T-01..T-12)", async () 
     "display/round_intro": "round",
     "display/asking": "question",
     "display/asking-image": "question",
+    "display/asking-credit": "question",
     "display/asking-round": "question",
     "display/asking-locked": "locked",
     "display/marking": "marking",
