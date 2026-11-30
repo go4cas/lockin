@@ -273,6 +273,28 @@ export class QuizStore {
     return copy;
   }
 
+  /**
+   * Adds a copy of a shipped demo quiz (demos.ts) to the library as a normal quiz: a free folder
+   * id from its title, its media copied into media/, a fresh updatedAt. `date` replaces the
+   * shipped date (undefined drops it). The demo's own media names are not builder names, so the
+   * media sweep never removes them while a question uses them.
+   */
+  addDemo(raw: unknown, media: Map<string, Uint8Array>, date: string | undefined): QuizDraft {
+    const draft = checkDraft(raw);
+    if (!draft.ok) throw new QuizError(500, "demo_invalid", `A demo quiz could not be read: ${draft.problems[0]!.message}`, draft.problems);
+    const { date: _shipped, ...rest } = draft.quiz;
+    const id = this.freeId(rest.title);
+    const dir = join(this.folder(id), "media");
+    mkdirSync(dir, { recursive: true });
+    for (const [file, bytes] of media) {
+      if (!MEDIA_FILE.test(file)) throw new QuizError(500, "demo_invalid", `A demo quiz names a media file Lock-In can't store: ${file}`);
+      writeFileSync(join(dir, file), bytes);
+    }
+    const quiz: QuizDraft = date === undefined ? { ...rest, id, updatedAt: this.stamp() } : { ...rest, id, date, updatedAt: this.stamp() };
+    this.write(id, quiz);
+    return quiz;
+  }
+
   /** Moves the folder to quizzes/.trash/ (TECH-SPEC 9.2); 423 while in use. */
   remove(id: string): void {
     this.readRaw(id);

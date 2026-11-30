@@ -7,6 +7,7 @@ import { UPLOAD_CSP, errorResponse, json, BodyTooLarge, readFormBody, readJsonBo
 import { contentType, isClipFile, serveFile, serveRanged, type FileSource } from "../static.ts";
 import { MAX_MEDIA_BYTES, QuizError, tooLargeMessage, type MediaKind } from "./store.ts";
 import { MEDIA_RULES } from "../../shared/formats.ts";
+import { demoDate, isDemoId, readDemo } from "./demos.ts";
 
 export { QuizStore, QuizError } from "./store.ts";
 
@@ -43,6 +44,22 @@ export function register(app: App): void {
     if (!body) return errorResponse(400, "bad_request", "The request was not understood.");
     try {
       return json({ quiz: store.create(body.title) });
+    } catch (e) { return fail(e); }
+  }, host);
+
+  // Demo quizzes (Cas, 2026-11-30): copies shipped sample quizzes into the library, one new quiz each.
+  // Body: { demos: ["quick-demo", "full-tour"], today?: "YYYY-MM-DD" (the QM's local date) }.
+  app.route("POST", "/api/quizzes/demos", async (req) => {
+    const body = await readJsonBody(req);
+    const ids: unknown[] = body && Array.isArray(body.demos) ? body.demos : [];
+    if (ids.length === 0 || ids.length > 10 || !ids.every(isDemoId)) return errorResponse(400, "bad_request", "Pick at least one demo quiz to add.");
+    try {
+      const quizzes = [];
+      for (const id of new Set(ids)) {
+        const demo = await readDemo(app.files, id);
+        quizzes.push(store.addDemo(demo.quiz, demo.media, demoDate(demo.quiz, body!.today)));
+      }
+      return json({ quizzes });
     } catch (e) { return fail(e); }
   }, host);
 

@@ -897,3 +897,38 @@ What changed (`src/server/ws.ts`):
   checks, display and phone credits, builder CSP); fixtures `display/asking-credit`,
   `team/lobby-credits`. Checked in Chromium against the real server with opentdb.com mocked:
   fetch, tick, fetch more, add, autosave keeps `source`; no page errors.
+
+## Demo quizzes for the device review (Cas, 2026-11-30)
+
+Cas asked for a "Demo quiz" feature to help the full device review before 1.0: a simple quiz
+for a quick end-to-end run, and a bigger one showing every Lock-In feature.
+
+- **Where they live.** `assets/demos/quick-demo/` and `assets/demos/full-tour/`, each a normal
+  `lockin.quiz/1` file plus `media/`. `assets/` is embedded in the binary, so every install has
+  them. Nothing new in the quiz format, the venue file or SQLite: a demo becomes an ordinary
+  quiz once added. Brewmaster, Bouncer and the Ref see them like any quiz.
+- **Adding.** Quizzes, "Add demo quizzes" (also named in the empty library): a dialog with both
+  demos ticked. `POST /api/quizzes/demos` (`src/server/quizzes/demos.ts`, `QuizStore.addDemo`)
+  reads them through `app.files`, copies quiz and media into `quizzes/<free id>/`, and stamps
+  `updatedAt`. The Full tour's date becomes the QM's own today (the browser sends `localDate()`),
+  so it sits under Upcoming and Open a night picks it; no good `today` drops the date. Adding again
+  makes a numbered copy. Demo media names (`flag.png`, `shapes.mp4`, ...) are not builder names,
+  so the media sweep never removes them.
+- **Quick demo:** 2 rounds x 4 (text, choice, number), 30 s timer, no halftime, no joker, one
+  closest tie-breaker, no media.
+- **Full tour:** 4 rounds: every answer type, datetime year/date/time with exact and closest,
+  choice with 2 and 6 options, several accepted answers, host notes, bonus points (3 and 2),
+  a 20-second and a 60-second own timer, 5 pictures, a video clip with beeps and a sound clip,
+  joker on, halftime after round 2, three tie-breakers (closest with a picture, choice,
+  closest). Prizes are not in quiz files (they belong to the night), so the review script says
+  to set Default prizes.
+- **Media is our own.** `tools/demo-media/make.py` draws the pictures with Pillow and makes the
+  clips with ffmpeg: shapes, a clock, a plain flag, and "Twinkle, Twinkle, Little Star"
+  (traditional, public domain) as sine tones. 131 KB in all.
+- **Review script:** `docs/REVIEW-SCRIPT.md`, linked from RELEASE.md section 10: setup, a table
+  of host / display / phone checks for the Quick demo, the Full tour's questions with what each
+  tests and its answer, and settings to try separately (lock by round, range scoring).
+- Tests: `tests/quizzes/demos.test.ts` (files valid and ready, media sniffed and small, embedded
+  in the binary, the tour covers every feature, the route), `tests/night/demos.test.ts` (both
+  demos played through the real engine and rules; the tour through halftime, jokers, bonus
+  points, a clip and a tie settled by sudden death), browser check `tests/e2e/demos-browser.ts`.

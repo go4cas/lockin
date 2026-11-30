@@ -2,13 +2,14 @@
 // Quiz library (H-01): list, create, open, duplicate, rename and delete quizzes.
 import { html, nextTick, reactive } from "/vendor/arrow/index.mjs";
 import { loading } from "../loading.js";
-import { ApiError, createQuiz, deleteQuiz, duplicateQuiz, getQuiz, groupProblems, lastRunLabel, listQuizzes, localDate, plannedLabel, readinessLabel, saveQuiz, whenEdited, whenGroup } from "./api.js";
+import { ApiError, DEMO_QUIZZES, addDemoQuizzes, createQuiz, deleteQuiz, duplicateQuiz, getQuiz, groupProblems, lastRunLabel, listQuizzes, localDate, plannedLabel, readinessLabel, saveQuiz, whenEdited, whenGroup } from "./api.js";
 
 /** @typedef {import("./api.js").QuizSummary} QuizSummary */
 
 /**
  * The open dialog, if any: what it does, the quiz it acts on and its text field.
- * @typedef {{ kind: "new" | "rename" | "duplicate" | "delete", quiz: QuizSummary | null, title: string, busy: boolean, error: string }} Dialog
+ * `picked` is the demo quizzes ticked in the "demos" dialog.
+ * @typedef {{ kind: "new" | "rename" | "duplicate" | "delete" | "demos", quiz: QuizSummary | null, title: string, busy: boolean, error: string, picked: string[] }} Dialog
  */
 
 /** @param {HTMLElement} root */
@@ -73,11 +74,11 @@ export function mountLibrary(root) {
   function openDialog(kind, quiz) {
     page.menu = null;
     const title = kind === "rename" && quiz ? quiz.title : kind === "duplicate" && quiz ? `${quiz.title.slice(0, 73)} (copy)` : "";
-    ui.dialog = { kind, quiz, title, busy: false, error: "" };
+    ui.dialog = { kind, quiz, title, busy: false, error: "", picked: DEMO_QUIZZES.map((x) => x.id) };
     requestAnimationFrame(() => {
       const d = /** @type {HTMLDialogElement | null} */ (root.querySelector("dialog"));
       if (d && !d.open) d.showModal();
-      const input = /** @type {HTMLInputElement | null} */ (root.querySelector("dialog input"));
+      const input = /** @type {HTMLInputElement | null} */ (root.querySelector("dialog input:not([type=checkbox])"));
       if (input) { input.focus(); input.select(); }
     });
   }
@@ -94,13 +95,20 @@ export function mountLibrary(root) {
     const d = ui.dialog;
     if (!d || d.busy) return;
     const title = d.title.trim();
-    if (d.kind !== "delete" && title === "") { d.error = "Give the quiz a title."; return; }
+    if (d.kind !== "delete" && d.kind !== "demos" && title === "") { d.error = "Give the quiz a title."; return; }
+    if (d.kind === "demos" && d.picked.length === 0) { d.error = "Tick at least one demo quiz."; return; }
     d.busy = true;
     d.error = "";
     try {
       if (d.kind === "new") {
         const quiz = await createQuiz(title);
         location.href = `/host/build?quiz=${encodeURIComponent(quiz.id)}`;
+        return;
+      }
+      if (d.kind === "demos") {
+        await addDemoQuizzes(DEMO_QUIZZES.map((x) => x.id).filter((id) => d.picked.includes(id)));
+        closeDialog();
+        await load();
         return;
       }
       const q = /** @type {QuizSummary} */ (d.quiz);
@@ -176,15 +184,34 @@ export function mountLibrary(root) {
       </td>
     </tr>`.key(`${q.id}@${q.updatedAt}`);
 
+  /** The demo quizzes to tick (Cas, 2026-11-30). @param {string} id @param {boolean} on */
+  const pickDemo = (id, on) => {
+    const d = ui.dialog;
+    if (!d) return;
+    d.picked = on ? [...d.picked.filter((x) => x !== id), id] : d.picked.filter((x) => x !== id);
+  };
+  const demoChoices = () => html`
+    <p>Sample quizzes to try Lock-In with. Each one is added to your quizzes as a normal quiz, so you can play it, change it or delete it.</p>
+    <div class="demo-picks">
+      ${DEMO_QUIZZES.map((x) => html`
+        <label class="demo-pick">
+          <input type="checkbox" checked="${() => !!(ui.dialog && ui.dialog.picked.includes(x.id))}"
+            @change="${(/** @type {Event} */ e) => pickDemo(x.id, /** @type {HTMLInputElement} */ (e.target).checked)}">
+          <span><b>${x.title}</b><span class="muted s">${x.summary}</span></span>
+        </label>`)}
+    </div>
+    <p class="muted s">Adding one again makes another copy. Prizes come from Venue settings, Default prizes.</p>`;
+
   const dialogBody = () => {
     const d = ui.dialog;
     if (!d) return "";
-    const heading = { new: "New quiz", rename: "Rename quiz", duplicate: "Duplicate quiz", delete: "Delete this quiz?" }[d.kind];
-    const action = { new: "Create", rename: "Rename", duplicate: "Duplicate", delete: "Delete" }[d.kind];
+    const heading = { new: "New quiz", rename: "Rename quiz", duplicate: "Duplicate quiz", delete: "Delete this quiz?", demos: "Add demo quizzes" }[d.kind];
+    const action = { new: "Create", rename: "Rename", duplicate: "Duplicate", delete: "Delete", demos: "Add" }[d.kind];
     return html`
       <form method="dialog" @submit="${submitDialog}">
         <h2>${heading}</h2>
-        ${d.kind === "delete"
+        ${d.kind === "demos" ? demoChoices()
+          : d.kind === "delete"
           ? html`<p>“${d.quiz ? d.quiz.title : ""}” moves to the data folder's trash (<code>quizzes/.trash/</code>), so whoever runs the server can still get it back.</p>`
           : html`<label class="l" for="dlg-title">Title</label>
               <input id="dlg-title" class="input" maxlength="80" spellcheck="true" autocomplete="off"
@@ -202,11 +229,14 @@ export function mountLibrary(root) {
   html`
     <div class="lib-head">
       <h1>Quizzes <span class="count-dim">${() => (page.quizzes ? String(page.quizzes.length) : "")}</span></h1>
-      <button type="button" class="btn primary" @click="${() => openDialog("new", null)}">New quiz</button>
+      <div class="row">
+        <button type="button" class="btn ghost" @click="${() => openDialog("demos", null)}">Add demo quizzes</button>
+        <button type="button" class="btn primary" @click="${() => openDialog("new", null)}">New quiz</button>
+      </div>
     </div>
     <p class="form-error" role="alert" hidden="${() => !page.error}">${() => page.error}</p>
     ${() => (page.quizzes === null ? loading("Loading quizzes")
-      : page.quizzes.length === 0 ? html`<div class="empty"><p>No quizzes yet.</p><p class="muted">Make one with “New quiz”, or copy a quiz folder into the data folder's <code>quizzes/</code> folder.</p></div>`
+      : page.quizzes.length === 0 ? html`<div class="empty"><p>No quizzes yet.</p><p class="muted">Make one with “New quiz”, try Lock-In with “Add demo quizzes”, or copy a quiz folder into the data folder's <code>quizzes/</code> folder.</p></div>`
       : html`<div class="lib-tools">
           <input id="lib-search" class="input" type="search" placeholder="Search by title" aria-label="Search quizzes by title" autocomplete="off" spellcheck="false"
             value="${() => ui.search}" @input="${(/** @type {Event} */ e) => { ui.search = /** @type {HTMLInputElement} */ (e.target).value; }}">
