@@ -3,6 +3,11 @@
 //   GET /, /j/:roomCode, /m/:moveCode   the phone app (one page; it reads its own URL)
 //   GET /manifest.webmanifest           venue name and logo from the theme file (P-10)
 //   GET /sw.js                          service worker, served from the root so it may cover "/"
+//   GET /host/manifest.webmanifest      the host console's own manifest, so the console installs as
+//                                       its own app (Cas, 2026-11-30). Public, like the phone's: the
+//                                       browser fetches manifests without cookies. No service worker:
+//                                       the console always needs the server, and browsers install
+//                                       without one.
 
 import type { ThemeFile } from "../../shared/formats.ts";
 import type { App } from "../app.ts";
@@ -53,6 +58,28 @@ export function manifest(theme: ThemeFile | null): Record<string, unknown> {
 }
 
 /**
+ * Host console manifest: a separate app from the phone's (its own id and scope, /host),
+ * named after the venue, any orientation so it fits a laptop or a tablet.
+ */
+export function hostManifest(theme: ThemeFile | null): Record<string, unknown> {
+  const venue = theme?.name?.trim() || DEFAULT_NAME;
+  const at = venue === DEFAULT_NAME ? "" : ` for ${venue}`;
+  const phone = manifest(theme);
+  return {
+    id: "/host",
+    name: `${venue} host`,
+    short_name: "Quiz host",
+    description: `Lock-In host console${at}: build quizzes and run the night.`,
+    start_url: "/host",
+    scope: "/host",
+    display: "standalone",
+    background_color: INK,
+    theme_color: INK,
+    icons: phone.icons,
+  };
+}
+
+/**
  * The phone page with the venue's name and home-screen icon filled in, so iPhone's
  * "Add to Home Screen" uses them (it reads the page, not only the manifest).
  * The file on disk is a complete page with Lock-In defaults; this only swaps the name and the icon.
@@ -88,6 +115,11 @@ export function register(app: App): void {
 
   app.route("GET", "/manifest.webmanifest", () =>
     new Response(JSON.stringify(manifest(app.services.branding.theme())), {
+      headers: { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "no-cache" },
+    }));
+
+  app.route("GET", "/host/manifest.webmanifest", () =>
+    new Response(JSON.stringify(hostManifest(app.services.branding.theme())), {
       headers: { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "no-cache" },
     }));
 

@@ -140,7 +140,8 @@ describe("load and failure", () => {
     await night.cmd("question.next");
     const qid = q.rounds[0]!.questions[0]!.id;
     const flooder = night.phones[0]!.c;
-    // 2,000 answer changes as fast as the socket takes them: SA-04 closes the socket after the burst
+    // 2,000 answer changes as fast as the socket takes them: SA-04 answers the burst, drops the
+    // rest quietly, and closes the socket once FLOOD_CUTOFF have been dropped in a row
     const flood = Promise.all(Array.from({ length: 2000 }, (_, i) =>
       flooder.cmd("answer.submit", { questionId: qid, value: { type: "text", text: `spam ${i}` } }).catch(() => null)));
     await Bun.sleep(50);
@@ -148,7 +149,7 @@ describe("load and failure", () => {
     await Promise.all(night.phones.slice(1).map((p, i) => ok(p.c, "answer.submit", { questionId: qid, value: { type: "text", text: `honest ${i}` } })));
     await waitFor<HostView>(night.host, (v) => v.current!.answered === 10, "10 answers", 5000);
     const ms = Date.now() - t0;
-    void flood;   // the rest never get an answer: the socket is closed
+    void flood;   // the rest never get an answer: dropped, then the socket is closed
     const accepted = flooder.received.filter((m) => m.t === "ack" && m.ok).length;
     console.log(`[hardening] flood: 2000 changes from one phone, ${accepted} accepted before it was cut off; the other 9 answers counted on the host in ${ms} ms`);
     expect(accepted).toBeLessThanOrEqual(20);
@@ -156,6 +157,47 @@ describe("load and failure", () => {
     expect(ms).toBeLessThan(1000);
     expect(night.hostView().teams.find((t) => t.id === night.phones[0]!.teamId)).toBeTruthy();   // the team itself is kept
   }, 30_000);
+
+  test("answer changes are limited per team, across reconnects; the team stays in and can answer again", async () => {
+    const q = quiz("answer-limit");
+    const { night } = await openNight(q, 2);
+    await night.cmd("quiz.start");
+    await night.cmd("round.start");
+    await night.cmd("question.next");
+    const qid = q.rounds[0]!.questions[0]!.id;
+    const send = (c: typeof night.phones[0]["c"], text: string) => code(c, "answer.submit", { questionId: qid, value: { type: "text", text } });
+    const phone = night.phones[0]!;
+    // 15 quick changes go through (under both the socket budget and the team's ANSWER_BURST of 20)
+    const first = await Promise.all(Array.from({ length: 15 }, (_, i) => send(phone.c, `edit ${i}`)));
+    expect(first.every((r) => r === "ok")).toBe(true);
+    // a fresh socket has a fresh message budget, but the team's answer budget is nearly spent
+    phone.c.close();
+    phone.c = await night.client("team", phone.name, phone.token);
+    const again = await Promise.all(Array.from({ length: 15 }, (_, i) => send(phone.c, `more ${i}`)));
+    expect(again.filter((r) => r === "too_many_tries").length).toBeGreaterThanOrEqual(7);
+    expect(again.every((r) => r === "ok" || r === "too_many_tries")).toBe(true);
+    // the other team is not affected, nobody is closed, and after a short wait the team answers again
+    expect(await send(night.phones[1]!.c, "honest")).toBe("ok");
+    await Bun.sleep(1000);
+    expect(await send(phone.c, "final")).toBe("ok");
+    expect(phone.c.received.some((m) => m.t === "bye")).toBe(false);
+    await waitFor<HostView>(night.host, (v) => v.current!.answered === 2, "2 answers", 5000);
+  }, 20_000);
+
+  test("a phone answering at a human pace is never limited", async () => {
+    const q = quiz("human-pace");
+    const { night } = await openNight(q, 1);
+    await night.cmd("quiz.start");
+    await night.cmd("round.start");
+    await night.cmd("question.next");
+    const qid = q.rounds[0]!.questions[0]!.id;
+    // a frantic team changing its answer: each send waits for the reply, 40 in a row
+    const c = night.phones[0]!.c;
+    for (let i = 0; i < 40; i++) {
+      expect(await code(c, "answer.submit", { questionId: qid, value: { type: "text", text: `try ${i}` } })).toBe("ok");
+      await Bun.sleep(150);
+    }
+  }, 20_000);
 
   test("a reconnect storm: 30 phones drop and come back at once, all rebind with their answers", async () => {
     const q = quiz("storm", { maxTeams: 30 });
