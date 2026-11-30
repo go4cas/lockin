@@ -309,7 +309,7 @@ Everything is in the data folder and the address lives in DNS or the tunnel, so 
    sudo systemctl stop lockin
    ```
 
-3. **Copy the newest backup** to the new server (from your bucket, through your own computer, or with `scp`), keep it private (`chmod 600`), and restore it there with `restore.sh` ([step 8](#8-backups)). Recreate `/etc/lockin/r2.env` if you use it.
+3. **Copy the newest backup** to the new server (from your bucket, through your own computer, or with `scp`), keep it private (`chmod 600`), and restore it there with `restore.sh` ([step 8](#8-backups)). Recreate `/etc/lockin/r2.env` and `/etc/lockin/ai.env` if you use them.
 4. **Point the address at the new server:** move the public hostname to the new server's tunnel (Option A), or change the DNS record and set up the Caddy site there (Option B). The address stays the same, so QR codes, saved phones and paired displays keep working.
 5. **Check** `https://quiz.example.com/api/ping`, sign in to the console, and see your quizzes and history are there.
 6. **Remove Lock-In from the old server** once a night has run on the new one. If the old server runs other apps, remove only Lock-In's parts as in [RELEASE.md section 7](RELEASE.md#7-move-to-a-new-server), and leave a tunnel that other sites use alone.
@@ -338,6 +338,7 @@ The service restarts Lock-In within a second if it ever stops, and a night in pr
 | `/opt/lockin/scripts/` | `backup.sh`, `restore.sh`, `offsite.sh` |
 | `/etc/lockin/lockin.env` | Settings: `LOCKIN_PUBLIC_URL`, `LOCKIN_PORT`, `LOCKIN_BIND` |
 | `/etc/lockin/r2.env` | Off-server backup credentials (root only, optional) |
+| `/etc/lockin/ai.env` | The Anthropic API key for AI help (root only, optional) |
 | `/var/lib/lockin/` | All data (owned by `lockin`, mode `0700`; do not loosen) |
 | `/etc/systemd/system/lockin*.service`, `.timer` | The service, backup and off-server copy |
 
@@ -345,15 +346,45 @@ To change the address or port later, run `setup.sh` again with `--public-url` or
 
 ## 12. AI features
 
-> **Coming soon.** AI helpers for building quizzes and running nights are being built now. This section will be filled in when they are released.
+Lock-In has four optional AI helpers, all **off** until you turn them on in Venue settings, **AI help**:
 
-What is decided so far, so you can plan:
+| Helper | Where | What it does | What it sends to Anthropic |
+|---|---|---|---|
+| **Brewmaster** | Quiz builder | Writes questions for a round; you keep the ones you like | The round's title and its questions |
+| **Bouncer** | Quiz builder | Checks questions and answers before the night, searching the web for facts | The questions and answers you check |
+| **The Ref** | Run night, marking | Points out typed answers that are likely right; you still decide every mark | The question, its answer and the teams' typed answers |
+| **The Regular** | Display, leaderboard | Writes some of the leaderboard lines | Team names and scores |
 
-- **Off by default.** Lock-In works fully without them, and sends nothing anywhere unless you turn them on.
-- **Your own key.** Each venue uses its own Anthropic API key, set as `ANTHROPIC_API_KEY` in a root-only environment file on the server. It never goes in the console, the venue files, backups or the repository.
-- **A spend cap** per month, set in Venue settings.
-- **An outbound network rule.** Today the service may only talk to the server itself. Turning AI on adds a narrow allowance for the AI provider's API to the service, and the release notes will say what to change.
-- **What is sent:** question text, and for some features team names or team answers. The settings say which, feature by feature.
+Lock-In works fully without them. Nothing is sent anywhere unless a key is set **and** the main switch **and** that helper's switch are on. If the AI is slow, off or over your limit, everything works as it does without it. No helper changes a quiz, a mark or a score on its own.
+
+**What it costs.** The helpers run on your own Anthropic account, and Anthropic bills you for what you use; Lock-In takes nothing. Rough prices (Anthropic's list prices, November 2026): a round of 10 questions from Brewmaster, checked, about $0.20; Bouncer checking a round of 10, about $0.15; the Ref for a whole night, about 1 cent; the Regular for a whole night, under 1 cent.
+
+**1. Get a key.** Make an account at Anthropic, add credit, and create an API key in the Anthropic Console (a workspace of its own for the pub makes the bill easy to read). In that workspace, **set a monthly spend limit**: that limit Anthropic enforces, whatever happens on your server.
+
+**2. Put the key on the server**, in a file only root can read. `setup.sh` never writes this file, so updates keep it:
+
+```sh
+sudo install -m 600 -o root -g root /dev/null /etc/lockin/ai.env
+sudo nano /etc/lockin/ai.env          # one line: ANTHROPIC_API_KEY=sk-ant-...
+sudo systemctl restart lockin
+journalctl --namespace=lockin -n 20   # "AI help: an API key is set; ..."
+```
+
+The key never goes in the console, the venue files, backups or the repository, and Lock-In never logs it. Adding it turns nothing on by itself.
+
+**3. Turn on what you want.** In Venue settings, AI help: press **Test the key** (it costs a tiny fraction of a cent), switch on **Use AI help**, then each helper you want, and Save.
+
+**4. Set Lock-In's own limit.** The **Monthly limit** (default $5, 1 to 500 dollars) pauses AI help for the rest of the calendar month (UTC) once Lock-In's estimate gets there. The same page shows this month's total and each helper's share. It is an estimate from the token counts each answer reports, so keep the hard limit at Anthropic as well.
+
+**The outbound network rule.** The service may talk to the server itself and to Anthropic's API, and nothing else. Its unit allows only the addresses Anthropic publishes for `api.anthropic.com` (`160.79.104.0/23`, `153.61.224.0/22`, `2607:6bc0::/48`, from [Anthropic's IP addresses page](https://platform.claude.com/docs/en/api/ip-addresses)) and drops everything else. Lock-In still listens on `127.0.0.1` only, so this opens nothing coming in, and your firewall needs no change. Lock-In also has to look up `api.anthropic.com`, through the server's local resolver:
+
+```sh
+grep ^nameserver /etc/resolv.conf     # should be 127.0.0.53
+```
+
+If it shows another address, allow that one for Lock-In with `sudo systemctl edit lockin`, adding `[Service]` and `IPAddressAllow=<that address>`, then restart. Details: [RELEASE.md, AI help](RELEASE.md#ai-help).
+
+**Models.** Lock-In picks the model for each helper (Claude Sonnet 5.5 in the builder, Claude Haiku 5.5 during a night). If Anthropic retires one before you update Lock-In, add a line such as `LOCKIN_AI_MODEL_BOUNCER=claude-sonnet-5` to `/etc/lockin/ai.env` (also `_BREWMASTER`, `_REF`, `_REGULAR`) and restart.
 
 ## 13. Before your first night
 
@@ -380,6 +411,9 @@ Lock-In needs the internet: every device reaches your server over it. A mobile h
 | Uploading a clip fails | A proxy in front limits upload size. Allow at least 50 MB. |
 | Lost the host password | `sudo -u lockin /opt/lockin/lockin reset-password --data /var/lib/lockin` ([step 6](#6-set-the-host-password)). |
 | "This browser is too old" on the TV | Use a casting device with a modern browser, or a laptop on the TV. |
+| AI help says "No key" | `/etc/lockin/ai.env` is missing, or Lock-In was not restarted after making it ([step 12](#12-ai-features)). |
+| AI help says "Key not working" | Anthropic refused the key: check it in `/etc/lockin/ai.env`, and that it is not disabled in the Anthropic Console. Other refusals (for example no credit left) show Anthropic's own words after a test. |
+| AI help says "Can't reach Anthropic" | DNS or the network rule: see the resolver check in [step 12](#12-ai-features). |
 
 To report a security problem, use GitHub's private vulnerability reporting, not a public issue: see [SECURITY.md](../SECURITY.md).
 

@@ -792,8 +792,7 @@ Regular. Buttons stay plain ("Brew questions", "Check questions").
 - **Spend:** a new SQLite table for usage per month and feature (tokens in and out, estimated
   cost), because nights write it. New migration, TECH-SPEC data section updated in the same change.
 - **Network:** the systemd unit keeps `IPAddressDeny=any` and adds only Anthropic's published API
-  address range to `IPAddressAllow` (to be checked against Anthropic's docs and the VPS standards
-  when building, including DNS). `RELEASE.md` explains the change. Without a key, nothing goes out.
+  address ranges to `IPAddressAllow` (checked against Anthropic's docs when building, including DNS). `RELEASE.md` explains the change. Without a key, nothing goes out.
 - **No key, or AI off:** buttons are greyed out with one line saying why. A night never waits on AI.
 - **Tests** use a fake provider. No real API calls in CI.
 
@@ -804,6 +803,37 @@ Regular. Buttons stay plain ("Brew questions", "Check questions").
    - **Builder thread:** Bouncer first, then Brewmaster (which uses Bouncer).
    - **Night thread:** the Ref first, then the Regular.
 3. Version bump and release (`0.4.0`), then Cas's device review before `1.0.0`.
+
+### Groundwork: built (2026-11-30)
+
+What the feature threads build on (TECH-SPEC 12.7, 6.2d, 5.4; RELEASE.md "AI help"):
+
+- **Call it like this:** `app.services.ai.ask("bouncer", { system, prompt, jsonShape, webSearch })`
+  returns `{ text, json?, usage, model }` or throws `AiError` with a `kind`. Check
+  `app.services.ai.canUse(feature)` first to grey out a button (with `status().message` as the
+  one line saying why). Every object in a `jsonShape` needs `additionalProperties: false` and
+  `required` (structured output). Catch every `AiError` and carry on as without AI.
+- **Models in code** (`src/server/ai/models.ts`): Sonnet 5.5 for Brewmaster and Bouncer (effort
+  medium; 2 and 3 minutes), Haiku 5.5 for the Ref and the Regular (effort low; 15 and 10 seconds).
+  The server can replace one with `LOCKIN_AI_MODEL_<FEATURE>`. Change a plan there if a feature
+  needs it; the time limit is the whole call, retries included.
+- **Key file:** `/etc/lockin/ai.env` (root, 0600), loaded with `EnvironmentFile=-` so the service
+  starts without it, and kept apart from `lockin.env` because `setup.sh` rewrites that file.
+- **Network:** `IPAddressAllow=160.79.104.0/23 153.61.224.0/22 2607:6bc0::/48` (Anthropic's
+  published API addresses, checked 2026-11-30) beside `localhost`; DNS through the local resolver.
+  systemd can only allow addresses, not host names, so another outside service (for example a
+  question bank) can't simply be added to this list.
+- **Venue settings, AI help tab** (`public/host/brand/ai.js`): status pill (On, Off, No key, Key
+  not working, Can't reach Anthropic, Monthly limit reached), Test the key, the main switch and four
+  feature switches with what each sends, the cost copy, the monthly limit and this month's spend
+  per feature. Each feature has `built: false` there ("Coming soon"); its thread sets it to true.
+- **Spend** is counted per UTC calendar month, as Anthropic bills. A failed call that was billed
+  (cut short, declined) counts; a failed connection doesn't. The cap is checked before a call, so
+  one call can take the total a little over the limit.
+- **Refusals:** Sonnet 5.5 calls name Sonnet 5 (same price) as the server-side fallback.
+- **Tests:** `tests/helpers/fake-ai.ts` (queue replies and failures, see what was asked) for
+  features; the adapter is tested with a stand-in `fetch`. No test calls the real API. One manual
+  check: a real request with a fake key came back 401 and showed "Key not working".
 
 ## Per-team answer limit (2026-11-30)
 

@@ -180,3 +180,35 @@
 
 /* H-37: Teams tab, Letting teams in */
 .joining { margin-bottom: 28px; }
+
+/* AI help tab */
+.ai-tab .card { max-width: 760px; }
+.ai-status-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ai-status-text { flex: 1 1 240px; color: var(--fog); }
+.ai-test { margin-top: 10px; }
+.ai-test.ok { color: var(--status-success); }
+.ai-test.bad { color: var(--status-error); }
+.ai-status .hint + .hint, .ai-status-row + .hint { margin-top: 10px; }
+.ai-feature { align-items: flex-start; padding: 12px 0; }
+.ai-feature .switch { margin-top: 2px; }
+.ai-feature .name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+.ai-feature .ai-what { flex-basis: 100%; color: var(--fog); font-size: var(--host-text-small); line-height: 1.45; }
+.ai-feature .ai-sends { flex-basis: 100%; color: var(--ash); font-size: var(--host-text-small); }
+.ai-feature .pill { height: 22px; font-size: 11px; }
+.ai-copy { margin: 0 0 10px; line-height: 1.5; }
+.ai-prices, .ai-usage { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: var(--host-text-small); }
+.ai-prices th, .ai-prices td, .ai-usage th, .ai-usage td { text-align: left; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ai-prices th[scope="row"], .ai-usage th[scope="row"] { white-space: nowrap; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: inherit; color: var(--bone); }
+.ai-prices td { color: var(--fog); }
+.ai-usage thead th { color: var(--ash); font-weight: 500; }
+.ai-prices .num, .ai-usage .num { text-align: right; white-space: nowrap; }
+.ai-cap { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ai-spend { margin-top: 18px; }
+.ai-spend-head { margin-bottom: 8px; }
+.ai-meter { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-bottom: 12px; }
+.ai-meter i { display: block; height: 100%; background: var(--venue); }
+@media (max-width: 600px) {
+  .ai-prices td:not(.num) { display: none; }
+}
+.ai-cap .unit { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.ai-cap .unit > span { font-size: var(--host-text-small); color: var(--ash); }

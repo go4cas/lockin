@@ -133,7 +133,8 @@ The data folder is `/var/lib/lockin`, owned by `lockin`, mode `0700`; Lock-In ke
 
 - `Restart=always`, `RestartSec=1` and no start limit: Lock-In stops itself on an error nothing caught (SA-09), and a fresh process picks up the night from the database within a second or two;
 - its own user, `NoNewPrivileges`, `ProtectSystem=strict` with only `/var/lib/lockin` writable, `PrivateTmp`, no capabilities, kernel and device protections, `MemoryMax=1G`;
-- `IPAddressAllow=localhost` and `IPAddressDeny=any`;
+- `IPAddressAllow=localhost` and `IPAddressDeny=any`, plus Anthropic's API addresses so AI help can reach it (see [AI help](#ai-help)); nothing else goes out;
+- the settings from `/etc/lockin/lockin.env`, and the AI key from `/etc/lockin/ai.env` when that file exists;
 - `CPUQuota=150%` and its own journal namespace, `LogNamespace=lockin`, for sharing a server.
 
 It does not set `MemoryDenyWriteExecute`, because Bun's JavaScript engine compiles code while running. These settings have been checked with `systemd-analyze verify` but not yet on a live VPS: if Lock-In will not start after setup, `journalctl --namespace=lockin -u lockin -n 50` shows why (and `journalctl -u lockin -n 20` shows systemd's own lines about starting it).
@@ -146,6 +147,42 @@ sudo systemctl restart lockin            # restart (a night in progress carries 
 journalctl --namespace=lockin -f         # follow the log
 curl -s http://127.0.0.1:8080/api/ping   # {"app":"lockin","version":"1.0.0"} (use your port)
 ```
+
+### AI help
+
+AI help (Brewmaster, Bouncer, the Ref, the Regular) is optional and **off** until the host turns it on in Venue settings, AI help. It runs on the venue's own Anthropic account: Anthropic bills the venue for what it uses, and Lock-In takes nothing. Without a key nothing is ever sent, and adding a key turns nothing on by itself.
+
+**Add the key.** Create an API key in the Anthropic Console (ideally in a workspace of its own for the pub) and put it on the server in a file only root can read. `setup.sh` never writes or reads this file, so running it again keeps the key:
+
+```sh
+sudo install -m 600 -o root -g root /dev/null /etc/lockin/ai.env
+sudo nano /etc/lockin/ai.env          # one line: ANTHROPIC_API_KEY=sk-ant-...
+sudo systemctl restart lockin
+journalctl --namespace=lockin -n 20   # "AI help: an API key is set; ..."
+```
+
+systemd reads the file as root before Lock-In starts, so the `lockin` user can't read it. The key never goes in the repo, `lockin.env`, `config.json` or the venue file, the console never shows it, and Lock-In never logs it. Then in Venue settings, AI help, press **Test the key**.
+
+**Set a hard limit at Anthropic too.** Lock-In stops AI calls when its own estimate reaches the venue's monthly limit (default $5), but that is an estimate from the token counts Anthropic reports. Set a monthly spend limit on the key's workspace in the Anthropic Console as well: that one Anthropic enforces.
+
+**Models.** Lock-In picks the model for each feature (Sonnet 5.5 in the builder, Haiku 5.5 during a night). If Anthropic retires one before Lock-In is updated, replace it in `/etc/lockin/ai.env` with a line such as `LOCKIN_AI_MODEL_BOUNCER=claude-sonnet-5` (also `_BREWMASTER`, `_REF`, `_REGULAR`, `_TEST`) and restart.
+
+**Network.** The service may send to Anthropic's API and nowhere else. The unit lists the addresses Anthropic publishes for `api.anthropic.com` ([Anthropic's IP addresses page](https://platform.claude.com/docs/en/api/ip-addresses): `160.79.104.0/23`, `153.61.224.0/22` and `2607:6bc0::/48`) in `IPAddressAllow`, next to `localhost`, and keeps `IPAddressDeny=any`. Lock-In still listens on `127.0.0.1` only, so this opens nothing coming in. Anthropic says these addresses will not change without notice; if they do, update that line in the unit, and the status in Venue settings shows "Can't reach Anthropic" until then.
+
+Lock-In also has to look up `api.anthropic.com`. On Ubuntu that goes to the local resolver on `127.0.0.53`, which `localhost` covers. Check it once:
+
+```sh
+grep ^nameserver /etc/resolv.conf     # should be 127.0.0.53
+```
+
+If it lists another address (a provider's DNS server), Lock-In can't look names up. Add that address for Lock-In only, with an override that survives updates:
+
+```sh
+sudo systemctl edit lockin            # add: [Service]  IPAddressAllow=<that address>
+sudo systemctl restart lockin
+```
+
+Then press **Test the key** again. "Can't reach Anthropic" means the network rules or DNS; "Key not working" means Anthropic refused the key.
 
 ## 3. Cloudflare
 
@@ -325,7 +362,7 @@ Everything Lock-In knows is in the data folder, and the public address lives in 
    sudo systemctl stop lockin
    ```
 
-3. **Copy the newest backup across**: download it from the R2 bucket (Cloudflare dashboard, R2, the bucket, the newest object, Download), or through your own computer (as in [section 5](#5-backups)), or straight between the servers. Keep it private (`chmod 600`). If the old server is lost, the newest R2 copy is the one to use. Then make `/etc/lockin/r2.env` on the new server too.
+3. **Copy the newest backup across**: download it from the R2 bucket (Cloudflare dashboard, R2, the bucket, the newest object, Download), or through your own computer (as in [section 5](#5-backups)), or straight between the servers. Keep it private (`chmod 600`). If the old server is lost, the newest R2 copy is the one to use. Then make `/etc/lockin/r2.env` on the new server too, and `/etc/lockin/ai.env` if the venue uses AI help ([AI help](#ai-help)).
 4. **Restore it on the new server:**
 
    ```sh

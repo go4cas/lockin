@@ -91,9 +91,15 @@ describe("systemd units", () => {
     expect(unit).not.toMatch(/^MemoryDenyWriteExecute=yes/m);
   });
 
-  test("only this machine can connect (SA-06)", () => {
+  test("only this machine can connect (SA-06), and the only way out is Anthropic's API (AI help)", () => {
     expect(lines.has("IPAddressAllow=localhost")).toBe(true);
     expect(lines.has("IPAddressDeny=any")).toBe(true);
+    // Anthropic's published API addresses, and nothing else.
+    const allowed = unit.split("\n").filter((l) => l.startsWith("IPAddressAllow=")).flatMap((l) => l.slice("IPAddressAllow=".length).trim().split(/\s+/));
+    expect(allowed.sort()).toEqual(["153.61.224.0/22", "160.79.104.0/23", "2607:6bc0::/48", "localhost"]);
+    // The AI key file is optional and separate from the settings file setup.sh rewrites.
+    expect(lines.has("EnvironmentFile=-/etc/lockin/ai.env")).toBe(true);
+    expect(readFileSync(join(DEPLOY, "setup.sh"), "utf8")).not.toContain("ai.env");
     expect(unit).toContain("ExecStart=/opt/lockin/lockin serve --data /var/lib/lockin");
   });
 

@@ -178,6 +178,24 @@ export interface VenueFile {
   quizDefaults: QuizDefaults;                  // what a new quiz starts with (UI-33); missing = the built-in defaults
   joinApproval: boolean;                       // H-37: a team joining by phone waits until the host lets it in; default false
   regularsStraightIn: boolean;                 // H-37: with joinApproval on, a phone joining with its team key (played here before) skips the wait; default true
+  ai: AiSettings;                              // AI help (H-32, H-33, H-38, T-24); missing = everything off
+}
+
+/** The AI features, by their role names (Cas 2026-11-30). */
+export type AiFeature = "brewmaster" | "bouncer" | "ref" | "regular";
+export const AI_FEATURES: readonly AiFeature[] = ["brewmaster", "bouncer", "ref", "regular"];
+/** The monthly spend cap's limits, in whole US dollars. */
+export const AI_CAP_LIMITS = { min: 1, max: 500, default: 5 } as const;
+
+/**
+ * AI help (docs/NOTES.md "AI features: agreed plan"). Everything is off by default, and setting
+ * an API key on the server turns nothing on. A feature runs only when `enabled` and its own
+ * switch are both on, a key is set and this month's spend is under `monthlyCapUsd`.
+ */
+export interface AiSettings {
+  enabled: boolean;                            // the main "AI help" switch; default false
+  features: Record<AiFeature, boolean>;        // one switch per feature; default all false
+  monthlyCapUsd: number;                       // whole US dollars, 1..500, default 5: Lock-In's own estimate, per calendar month (UTC)
 }
 /** A new quiz's shape and settings, set in Venue settings (UI-33). Existing quizzes keep their own. */
 export interface QuizDefaults {
@@ -229,8 +247,12 @@ export function defaultQuizDefaults(): QuizDefaults {
   return { rounds: 6, questionsPerRound: 5, settings: { ...DEFAULT_QUIZ_SETTINGS } };
 }
 
+export function defaultAiSettings(): AiSettings {
+  return { enabled: false, features: { brewmaster: false, bouncer: false, ref: false, regular: false }, monthlyCapUsd: AI_CAP_LIMITS.default };
+}
+
 export function defaultVenue(): VenueFile {
-  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true };
+  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true, ai: defaultAiSettings() };
 }
 
 // ---------------------------------------------------------------------------
@@ -811,6 +833,33 @@ export function validateVenue(json: unknown): Validated<VenueFile> {
   if (json.regularsStraightIn !== undefined) {
     if (typeof json.regularsStraightIn === "boolean") v.regularsStraightIn = json.regularsStraightIn;
     else add("regularsStraightIn", "Letting returning teams straight in must be on or off.");
+  }
+
+  if (json.ai !== undefined) {
+    const a = json.ai;
+    if (!isObj(a)) add("ai", "The AI help settings are not a JSON object.");
+    else {
+      if (a.enabled !== undefined) {
+        if (typeof a.enabled === "boolean") v.ai.enabled = a.enabled;
+        else add("ai.enabled", "AI help must be on or off.");
+      }
+      if (a.features !== undefined) {
+        if (!isObj(a.features)) add("ai.features", "The AI feature switches are not a JSON object.");
+        else {
+          // Unknown names are ignored, so a newer venue file still loads.
+          for (const f of AI_FEATURES) {
+            const on = a.features[f];
+            if (on === undefined) continue;
+            if (typeof on === "boolean") v.ai.features[f] = on;
+            else add(`ai.features.${f}`, "Each AI feature must be on or off.");
+          }
+        }
+      }
+      if (a.monthlyCapUsd !== undefined) {
+        if (isInt(a.monthlyCapUsd) && a.monthlyCapUsd >= AI_CAP_LIMITS.min && a.monthlyCapUsd <= AI_CAP_LIMITS.max) v.ai.monthlyCapUsd = a.monthlyCapUsd;
+        else add("ai.monthlyCapUsd", `The monthly AI limit must be a whole number of dollars from ${AI_CAP_LIMITS.min} to ${AI_CAP_LIMITS.max}.`);
+      }
+    }
   }
 
   return problems.length > 0 ? { ok: false, problems } : { ok: true, value: v };
