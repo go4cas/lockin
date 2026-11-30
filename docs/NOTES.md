@@ -175,6 +175,7 @@ Built against the B0 fixtures (`public/display/`, `src/server/display/`, `tests/
 - **Winner, then final standings: a venue setting (Cas, 2026-11-24).** Design has the screens at Quiz End "each held until the host moves on", but `ended` had no host command between them. Cas chose a setting: `venue.json` `afterWinner` is `{ mode: "timer", seconds: 15 }` by default (5 to 120 s), or `mode: "host"` to wait for the host. New host command `final.show` (allowed in `ended` until the standings show; in timer mode it skips the wait). The engine sets `DisplayView.final.standingsAt` (and `HostView.finalStandingsAt`, for B5's "standings in 12 s" hint) at Quiz End and on `final.show`, and re-sends views when a timer passes; the display compares it with server time. The setting is on the branding page's Holding page tab. Names agreed with B5, which adds the Next button in `public/host/run/`. **Contract and other modules' files touched (approved by Cas):** `src/shared/formats.ts`, `src/shared/protocol.ts` (B0), `src/server/night/{engine,state,views}.ts` (B1), `public/host/brand/brand.js` and `tests/branding/routes.test.ts` (B4), `src/server/ws.ts` (B0, the empty host view), the view fixtures, and TECH-SPEC 5.4, 7.2, 10.3.
 - **Reveal: question first, answer after 1.2 s.** `RevealItem` carries both, and `reveal.next` moves to the next question, so the answer fades in on its own shortly after each question appears.
 - **Leaderboard movement arrows (Cas, 2026-11-24).** Each `Standings.rows[]` row has `prevPosition: number | null`: the position after the round before, without sudden death, null after the first round (contract change in `protocol.ts`, filled in B1's `views.ts`). The display shows ▲n (green), ▼n (muted, as wrong answers are) or "–" between the round score and the total, on the leaderboard and halftime, not on the final standings (as Design). B5 was told about the field for the console.
+- **Movement arrows on phones (2026-11-30).** No contract change: `TeamView.standings` already carries `prevPosition`. The score screen (after each round) shows the team's own move under its place ("▲ Up 2 places since last round", "▼ Down 1 place…" muted, "– Same place as last round"); the halftime list shows ▲n/▼n/– on every row, as the display does. Nothing after the first round, and nothing on the final standings. Helper `movement()` in `public/phone/logic.mjs`.
 - **Sudden-death question shows "2 of 3 answered", not each team's "Answered / Thinking".** `SuddenDeathPublic` has only the count. The result shows each tied team as right or wrong, but not what they answered (the view does not carry their answers).
 - **Venue logo and tagline: put into the page, not the view (Cas, 2026-11-24).** `DisplayView` has no logo or tagline, so `GET /display` fills two `<meta>` tags: the theme's logo URL (`/theme/assets/...`, B4's route) and a random line from the `taglines` copy pool. The header and waiting screen use the logo (the Lock-In mark when there is none). The page reloads itself when `venue.themeVersion` changes: at once in a calm phase (idle, lobby, halftime, ended), otherwise at the next phase change. No contract change. B8's binary test now ignores the tagline line when comparing `/display` with the source (it is random on every load). Cas will review the look once there is a release.
 - **Bottom-up reveal and holding-page rotation are timed on the display.** Rows arrive every 0.9 s; with 21 to 30 teams, places 21 to 30 show first, hold 5 s, then the top 20. A display that reconnects mid-leaderboard shows the full table without replaying it. Holding-page panels change every 12 s from server time, so two displays show the same panel.
@@ -683,6 +684,107 @@ Cas asked for "Last used" in the Quizzes list, plus a date on each quiz so the l
   `tests/rules/standings.test.ts`, `tests/quizzes/draft-ready.test.ts`, the replay test in
   `tests/night/clips.test.ts`, and `tests/e2e/clips-browser.ts` (bonus pill on display and phone,
   builder Points, Play again at the reveal plays beside the answer and stops on the next answer).
+
+## AI features: agreed plan (2026-11-30)
+
+Brainstorm with Cas on 2026-11-30, before building. Covers H-32 (generator), H-33 (checker), T-24
+(AI commentary) and a new feature, H-38 (marking help). Cas's plan is to build and release all of
+them before `v1.0.0`, so they move from Launch to MVP. Nothing is built yet.
+
+### Decisions (Cas, 2026-11-30)
+
+- **Off by default.** One main "AI help" switch in Venue settings, with a switch for each feature
+  under it. All off. Setting a key turns nothing on by itself.
+- **Cost copy.** The settings say plainly that the venue pays the AI provider on its own key and
+  Lock-In takes nothing. They give example prices (for example "a round of 10 is about 5p") and
+  suggest also setting a hard limit in the provider's own console.
+- **Spend cap.** A monthly cap in Venue settings, default **$5**. Lock-In adds up its own estimate
+  from the token counts each reply reports and shows a running total in the console. Once the
+  cap is reached, AI calls stop until the next month and every feature falls back as if AI were off.
+- **One provider for 1.0: Anthropic.** It sits behind a small adapter so another provider can be
+  added later as one more file (an "OpenAI-compatible" adapter would also cover local models such
+  as Ollama). Models are not a venue setting. Lock-In picks one per feature, and the server can
+  override it (for when a model is retired).
+- **Plain HTTPS (`fetch`), no SDK.** This keeps the no-runtime-dependencies rule. Features call
+  one internal function, roughly `ask({ system, prompt, jsonShape, webSearch, maxTokens })`. Each
+  provider adapter turns that into its own HTTP request, and handles timeouts, retries and token
+  counts.
+- **Suggest, never decide.** No AI output changes a quiz, a mark or a score without a host tap.
+
+### The features
+
+Cas wants role names, pub themed. **Agreed (Cas, 2026-11-30):** Brewmaster, Bouncer, the Ref, the
+Regular. Buttons stay plain ("Brew questions", "Check questions").
+
+| Role | Req | Where | What it does | Model |
+|---|---|---|---|---|
+| **Brewmaster** | H-32 | Builder | Writes questions for a round | Sonnet 5.5 |
+| **Bouncer** | H-33 | Builder | Checks questions and answers before the night | Sonnet 5.5 + web search |
+| **The Ref** | H-38 | Run night, marking | Points out near-miss answers that are likely right | Haiku 5.5 |
+| **The Regular** | T-24 | Display, leaderboard | Writes some of the leaderboard lines | Haiku 5.5 |
+
+**Brewmaster (H-32)**
+- From a round: the host opens Brew and picks the number of questions, the question type or types
+  (one, several or a mix), difficulty and "family friendly". The round title is the topic. The
+  round's existing questions are sent too, so it doesn't repeat them.
+- Results come back **already checked by Bouncer**, each with ✓ or ⚠ and the reason. The host
+  ticks which to keep (or all). For the rest: "Brew again" (same count, avoiding the dropped ones)
+  or write them by hand.
+- **Suggest a question** is the same feature with a count of 1, started from a button in a round.
+- Text, multiple choice, number, closest and date or time questions only. No pictures or clips.
+
+**Bouncer (H-33)**
+- The host selects questions (or all) and presses Check. Findings, most important first:
+  1. wrong answer (with a source link),
+  2. ambiguous: another answer could be right, or a multiple choice question has two right
+     options, plus suggested extra accepted answers ("JFK"),
+  3. out of date ("current champion"),
+  4. spelling and clarity,
+  5. doesn't fit the round theme.
+- Each finding has Apply or Dismiss. Bouncer never rewrites the host's style.
+
+**The Ref (H-38, new)**
+- Text answers only. Today's marking queue already groups answers that aren't an exact match,
+  closest first (TECH-SPEC 8.2). When a question locks, the Ref looks at those groups and puts a
+  **"Likely right"** badge and a short reason ("misspelling of Kennedy") on the ones it rates as
+  right. Those groups move to the top.
+- The host still taps Correct or Wrong, which is the existing `mark.group`. Correct adds the answer
+  to the accepted answers, as today. **No auto-accept** (Cas agreed): a wrong auto-award becomes a
+  pub dispute.
+- If the Ref is slow, off or over the cap, marking works exactly as it does today, with no badges.
+- Team answers are sent to the provider; the setting says so.
+
+**The Regular (T-24)**
+- The T-23 rules still pick the moment. The Regular only writes the words, using the moment, team
+  names and scores. **The code decides, not the AI.**
+- **Mix (Cas):** roughly half the leaderboards get an AI line, at random. The rest get a T-23 pool
+  line. A pool line is also used whenever the AI line isn't back in time, fails moderation (a
+  word list, a length limit and the model's own check) or AI is off.
+- The line is asked for when marking finishes, so it is ready when the host shows the leaderboard.
+  Display only, like T-23. Team names are sent to the provider; the setting says so.
+
+### Groundwork (shared, built first)
+
+- **Key:** `ANTHROPIC_API_KEY` from the service's environment (a root-owned environment file on
+  the server), never in the repo, the venue file or the console. The console shows only "AI: on",
+  "off", "no key" or "key not working", plus a "Test" button.
+- **Settings:** an `ai` object in `venue.json` (main switch, the four feature switches, monthly
+  cap). Older venue files without it read as all off.
+- **Spend:** a new SQLite table for usage per month and feature (tokens in and out, estimated
+  cost), because nights write it. New migration, TECH-SPEC data section updated in the same change.
+- **Network:** the systemd unit keeps `IPAddressDeny=any` and adds only Anthropic's published API
+  address range to `IPAddressAllow` (to be checked against Anthropic's docs and the VPS standards
+  when building, including DNS). `RELEASE.md` explains the change. Without a key, nothing goes out.
+- **No key, or AI off:** buttons are greyed out with one line saying why. A night never waits on AI.
+- **Tests** use a fake provider. No real API calls in CI.
+
+### Build order
+
+1. **Groundwork**: adapter, settings, key, spend cap, systemd change, docs. One PR.
+2. Then two threads side by side (different parts of the code, so fewer merge conflicts):
+   - **Builder thread:** Bouncer first, then Brewmaster (which uses Bouncer).
+   - **Night thread:** the Ref first, then the Regular.
+3. Version bump and release (`0.4.0`), then Cas's device review before `1.0.0`.
 
 ## Per-team answer limit (2026-11-30)
 
