@@ -62,7 +62,7 @@ async function main() {
     await host.click(".ai-tab button[type=submit]");
     await host.waitForSelector(".ai-tab .ok-box:not([hidden])", { timeout: 5000 }).catch(() => {});
     let v = await venue();
-    check(v.ai.enabled && v.ai.features.ref && !v.ai.features.regular && v.ai.monthlyCapUsd === 12, `Save writes the AI settings: ${JSON.stringify(v.ai)}`);
+    check(v.ai.enabled && v.ai.features.ref === true && v.ai.features.regular === false && v.ai.monthlyCapUsd === 12, `Save writes the AI settings: ${JSON.stringify(v.ai)}`);
     await host.screenshot({ path: join(OUT, "02-ai-help-ref-on.png"), fullPage: true });
 
     // Another tab's Save keeps them (every tab sends the whole venue file).
@@ -72,16 +72,18 @@ async function main() {
     await host.click(".joining button[type=submit]");
     await host.waitForSelector(".joining .ok-box:not([hidden])", { timeout: 5000 }).catch(() => {});
     v = await venue();
-    check(v.joinApproval && v.ai.enabled && v.ai.features.ref && v.ai.monthlyCapUsd === 12, "saving the Teams tab keeps the AI settings");
+    check(v.joinApproval && v.ai.enabled && v.ai.features.ref === true && v.ai.monthlyCapUsd === 12, "saving the Teams tab keeps the AI settings");
 
-    // A limit out of range is refused with the reason.
+    // A limit out of range: the browser stops the form (min 1, max 500), and the server refuses it too.
     await host.goto(`${PUBLIC}/host/brand#ai`);
     await host.waitForSelector("#ai-cap", { state: "visible", timeout: 5000 });
     await host.fill("#ai-cap", "0");
+    check(!(await host.$eval("#ai-cap", (el: HTMLInputElement) => el.checkValidity())), "a $0 limit is not valid in the form");
     await host.click(".ai-tab button[type=submit]");
-    await host.waitForSelector(".ai-tab .error-box:not([hidden])", { timeout: 5000 }).catch(() => {});
-    const err = (await host.textContent(".ai-tab .error-box")) ?? "";
-    check(/monthly AI limit/.test(err), `a $0 limit is refused: "${err.trim().slice(0, 80)}"`);
+    await host.waitForTimeout(500);
+    const put = await fetch(`${PUBLIC}/api/venue`, { method: "PUT", headers: { cookie: night.cookie, origin: PUBLIC, "content-type": "application/json" }, body: JSON.stringify({ ...(await venue()), ai: { enabled: true, monthlyCapUsd: 0 } }) });
+    const err = put.status === 400 ? ((await put.json()) as { error: { message: string } }).error.message : "";
+    check(/monthly AI limit/.test(err), `the server refuses a $0 limit: "${err.slice(0, 80)}"`);
     check((await venue()).ai.monthlyCapUsd === 12, "the saved limit is unchanged");
 
     await host.setViewportSize({ width: 390, height: 844 });
