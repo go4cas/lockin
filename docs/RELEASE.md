@@ -2,6 +2,8 @@
 
 How to cut a release, set up the server, keep it backed up and move it, and what to check before a quiz night. The host's own checklist for the night is the [host run sheet](RUN-SHEET.md).
 
+Running Lock-In for your own venue? Start with the [self-hosting guide](SELF-HOSTING.md); this page is the maintainers' detail behind it.
+
 Lock-In runs as one binary on a Linux VPS. It listens only on `127.0.0.1`; a Cloudflare tunnel on the same machine carries the public address (HTTPS and WebSockets) to it, so the server has no open web port at all (TECH-SPEC 4.5).
 
 ```

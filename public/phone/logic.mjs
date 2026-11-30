@@ -321,6 +321,23 @@ export function myRow(view) {
   return view.standings.rows.find((r) => r.teamId === id) ?? null;
 }
 
+/**
+ * The movement arrow for a standings row (T-09, as on the display): places moved
+ * since the round before. Up is a smaller position number. Null prevPosition
+ * (after the first round, or the final standings) shows nothing.
+ * @param {{ position: number, prevPosition?: number | null } | null | undefined} row
+ * @returns {{ dir: "up" | "down" | "same" | null, by: number, arrow: string, glyph: string, line: string }}
+ */
+export function movement(row) {
+  const prev = row?.prevPosition;
+  if (!row || prev === null || prev === undefined) return { dir: null, by: 0, arrow: "", glyph: "", line: "" };
+  const by = Math.abs(prev - row.position);
+  const places = by === 1 ? "place" : "places";
+  if (prev > row.position) return { dir: "up", by, arrow: "▲" + by, glyph: "▲", line: `Up ${by} ${places} since last round` };
+  if (prev < row.position) return { dir: "down", by, arrow: "▼" + by, glyph: "▼", line: `Down ${by} ${places} since last round` };
+  return { dir: "same", by: 0, arrow: "–", glyph: "–", line: "Same place as last round" };
+}
+
 /** How many other teams share this team's place. @param {TeamView | null} view */
 export function sharedWith(view) {
   const me = myRow(view);

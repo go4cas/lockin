@@ -521,12 +521,13 @@ Done when:
 | H-29 | Paper mode: teams answer on paper sheets, the host adds them and marks them in the console (moved to MVP 2026-11-29, see below) | MVP | B, C |
 | H-30 | Import questions from the Open Trivia DB or other formats | Later | B, N6 |
 | H-31 | Grammar check in the builder | Later | N6, R |
-| H-32 | AI question generator, the QM reviews every question; optional, needs internet and an API key kept out of the repo | Launch | B, N6, C |
-| H-33 | AI verifier: checks the QM's questions and answers for accuracy, same conditions | Launch | N6, C |
+| H-32 | AI question generator, the QM reviews every question; optional, needs internet and an API key kept out of the repo. Per round, with "suggest a question"; results pre-checked by H-33 (NOTES, "AI features: agreed plan") | MVP (moved from Launch: built before 1.0, Cas 2026-11-30) | B, N6, C |
+| H-33 | AI verifier: checks the QM's questions and answers for accuracy, same conditions. Also ambiguity, extra accepted answers, out-of-date facts, spelling and theme fit; each finding applied or dismissed by the host | MVP (moved from Launch: built before 1.0, Cas 2026-11-30) | N6, C |
 | H-34 | Editing questions during a night | Won't | N6 |
 | H-35 | Name approval or a rude-word filter | Won't | N8 |
 | H-36 | Awarding or tracking prizes | Won't | N5 |
 | H-37 | Host approval: with a venue setting on (off by default), a new team's phone waits until the host lets it in or turns it away in the lobby (Cas asked for it 2026-11-29; TECH-SPEC 11.2b) | MVP | N8, C |
+| H-38 | AI marking help: when a question locks, AI marks near-miss text answers "Likely right" with a reason in the marking queue; the host still decides, no auto-accept. Same conditions as H-32 (Cas, 2026-11-30) | MVP | C |
 
 ---
 
@@ -649,7 +650,7 @@ Done when:
 | T-21 | Sound and video playback on the display (with H-24, H-25) | MVP (moved from Launch by Cas, 2026-11-29) | B, N3, C |
 | T-22 | Interaction on the display (remote control input) | Won't | N3 |
 | T-23 | Leaderboard commentary from rules, no AI: the server spots moments on the leaderboard (a runaway leader, two teams neck and neck, a team climbing fast, last place, and similar) and each moment shows a random line from its own pool in `assets/copy.en.json`, like S-10. Works offline. Shown on the display only, never on phones (Cas, 2026-11-29). Moments and pools: `docs/COPY.md` | Launch | C |
-| T-24 | AI leaderboard commentary: AI writes fresh lines for the T-23 moments using the real team names and scores. The host can switch it off; lines are moderated so nothing rude reaches the pub screen, and the T-23 pools are the fallback. Same conditions as H-32 and H-33 (optional, needs internet and an API key kept out of the repo) (Cas, 2026-11-29) | Launch | C |
+| T-24 | AI leaderboard commentary: AI writes fresh lines for the T-23 moments using the real team names and scores. The host can switch it off; lines are moderated so nothing rude reaches the pub screen, and the T-23 pools are the fallback. Same conditions as H-32 and H-33 (optional, needs internet and an API key kept out of the repo) (Cas, 2026-11-29). About half the leaderboards get an AI line at random, the rest a pool line; the code chooses, not the AI (Cas, 2026-11-30) | MVP (moved from Launch: built before 1.0, Cas 2026-11-30) | C |
 
 ---
 
