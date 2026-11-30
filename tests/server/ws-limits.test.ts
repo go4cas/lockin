@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { DisplayView, HostView, ServerMsg } from "../../src/shared/protocol.ts";
 import { DisplayPairing, MAX_WAITING, MAX_WAITING_PER_IP, PAIR_CODE_TTL_MS } from "../../src/server/display/pairing.ts";
 import { sweepPairing } from "../../src/server/display/index.ts";
-import { BACKPRESSURE_LIMIT, MAX_MESSAGE_BYTES, MAX_SOCKETS_PER_IP, MESSAGE_BURST } from "../../src/server/ws.ts";
+import { BACKPRESSURE_LIMIT, FLOOD_CUTOFF, MAX_MESSAGE_BYTES, MAX_SOCKETS_PER_IP, MESSAGE_BURST, TokenBucket } from "../../src/server/ws.ts";
 import { connectClient, type TestClient } from "../helpers/client.ts";
 import { FakeClock } from "../helpers/fake-clock.ts";
 import { TEST_PUBLIC_URL, startTestServer, type TestServer } from "../helpers/server.ts";
@@ -53,13 +53,38 @@ describe("socket caps (SA-04)", () => {
     await client(s, null, { ip });
   }, 20_000);
 
-  test("100 messages in one second: the socket gets bye(protocol)", async () => {
+  test("100 messages in one second: the extra ones are dropped quietly and the socket stays open", async () => {
     const { s } = await server();
     const c = await client(s, "team");
     for (let i = 0; i < 100; i++) c.ws.send(JSON.stringify({ t: "ping", c: i }));
+    await Bun.sleep(200);
+    expect(c.received.filter((m) => m.t === "pong").length).toBeLessThanOrEqual(MESSAGE_BURST + 3);
+    expect(c.received.some((m) => m.t === "bye")).toBe(false);
+    // the budget refills: a second later the same socket is answered again
+    await Bun.sleep(1000);
+    const before = c.received.filter((m) => m.t === "pong").length;
+    c.ws.send(JSON.stringify({ t: "ping", c: 1000 }));
+    await Bun.sleep(100);
+    expect(c.received.filter((m) => m.t === "pong").length).toBe(before + 1);
+    expect(c.ws.readyState).toBe(WebSocket.OPEN);
+  });
+
+  test("a socket that keeps flooding is closed with bye(protocol)", async () => {
+    const { s } = await server();
+    const c = await client(s, "team");
+    for (let i = 0; i < MESSAGE_BURST + FLOOD_CUTOFF + 50; i++) c.ws.send(JSON.stringify({ t: "ping", c: i }));
     expect(await c.closed).toBe(1000);
     expect(c.received.some((m) => m.t === "bye" && m.reason === "protocol")).toBe(true);
-    expect(c.received.filter((m) => m.t === "pong").length).toBeLessThanOrEqual(MESSAGE_BURST);
+  });
+
+  test("TokenBucket: a burst, then a refill over real time", async () => {
+    const b = new TokenBucket(3, 10);
+    expect([b.take(), b.take(), b.take(), b.take()]).toEqual([true, true, true, false]);
+    expect(b.full()).toBe(false);
+    await Bun.sleep(120);
+    expect(b.take()).toBe(true);
+    await Bun.sleep(350);
+    expect(b.full()).toBe(true);
   });
 
   test("a phone answering at a human pace is never limited", async () => {
