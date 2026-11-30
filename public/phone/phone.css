@@ -135,6 +135,12 @@ input[type="date"].input, input[type="time"].input { -webkit-appearance: none; a
 .list .joker-tag { align-self: center; }
 .list li.me { background: var(--color-action-tint); border-top-color: transparent; border-radius: var(--radius-m); padding: 0 10px; margin: 0 -10px; }
 .list li.me .p:last-child { color: var(--venue); }
+/* Movement arrows (T-09, as on the display): up in the action colour, down muted like a wrong answer. */
+.mv-line { margin-top: 10px; color: var(--ash); font-variant-numeric: tabular-nums; }
+.mv-line.up { color: var(--color-action); }
+.mv-line .mv-arrow { font-weight: 600; }
+.list .mv { width: 32px; flex: none; text-align: center; font-size: var(--ph-text-small); color: var(--ash); font-variant-numeric: tabular-nums; }
+.list .mv.up { color: var(--color-action); }
 
 .banner { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px var(--ph-gutter); padding-top: calc(10px + env(safe-area-inset-top)); margin-top: calc(-1 * env(safe-area-inset-top)); background: var(--status-warning-tint); color: var(--bone); font-weight: 600; font-size: var(--ph-text-small); }
 .banner i { width: 8px; height: 8px; border-radius: 50%; background: var(--status-warning); animation: blink 1.2s infinite; }

@@ -341,6 +341,7 @@ const scoreScreen = () => html`
         if (!row) return html`<section class="card center"><div class="title">Scores are on the TV</div></section>`;
         return html`<section class="card center">
           <div class="hero big">${() => { const r = L.myRow(page.view); return r ? (r.shared ? `=${L.ordinal(r.position)}` : L.ordinal(r.position)) : ""; }}</div>
+          <div class="${() => `mv-line small ${L.movement(L.myRow(page.view)).dir ?? ""}`}" hidden="${() => !L.movement(L.myRow(page.view)).dir}"><span class="mv-arrow" aria-hidden="true">${() => L.movement(L.myRow(page.view)).glyph}</span> <span>${() => L.movement(L.myRow(page.view)).line}</span></div>
           <div class="small muted" style="margin-top:4px">${() => { const r = L.myRow(page.view); return r ? L.decidedLine(r, L.sharedWith(page.view)) : ""; }}</div>
           <div class="stats">
             <div><div class="title">${() => String(L.myRow(page.view)?.total ?? 0)}</div><div class="xs muted">total</div></div>
@@ -355,7 +356,7 @@ const scoreScreen = () => html`
   </div>`;
 
 const standingsList = () => html`<ol class="list" aria-label="Standings">${pool(() => v().standings?.rows ?? [], (r) => html`
-  <li class="${() => (r() && r()?.teamId === self()?.id ? "me" : "")}" hidden="${() => !r()}"><span class="p pos">${() => { const x = r(); return x ? (x.shared ? `=${x.position}` : String(x.position)) : ""; }}</span><span class="bubble" style="${() => `--b:${colour(r()?.colour ?? 0)}`}">${() => initials(r()?.name ?? "")}</span><span class="n">${() => r()?.name ?? ""}</span><span class="joker-tag" hidden="${() => !r()?.jokerThisRound}">JOKER</span><span class="p">${() => String(r()?.total ?? 0)}</span></li>`)}</ol>`;
+  <li class="${() => (r() && r()?.teamId === self()?.id ? "me" : "")}" hidden="${() => !r()}"><span class="p pos">${() => { const x = r(); return x ? (x.shared ? `=${x.position}` : String(x.position)) : ""; }}</span><span class="bubble" style="${() => `--b:${colour(r()?.colour ?? 0)}`}">${() => initials(r()?.name ?? "")}</span><span class="n">${() => r()?.name ?? ""}</span><span class="joker-tag" hidden="${() => !r()?.jokerThisRound}">JOKER</span><span class="${() => `mv ${L.movement(r()).dir ?? ""}`}" title="${() => L.movement(r()).line}">${() => L.movement(r()).arrow}</span><span class="p">${() => String(r()?.total ?? 0)}</span></li>`)}</ol>`;
 
 const halftimeScreen = () => html`
   <div class="ph">
