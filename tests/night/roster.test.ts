@@ -1,5 +1,7 @@
 // Returning teams (S-23) and the hall of fame (H-21) through the night engine.
 import { afterEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join as pathJoin } from "node:path";
 import { hostView, displayView } from "../../src/server/night/views.ts";
 import { choice, code, host, makeQuiz, q, rig, text, writeQuiz, type Rig } from "./fakes.ts";
 
@@ -171,5 +173,36 @@ describe("hall of fame (H-21)", () => {
       mostWins: [{ name: "The Quizzards", wins: 2 }, { name: "Newbies", wins: 1 }],
       recent: board.recent.slice(0, 3).map((x) => ({ date: x.date, winners: x.winners })),
     });
+  });
+
+  test("halftime gets the hall of fame only with the venue's panels-at-halftime setting on (H-17 halftime)", () => {
+    const r = setup();
+    writeQuiz(r.dataDir, makeQuiz("two", [[q(text("Fleetwood Mac"))], [q(text("Oslo"))]], { halftimeAfterRound: 1 }));
+    playNight(r, () => [join(r, { name: "Quizzards" })], (t) => t[0]!);
+    const toHalftime = () => {
+      host(r, "night.open", { quizId: "two" });
+      join(r, { name: "Brains" });
+      host(r, "quiz.start");
+      host(r, "round.start");
+      host(r, "question.next");
+      host(r, "lock");
+      host(r, "round.finish");
+      host(r, "reveal.start");
+      host(r, "leaderboard.show");
+      host(r, "round.next");
+      expect(r.engine.state.phase).toBe("halftime");
+      return displayView(r.engine).night!;
+    };
+    const off = toHalftime();
+    expect(off.halftimePanels).toBe(false);
+    expect(off.fame).toBeNull();
+    host(r, "quiz.end", { early: true });
+    host(r, "night.close");
+
+    writeFileSync(pathJoin(r.dataDir, "venue.json"), JSON.stringify({ format: "lockin.venue/1", holding: { atHalftime: true } }));
+    r.clock.advance(3_000);   // the engine keeps the venue for 2 seconds
+    const on = toHalftime();
+    expect(on.halftimePanels).toBe(true);
+    expect(on.fame?.mostWins.map((x) => x.name)).toContain("Quizzards");
   });
 });

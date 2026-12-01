@@ -101,6 +101,25 @@ export function holdingPanels(night, teamCount) {
   return out;
 }
 
+/** Holding panels that still make sense at halftime: joining is closed and the start has passed (H-17 halftime). */
+const HALFTIME_OK = ["install", "poster", "prizes", "fame"];
+
+/**
+ * What the halftime screen takes turns with (H-17 halftime, Cas 2026-12-01): with the venue's
+ * "also at halftime" setting on, the standings, then a panel, then the standings again, so the
+ * table is up half the time. Off, or with no panel to show, just the standings.
+ * @param {NightInfo} night
+ * @returns {string[]} "standings" or a holding panel name
+ */
+export function halftimeRotation(night) {
+  if (!night.halftimePanels) return ["standings"];
+  const out = [];
+  for (const p of holdingPanels(night, 0)) {
+    if (HALFTIME_OK.indexOf(p) >= 0) out.push("standings", p);
+  }
+  return out.length ? out : ["standings"];
+}
+
 /**
  * "12:34", or "1:02:03" over an hour. Null once it has passed zero ("Starting soon").
  * @param {number | null} target server time

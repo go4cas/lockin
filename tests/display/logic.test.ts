@@ -5,7 +5,7 @@ import { NOW, night, standings, timer } from "../fixtures/views/_data.ts";
 import type { DisplayView } from "../../src/shared/protocol.ts";
 import {
   FLASH_MS, PAGE_HOLD_MS, ROW_GAP_MS,
-  boardLayout, choiceIndex, countdownText, endStage, footerLine, holdingPanels, isHolding, lockShouldSnap,
+  boardLayout, choiceIndex, countdownText, endStage, footerLine, halftimeRotation, holdingPanels, isHolding, lockShouldSnap,
   movement, ordinal, pageBrand, questionSize, revealProgress, screenFor, themeReloadDue, timerNow, wonTieBreak,
 } from "../../public/display/logic.mjs";
 
@@ -29,6 +29,7 @@ describe("screenFor: every display fixture has a screen (T-01..T-12)", async () 
     "display/leaderboard-20": "leaderboard",
     "display/leaderboard-30": "leaderboard",
     "display/halftime": "halftime",
+    "display/halftime-panels": "halftime",
     "display/sudden_death": "dl-question",
     "display/sudden_death-image": "dl-question",
     "display/sudden_death-revealed": "dl-result",
@@ -60,6 +61,18 @@ describe("lobby and the holding page (T-02, T-12, TECH-SPEC 7.4)", () => {
     // H-21: the hall of fame panel only once a night has reached Quiz End (fame is null before).
     expect(holdingPanels({ ...n, holdingPanels: ["fame", "join"] }, 6)).toEqual(["join"]);
     expect(holdingPanels({ ...n, holdingPanels: ["fame", "join"], fame: { mostWins: [{ name: "Pub Fiction", wins: 2 }], recent: [] } }, 6)).toEqual(["fame", "join"]);
+  });
+
+  test("halftime: off shows the standings only; on, they take turns with the panels that still make sense (H-17 halftime)", () => {
+    const n = night();
+    expect(halftimeRotation(n)).toEqual(["standings"]);
+    const on = { ...n, halftimePanels: true };
+    // countdown, teams and join are left out: the start has passed and joining is closed.
+    expect(halftimeRotation(on)).toEqual(["standings", "install", "standings", "poster", "standings", "prizes"]);
+    expect(halftimeRotation({ ...on, holdingPanels: ["fame", "poster"], fame: { mostWins: [{ name: "Pub Fiction", wins: 2 }], recent: [] } })).toEqual(["standings", "fame", "standings", "poster"]);
+    // Nothing that makes sense at halftime: the standings only.
+    expect(halftimeRotation({ ...on, holdingPanels: ["countdown", "teams", "join"] })).toEqual(["standings"]);
+    expect(halftimeRotation({ ...on, holdingPanels: ["prizes"], prizes: [] })).toEqual(["standings"]);
   });
 
   test("countdown from server time, then null (\"Starting soon\")", () => {

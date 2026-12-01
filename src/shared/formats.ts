@@ -206,6 +206,7 @@ export interface VenueFile {
     panels: HoldingPanel[];                    // shown in this order; default all seven
     panelSeconds: number;                      // 5..60, default 12: how long each panel stays up
     poster: string | null;                     // "assets/<file>" for the poster panel, JPEG/PNG/WebP <= 5 MB; null = the Lock-In mark
+    atHalftime: boolean;                       // H-17 halftime (Cas 2026-12-01): the panels also take turns with the standings at halftime; default false
   };
   afterWinner: {                               // Quiz End: winner screen, then final standings (T-12)
     mode: "timer" | "host";                    // timer: standings after `seconds`; host: on the host's Next (final.show). Default "timer"
@@ -288,7 +289,7 @@ export function defaultAiSettings(): AiSettings {
 }
 
 export function defaultVenue(): VenueFile {
-  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true, ai: defaultAiSettings() };
+  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null, atHalftime: false }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true, ai: defaultAiSettings() };
 }
 
 // ---------------------------------------------------------------------------
@@ -832,6 +833,10 @@ export function validateVenue(json: unknown): Validated<VenueFile> {
       if (h.poster !== undefined && h.poster !== null) {
         if (assetPath(h.poster, ["jpg", "jpeg", "png", "webp"])) v.holding.poster = h.poster as string;
         else add("holding.poster", "The poster must be a JPEG, PNG or WebP picture in the theme's assets folder.");
+      }
+      if (h.atHalftime !== undefined) {
+        if (typeof h.atHalftime === "boolean") v.holding.atHalftime = h.atHalftime;
+        else add("holding.atHalftime", "\"Show the panels at halftime\" must be on or off.");
       }
     }
   }
