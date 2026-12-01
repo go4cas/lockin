@@ -212,7 +212,7 @@ describe("venue settings (5.4)", () => {
     try {
       const c = await t.signIn();
       expect(await (await t.fetch("/api/venue", { cookie: c })).json()).toEqual({
-        format: "lockin.venue/1", prizes: [], holding: { minutesBefore: 30, panels: ["countdown", "teams", "join", "install", "poster", "prizes", "fame"], panelSeconds: 12, poster: null, atHalftime: false }, afterWinner: { mode: "timer", seconds: 15 },
+        format: "lockin.venue/1", prizes: [], holding: { minutesBefore: 30, panels: ["countdown", "teams", "join", "install", "poster", "prizes", "fame"], panelSeconds: 12, posters: [], atHalftime: false }, afterWinner: { mode: "timer", seconds: 15 },
         quizDefaults: { rounds: 6, questionsPerRound: 5, settings: DEFAULT_QUIZ_SETTINGS }, joinApproval: false, regularsStraightIn: true,
         ai: { enabled: false, features: { brewmaster: false, bouncer: false, ref: false, regular: false }, monthlyCapUsd: 5 },
       });
@@ -225,7 +225,7 @@ describe("venue settings (5.4)", () => {
       body: JSON.stringify({ format: "lockin.venue/1", prizes: [{ place: 2, text: "A round of shots" }, { place: 1, text: "R300 bar tab" }], holding: { minutesBefore: 45, panels: ["join", "prizes", "fireworks"], atHalftime: true } }),
     });
     expect(res.status).toBe(200);
-    const saved = { format: "lockin.venue/1", prizes: [{ place: 1, text: "R300 bar tab" }, { place: 2, text: "A round of shots" }], holding: { minutesBefore: 45, panels: ["join", "prizes"], panelSeconds: 12, poster: null, atHalftime: true }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: { rounds: 6, questionsPerRound: 5, settings: DEFAULT_QUIZ_SETTINGS }, joinApproval: false, regularsStraightIn: true, ai: { enabled: false, features: { brewmaster: false, bouncer: false, ref: false, regular: false }, monthlyCapUsd: 5 } };
+    const saved = { format: "lockin.venue/1", prizes: [{ place: 1, text: "R300 bar tab" }, { place: 2, text: "A round of shots" }], holding: { minutesBefore: 45, panels: ["join", "prizes"], panelSeconds: 12, posters: [], atHalftime: true }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: { rounds: 6, questionsPerRound: 5, settings: DEFAULT_QUIZ_SETTINGS }, joinApproval: false, regularsStraightIn: true, ai: { enabled: false, features: { brewmaster: false, bouncer: false, ref: false, regular: false }, monthlyCapUsd: 5 } };
     expect(await res.json()).toEqual(saved);
     expect(JSON.parse(readFileSync(join(s.dataDir, "venue.json"), "utf8"))).toEqual(saved);
     expect(await (await s.fetch("/api/venue", { cookie })).json()).toEqual(saved);
@@ -235,14 +235,24 @@ describe("venue settings (5.4)", () => {
   test("a poster must be uploaded before the venue can use it (UI-22)", async () => {
     const missing = await s.fetch("/api/venue", { method: "PUT", cookie, body: JSON.stringify({ format: "lockin.venue/1", holding: { poster: "assets/poster-0000000000.jpg" } }) });
     expect(missing.status).toBe(400);
-    expect((await missing.json()).error.problems[0].path).toBe("holding.poster");
+    expect((await missing.json()).error.problems[0].path).toBe("holding.posters.0");
     const up = await upload("poster", JPEG, "live-music.jpg");
     expect(up.status).toBe(200);
     const file = (await up.json()).file as string;
     expect(file).toMatch(/^assets\/poster-[0-9a-f]{10}\.jpg$/);
+    // An old-style single poster is saved back as a list of one.
     const ok = await s.fetch("/api/venue", { method: "PUT", cookie, body: JSON.stringify({ format: "lockin.venue/1", holding: { poster: file, panelSeconds: 20 } }) });
     expect(ok.status).toBe(200);
-    expect((await ok.json()).holding).toMatchObject({ poster: file, panelSeconds: 20 });
+    expect((await ok.json()).holding).toMatchObject({ posters: [file], panelSeconds: 20 });
+    // Up to three; the second one here was never uploaded.
+    const up2 = await upload("poster", PNG, "quiz-night.png");
+    const file2 = (await up2.json()).file as string;
+    const bad = await s.fetch("/api/venue", { method: "PUT", cookie, body: JSON.stringify({ format: "lockin.venue/1", holding: { posters: [file2, "assets/poster-0000000000.jpg"] } }) });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error.problems[0].path).toBe("holding.posters.1");
+    const two = await s.fetch("/api/venue", { method: "PUT", cookie, body: JSON.stringify({ format: "lockin.venue/1", holding: { posters: [file2, file] } }) });
+    expect(two.status).toBe(200);
+    expect((await two.json()).holding.posters).toEqual([file2, file]);
   });
 
   test("a prize picture must be uploaded before a prize can use it (UI-47)", async () => {

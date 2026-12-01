@@ -211,7 +211,7 @@ async function main() {
     copyFileSync(join(import.meta.dir, "pub-picture.jpg"), join(dataDir, "theme", "assets", "poster.jpg"));
     writeFileSync(join(dataDir, "venue.json"), JSON.stringify({
       format: "lockin.venue/1", prizes: [{ place: 1, text: "£50 bar tab" }],
-      holding: { minutesBefore: 30, panels: ["poster", "countdown", "join"], panelSeconds: 12, poster: "assets/poster.jpg" },
+      holding: { minutesBefore: 30, panels: ["poster", "countdown", "join"], panelSeconds: 12, posters: ["assets/poster.jpg"] },
       afterWinner: { mode: "host", seconds: 15 },
     }, null, 2));
     writeFileSync(join(dataDir, "theme", "theme.json"), JSON.stringify({

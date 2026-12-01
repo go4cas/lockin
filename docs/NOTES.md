@@ -1080,3 +1080,23 @@ optional setting that automates them.
 - **Tests.** `tests/night/auto-run.test.ts` (fake time): defaults and checks, off = as before,
   pause/resume with auto-start, clip waits, per-round, auto-next to the round's end, hold, the
   host's own Show question, tonight's switch, paper team + clip question, restart.
+
+## Up to three posters per venue (Cas, 2026-12-01)
+
+Cas asked for several posters per venue, with a limit of three, and for their order to be set
+once they are uploaded (drag and drop). A full venue media library stays after 1.0 (Cas, 2026-11-27).
+
+- **Data.** Venue file `holding.poster` (one, or null) became `holding.posters` (a list, at most
+  `MAX_POSTERS` = 3). An old file's `poster` is read as a list of one and written back as
+  `posters` on the next save; no SQLite change (the venue is a plain file). Protocol: NightInfo
+  `poster` became `posters` (URLs). Upload kind stays `poster`.
+- **Display.** Each poster is its own turn of the poster panel ("poster:0".."poster:2"), with its
+  own dot, on the holding page and at halftime when "Also show the panels at halftime" is on.
+  One poster or none is a single turn, as before.
+- **Venue settings, Holding page.** A Posters card: one row per poster (thumbnail, drag handle,
+  up/down, Change, Remove), "Add another poster" until there are three, "N of 3". Drag and drop
+  uses the browser's own drag events (mouse); the arrow buttons are the keyboard and touch way.
+- **Tests.** `tests/shared/formats.test.ts` (limit, order, old single poster, console copy of
+  the limit), `tests/branding/routes.test.ts` (missing upload refused per poster, order kept),
+  `tests/display/logic.test.ts` (one turn each, halftime). Browser: `tests/e2e/posters-browser.ts`
+  (three uploads, drag, keyboard move, save, the display shows each in order, remove, phone width).

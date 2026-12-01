@@ -5,7 +5,7 @@ import { NOW, night, standings, timer } from "../fixtures/views/_data.ts";
 import type { DisplayView } from "../../src/shared/protocol.ts";
 import {
   FLASH_MS, PAGE_HOLD_MS, ROW_GAP_MS,
-  boardLayout, choiceIndex, countdownText, endStage, footerLine, halftimeRotation, holdingPanels, isHolding, lockShouldSnap,
+  boardLayout, choiceIndex, countdownText, endStage, footerLine, halftimeRotation, holdingPanels, isHolding, lockShouldSnap, posterIndex,
   movement, ordinal, pageBrand, questionSize, revealProgress, screenFor, themeReloadDue, timerNow, wonTieBreak,
 } from "../../public/display/logic.mjs";
 
@@ -61,6 +61,16 @@ describe("lobby and the holding page (T-02, T-12, TECH-SPEC 7.4)", () => {
     // H-21: the hall of fame panel only once a night has reached Quiz End (fame is null before).
     expect(holdingPanels({ ...n, holdingPanels: ["fame", "join"] }, 6)).toEqual(["join"]);
     expect(holdingPanels({ ...n, holdingPanels: ["fame", "join"], fame: { mostWins: [{ name: "Pub Fiction", wins: 2 }], recent: [] } }, 6)).toEqual(["fame", "join"]);
+  });
+
+  test("several posters each take their own turn, in the venue's order (2026-12-01)", () => {
+    const n = { ...night(), posters: ["/theme/assets/a.jpg", "/theme/assets/b.jpg", "/theme/assets/c.jpg"] };
+    expect(holdingPanels(n, 6)).toEqual(["countdown", "teams", "join", "install", "poster:0", "poster:1", "poster:2", "prizes"]);
+    // One poster (or none, the Lock-In mark) stays a single "poster" turn.
+    expect(holdingPanels({ ...n, posters: ["/theme/assets/a.jpg"] }, 6)).toContain("poster");
+    expect(holdingPanels({ ...n, holdingPanels: ["join", "prizes"] }, 6)).toEqual(["join", "prizes"]);
+    expect([posterIndex("poster"), posterIndex("poster:2"), posterIndex("prizes")]).toEqual([0, 2, -1]);
+    expect(halftimeRotation({ ...n, halftimePanels: true, holdingPanels: ["poster", "prizes"] })).toEqual(["standings", "poster:0", "standings", "poster:1", "standings", "poster:2", "standings", "prizes"]);
   });
 
   test("halftime: off shows the standings only; on, they take turns with the panels that still make sense (H-17 halftime)", () => {

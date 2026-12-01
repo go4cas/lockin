@@ -430,6 +430,7 @@ Done when:
 - The venue chooses which panels it shows: countdown to the planned start, registered teams, how to join, how to add Lock-In to the phone's home screen (an animated guide, P-10), a brand animation, prizes, and the hall of fame (H-21). All are on by default; panels with nothing to show (no prizes, no start time, no night at Quiz End yet) are skipped.
 - The panel set is open to more panels later without a new setting screen design.
 - A night opened less than the set minutes before its start goes straight to the holding page.
+- The venue can upload up to three posters (Cas, 2026-12-01) and set their order (drag and drop, or move up and down). Each poster takes its own turn of the poster panel; with none, the panel shows the Lock-In mark.
 - With a venue setting on (off by default; Cas, 2026-12-01), the panels that still make sense (home screen, poster, prizes, hall of fame) also take turns with the standings at halftime, the standings showing between each panel.
 
 #### H-15 Prizes (MVP · N5, C)
