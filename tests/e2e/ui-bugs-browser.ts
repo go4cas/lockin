@@ -245,7 +245,7 @@ async function main() {
 
     // UI-20
     await brand.click('[role=tab]:has-text("Holding page")');
-    const rows = () => brand.evaluate(() => [...document.querySelectorAll<HTMLElement>(".panel-row")].filter((r) => r.offsetParent !== null).length);
+    const rows = () => brand.evaluate(() => [...document.querySelectorAll<HTMLElement>(".panel-row")].filter((r) => r.offsetParent !== null && r.querySelector('input[id^="panel-"]')).length);
     const before = await rows();
     await brand.click(".panel-row input.switch >> nth=0");
     const after = await rows();
@@ -254,12 +254,14 @@ async function main() {
 
     // UI-23, UI-22: panel seconds and a poster, saved
     await brand.fill("#panel-seconds", "20");
+    await brand.check("#panels-halftime", { force: true });   // H-17 halftime: shown with the panels at halftime
     await brand.setInputFiles("#poster-file", join(import.meta.dir, "pub-picture.jpg"));
     await brand.waitForSelector("img.poster-thumb", { timeout: 5000 });
     await brand.click('.tabs > div:not([hidden]) button[type=submit]');
     await brand.waitForFunction(() => /Saved/.test(document.body.innerText), null, { timeout: 5000 });
-    const saved = await (await fetch(`${PUBLIC}/api/venue`, { headers: { cookie: night.cookie } })).json() as { holding: { panelSeconds: number; poster: string | null } };
+    const saved = await (await fetch(`${PUBLIC}/api/venue`, { headers: { cookie: night.cookie } })).json() as { holding: { panelSeconds: number; poster: string | null; atHalftime: boolean } };
     check(saved.holding.panelSeconds === 20, `UI-23 panel seconds saved: ${saved.holding.panelSeconds}`);
+    check(saved.holding.atHalftime === true, `H-17 halftime: "Also show the panels at halftime" saved: ${saved.holding.atHalftime}`);
     const posterRes = saved.holding.poster ? await fetch(`${PUBLIC}/theme/${saved.holding.poster}`) : null;
     check(!!posterRes && posterRes.ok && /image\/jpeg/.test(posterRes.headers.get("content-type") ?? ""), `UI-22 poster saved and served: ${saved.holding.poster}`);
     await brand.screenshot({ path: join(OUT, "ui-21-22-holding-tab.png"), fullPage: true });
