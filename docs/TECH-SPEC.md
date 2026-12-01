@@ -991,7 +991,7 @@ Each role gets its own view. The display view never contains answers, marks befo
 // src/shared/protocol.ts (contract)
 export interface Common {
   phase: Phase;
-  venue: { name: string; themeVersion: string; teamColours: number; countdown: CountdownStyle };   // teamColours: count of --team-N colours; countdown: the venue's countdown style
+  venue: { name: string; themeVersion: string; logo: string | null; teamColours: number; countdown: CountdownStyle };   // teamColours: count of --team-N colours; countdown: the venue's countdown style; logo: "/theme/assets/<file>" or null (the phone's join and lobby screens show it, UI-69)
   night: NightInfo | null;                                              // null when idle
   flash: Flash | null;                                                  // short-lived event line (10.4)
 }

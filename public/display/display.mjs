@@ -1019,7 +1019,10 @@ function createDisplay(root, now) {
   const deadlock = () => page.screen.indexOf("dl-") === 0;
   const bare = () => page.screen === "idle" || page.screen === "pairing" || page.screen === "connecting";
 
-  const app = html`<div class="${() => "display-screen" + (deadlock() ? " deadlock" : "") + (bare() ? " bare" : "")}">
+  /** Before the quiz the screen is about the venue: a taller header with a big logo (UI-69). */
+  const welcome = () => !!BRAND.logo && (page.screen === "lobby" || page.screen === "holding");
+
+  const app = html`<div class="${() => "display-screen" + (deadlock() ? " deadlock" : "") + (bare() ? " bare" : "") + (welcome() ? " welcome" : "")}">
     <div class="${() => "display-safe" + (page.status === "offline" ? " stale" : "")}">
       ${() => (deadlock() ? html`<div class="display-head">${() => html`<div class="dl-strip">${deadlockStrip()}</div>`}</div>` : head())}
       ${() => (SCREENS[page.screen] || idleScreen)()}

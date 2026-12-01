@@ -28,6 +28,9 @@
 // 8b. tests/e2e/demos-browser.ts: Quizzes, "Add demo quizzes": the dialog, both demos Ready, the
 //    Full tour dated today with its picture and clips in the builder, Open a night picks it.
 // 8c. tests/e2e/sample-themes-browser.ts: Venue settings, Themes, "Add sample themes": both pubs
+// 8d. tests/e2e/venue-logo-browser.ts: the venue logo is big on the lobby and holding page
+//     (square and wide logos, 1920 and 1280 wide) without pushing anything off the screen,
+//     and modest on question screens (UI-69).
 //    added with their logos, using one restyles the console and dresses the display.
 // 9. tests/display/stress.cjs on the fixture server: 400 random phase changes per seed.
 // Each fails on page errors, console errors, failed requests or a stuck screen. Screenshots
@@ -65,6 +68,7 @@ results.push(["quiz dates", await step("quiz dates", ["bun", "tests/e2e/quiz-dat
 results.push(["AI help", await step("AI help", ["bun", "tests/e2e/ai-browser.ts", join(OUT, "ai")])]);
 results.push(["demo quizzes", await step("demo quizzes", ["bun", "tests/e2e/demos-browser.ts", join(OUT, "demos")])]);
 results.push(["sample themes", await step("sample themes", ["bun", "tests/e2e/sample-themes-browser.ts", join(OUT, "sample-themes")])]);
+results.push(["venue logo", await step("venue logo", ["bun", "tests/e2e/venue-logo-browser.ts", join(OUT, "venue-logo")])]);
 
 const port = 18500 + Math.floor(Math.random() * 1000);
 const fixtures = await startFixtureServer(port, () => {});

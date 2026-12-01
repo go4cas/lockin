@@ -74,6 +74,10 @@ input[type="date"].input, input[type="time"].input { -webkit-appearance: none; a
 
 .brand { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
 .brand .title { font-size: 30px; }
+/* The venue logo (UI-69): the join screen's first thing, and on top of the lobby. */
+.venue-logo { display: block; height: 96px; width: auto; max-width: 75%; object-fit: contain; object-position: left center; }
+.join-logo { margin-top: 12px; }
+.lobby-logo { margin: 4px auto 16px; object-position: center; }
 
 /* Answer options: Smoke rows; selected = venue tint, 2 px venue ring, filled disc */
 .opts { display: flex; flex-direction: column; gap: var(--ph-tap-gap); }

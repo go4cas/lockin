@@ -44,7 +44,14 @@ body.display-body { background: var(--ink); overflow: hidden; cursor: none; }
   font-size: var(--display-text-xs); white-space: nowrap;
 }
 .head-venue { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
-.head-venue .venue-logo { height: 5vh; width: auto; max-width: 20vw; object-fit: contain; margin-right: 1.8vh; }
+.head-venue .venue-logo { height: 6.2vh; width: auto; max-width: 24vw; object-fit: contain; margin-right: 2vh; }
+/* Lobby and holding page with a venue logo: the header grows and the logo is the hero (UI-69). */
+.display-screen.welcome { --display-header-h: 14vh; }
+.welcome .head-venue .venue-logo { height: 11vh; max-width: 36vw; margin-right: 2.6vh; }
+.welcome .head-name { font-size: var(--display-text-s); }
+/* The taller header leaves the panels 6vh less: the install panel steps down a size to fit. */
+.welcome .install .panel-title { font-size: var(--display-text-m); }
+.welcome .phone-mock { height: 48vh; }
 .head-lockup { font-size: 3.8vh; margin-right: 1.8vh; display: flex; }
 .head-name { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; max-width: 48vw; }
 .head-strip { margin-left: 3.7vh; color: var(--ash); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }

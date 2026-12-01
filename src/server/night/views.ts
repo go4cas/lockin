@@ -17,7 +17,7 @@ import { assetUrl } from "../branding/derive.ts";
 
 function common(e: Engine): Omit<Common, "flash"> {
   const v = e.venue();
-  return { phase: e.m ? e.state.phase : "idle", venue: { name: v.name, themeVersion: v.themeVersion, teamColours: TEAM_COLOURS, countdown: v.countdown }, night: nightInfo(e) };
+  return { phase: e.m ? e.state.phase : "idle", venue: { name: v.name, themeVersion: v.themeVersion, logo: v.logo, teamColours: TEAM_COLOURS, countdown: v.countdown }, night: nightInfo(e) };
 }
 
 function roundInfo(e: Engine, r: number): RoundInfo {

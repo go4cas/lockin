@@ -40,6 +40,8 @@ const night = () => v().night;
 /** The Lock-In mark at `w` px. */
 /** The venue's name, or "" when the server fell back to the default (the lockup shows instead). */
 const venueName = () => { const n = v().venue.name; return n && n !== "Lock-In" ? n : ""; };
+/** The venue logo ("/theme/assets/<file>"), or "" (UI-69: shown on the join and lobby screens). */
+const venueLogo = () => { const l = v().venue.logo; return typeof l === "string" && /^\/theme\/assets\/[A-Za-z0-9._-]+$/.test(l) ? l : ""; };
 const mark = (/** @type {number} */ w) => html`<span class="ph-mark" style="${"font-size:" + w + "px"}">${markSvg(html)}</span>`;
 
 const tick = () => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -152,7 +154,8 @@ const jokerCard = () => html`<div class="contents">
 const joinScreen = () => html`
   <div class="ph">
     <main class="ph-body">
-      <div class="brand"><span hidden="${() => !venueName()}">${mark(40)}</span><div><div class="eyebrow">${() => (venueName() ? "Quiz night at" : "Quiz night")}</div>
+      ${() => (venueLogo() ? html`<img class="venue-logo join-logo" alt="" src="${venueLogo()}">` : "")}
+      <div class="brand"><span hidden="${() => !venueName() || !!venueLogo()}">${mark(40)}</span><div><div class="eyebrow">${() => (venueName() ? "Quiz night at" : "Quiz night")}</div>
         <h1 class="title" hidden="${() => !venueName()}">${venueName}</h1><h1 class="title brand-lockup" hidden="${() => !!venueName()}">${lockup(html)}</h1></div></div>
       ${voice(() => v().lines.lobby)}
       <section class="card returning" hidden="${() => !ui.regular}">
@@ -268,6 +271,7 @@ const lobbyScreen = () => html`
   <div class="ph">
     ${top()}
     <main class="ph-body">
+      ${() => (venueLogo() ? html`<img class="venue-logo lobby-logo" alt="" src="${venueLogo()}">` : "")}
       ${() => {
         const start = night()?.plannedStart ?? null;
         const teams = night()?.teamCount ?? 0;
