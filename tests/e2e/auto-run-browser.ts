@@ -3,7 +3,7 @@
 //
 //   bun tests/e2e/auto-run-browser.ts [outDir]
 //
-// Venue settings > Quiz defaults and a quiz's Settings tab show the "Running the night" card and
+// Venue settings > Quiz defaults and a quiz's Settings tab show the auto-run fields (Answers card, and the sudden-death timer under Ties) and
 // save both settings. On Run night the timer starts when a question shows, the console counts
 // down to the next question after a lock with a Hold button, and the night menu's "Auto-run
 // tonight" switches it off.
@@ -83,7 +83,7 @@ async function main() {
     await host.click('[aria-label="Start the timer"] >> text=When the question shows');
     await host.click('[aria-label="Next question"] >> text=By itself after a lock');
     await host.waitForSelector("#set-autonext", { state: "visible", timeout: 5000 });
-    await host.locator("text=Running the night").scrollIntoViewIfNeeded();
+    await host.locator("#set-autonext").scrollIntoViewIfNeeded();
     await host.screenshot({ path: join(OUT, "02-quiz-settings-running-the-night.png") });
     let saved: any = null;
     for (let i = 0; i < 30 && !(saved?.quiz?.settings?.autoNextSeconds > 0); i++) { await Bun.sleep(300); saved = await api(`/api/quizzes/${plain.id}`); }

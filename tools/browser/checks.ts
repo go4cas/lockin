@@ -19,7 +19,7 @@
 //    answer sheets, tick and type in its answers while marking.
 // 6a. tests/e2e/approval-browser.ts: host approval (H-37): the Venue settings switch, a phone that
 //    waits (and still waits after a reload), Let in, Turn away, and a team still waiting at Quiz Start.
-// 6b. tests/e2e/auto-run-browser.ts: auto-run (2026-12-01): the "Running the night" card in Quiz
+// 6b. tests/e2e/auto-run-browser.ts: auto-run (2026-12-01): the auto-run fields in Quiz
 //    defaults and a quiz's Settings, the timer starting by itself, the next-question countdown
 //    with Hold, and the night menu's "Auto-run tonight".
 // 7. tests/e2e/console-controls-browser.ts: the Run night "display connected" pill, the

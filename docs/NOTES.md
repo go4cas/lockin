@@ -1062,7 +1062,7 @@ optional setting that automates them.
   venue default and the per-quiz override come for free and follow the existing rule: a new quiz
   copies the defaults, an existing quiz keeps its own. A separate venue-level switch read at run
   time was not used: it would make two places decide one night, and the night already snapshots
-  its quiz. Both screens group them in a "Running the night" card.
+  its quiz. Both screens put them in the Answers card (the sudden-death timer under Ties and closest numbers), keeping Quiz Settings to four cards in two rows (UI-42).
 - **Behaviour.** See TECH-SPEC 7.5a. Timer: starts when a question shows (per-round: when the
   last one shows), never on a clip question. Next: per-question mode only, N seconds after any
   lock, never past the round's last question. The first question of a round, Finish the round,
@@ -1075,7 +1075,7 @@ optional setting that automates them.
 - **Added the same day (Cas: "yes, but as a config option").** `suddenDeathAutoTimer` (sd.ask
   starts the timer, not for a clip) and `lockWhenAllAnswered` (locks on the last phone answer;
   per-round once the last question is shown; never while a paper team plays; no grace period).
-  Both quiz settings, off by default, in the same "Running the night" card; the tonight switch
+  Both quiz settings, off by default, Lock early in Answers, the sudden-death timer under Ties; the tonight switch
   covers them too.
 - **Tests.** `tests/night/auto-run.test.ts` (fake time): defaults and checks, off = as before,
   pause/resume with auto-start, clip waits, per-round, auto-next to the round's end, hold, the

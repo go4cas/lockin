@@ -471,9 +471,6 @@ export function mountBuilder(root, quizId) {
         <div class="ctl"><div class="unit"><input id="set-timer" class="input short" type="number" min="10" max="300" step="5" value="${() => d().settings.timerSeconds}"
           @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) d().settings.timerSeconds = n; }}"><span>seconds</span></div>
         <p class="hint">10 to 300. A question can set its own.</p></div></div>
-    </section>
-    <section class="card form-card cols">
-      <h2>Running the night</h2>
       <div class="field"><span class="l">Start the timer</span>
         <div class="ctl">${seg("Start the timer", [["false", "When I press Start"], ["true", "When the question shows"]], () => d().settings.autoStartTimer === true, (v) => { d().settings.autoStartTimer = v === "true"; })}
         <p class="hint">${() => (d().settings.lockMode === "round"
@@ -492,9 +489,6 @@ export function mountBuilder(root, quizId) {
         <p class="hint">${() => (d().settings.lockMode === "round"
           ? "Once the last question is shown and every phone has answered them all, the round locks."
           : "The question locks the moment the last phone answers.")} Not while a paper team is playing.</p></div></div>
-      <div class="field"><span class="l">Sudden-death timer</span>
-        <div class="ctl">${seg("Sudden-death timer", [["false", "When I press Start"], ["true", "When the question is asked"]], () => d().settings.suddenDeathAutoTimer === true, (v) => { d().settings.suddenDeathAutoTimer = v === "true"; })}
-        <p class="hint">A question with a sound or video clip waits for you.</p></div></div>
     </section>
     <section class="card form-card cols">
       <h2>Rounds and teams</h2>
@@ -524,6 +518,9 @@ export function mountBuilder(root, quizId) {
         <div class="ctl"><div class="unit"><input id="set-sdmax" class="input short" type="number" min="1" max="10" value="${() => d().settings.suddenDeathMax}"
           @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) d().settings.suddenDeathMax = n; }}"><span>per place, at most</span></div>
         <p class="hint">1 to 10. After that the place is shared.</p></div></div>
+      <div class="field"><span class="l">Sudden-death timer</span>
+        <div class="ctl">${seg("Sudden-death timer", [["false", "When I press Start"], ["true", "When the question is asked"]], () => d().settings.suddenDeathAutoTimer === true, (v) => { d().settings.suddenDeathAutoTimer = v === "true"; })}
+        <p class="hint">A question with a sound or video clip waits for you.</p></div></div>
     </section>
   </div>`;
 
