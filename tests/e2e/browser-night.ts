@@ -183,7 +183,7 @@ async function main() {
             await waitFor<HostView>(night.host, (v) => v.teams.every((t) => t.connected), "phones back", 15_000);
             for (const p of phones) {
               const held = await p.page.textContent(".sent").catch(() => "");
-              if (!/Sent|quizmaster has/i.test(held ?? "")) problems.push(`${p.name}: after the restart the phone does not show its sent answer (${held})`);
+              if (!/Sent|answer is in/i.test(held ?? "")) problems.push(`${p.name}: after the restart the phone does not show its sent answer (${held})`);
             }
             console.log(`[browser ${LOCK_MODE}] every page back ${Date.now() - t0} ms after kill -9`);
             restarting = false;

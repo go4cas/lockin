@@ -42,6 +42,7 @@
 // UI-60: options that wrap in a settings card each fill their line, with the card's padding round them.
 // UI-61: the team cap is called "Team limit".
 // UI-62: a sudden-death question can have a picture (builder; display and phones show it).
+// UI-67: an untitled round takes the category name of questions imported from Open Trivia DB.
 // UI-65: Run night shows the credit footer, under the console when a night is open.
 // UI-64: the outline column grows with the page gutter, so wide screens keep the round titles.
 // UI-63: in-page "#" links (the builder outline, back links) never ask "Leave without saving?".
@@ -462,6 +463,38 @@ async function main() {
     await rnd.waitForTimeout(200);
     const leaveAsked = await rnd.evaluate(() => !!document.querySelector("dialog.leave-dlg[open]"));
     check(!leaveAsked, `UI-63 outline click with an unsaved change asks "Leave without saving?": ${leaveAsked}`);
+    // UI-67: questions imported from one Open Trivia DB category name an untitled round (Open Trivia DB mocked)
+    await rnd.route("https://opentdb.com/**", (route) => {
+      const u = new URL(route.request().url());
+      const enc = (x: string) => encodeURIComponent(x);
+      const q = (text: string, a: string) => ({ type: "multiple", difficulty: "easy", category: enc("Geography"), question: enc(text), correct_answer: enc(a), incorrect_answers: ["Oslo", "Rome", "Lima"].map(enc) });
+      const body = u.pathname.endsWith("api_category.php") ? { trivia_categories: [{ id: 22, name: "Geography" }, { id: 15, name: "Entertainment: Video Games" }] }
+        : u.pathname.endsWith("api_token.php") ? { response_code: 0, token: "test-token" }
+        : { response_code: 0, results: [q("What is the capital of Kenya?", "Nairobi"), q("What is the capital of Peru?", "Bogota")] };
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+    });
+    await rnd.click('[role=tab]:has-text("Rounds")');
+    await rnd.click(".b-side >> text=+ Add round");
+    await rnd.waitForFunction(() => (document.getElementById("round-title") as HTMLInputElement | null)?.value === "", null, { timeout: 5000 });
+    await rnd.click('.b-pane button:has-text("Import from Open Trivia DB")');
+    await rnd.waitForFunction(() => document.querySelectorAll("#imp-cat option").length > 1, null, { timeout: 5000 });
+    await rnd.selectOption("#imp-cat", "22");
+    await rnd.fill("#imp-n", "2");
+    await rnd.click('section[aria-label="Import from Open Trivia DB"] button:has-text("Fetch questions")');
+    await rnd.waitForSelector('section[aria-label="Import from Open Trivia DB"] .imp-review:not([hidden])', { timeout: 20000 });
+    await rnd.click('section[aria-label="Import from Open Trivia DB"] button:has-text("Tick all")');
+    await rnd.waitForSelector('section[aria-label="Import from Open Trivia DB"] .imp-actions button.primary:not([disabled])', { timeout: 5000 }).catch(async (e) => {
+      await rnd.screenshot({ path: join(OUT, "ui-67-import.png"), fullPage: true });
+      throw new Error(`UI-67 import: ${await rnd.evaluate(() => [...document.querySelectorAll(".imp .form-error, .imp .imp-note")].map((x) => x.textContent).join(" | "))} (${String(e).slice(0, 80)})`);
+    });
+    await rnd.click('section[aria-label="Import from Open Trivia DB"] .imp-actions button.primary');
+    const named = await rnd.waitForFunction(() => (document.getElementById("round-title") as HTMLInputElement | null)?.value === "Geography", null, { timeout: 5000 }).then(() => true, () => false);
+    const navTitle = await rnd.evaluate(() => [...document.querySelectorAll(".b-side .b-round .b-t")].map((t) => t.textContent?.trim()).pop());
+    check(named && navTitle === "Geography", `UI-67 import from one category into an untitled round names it: title "${await rnd.inputValue("#round-title")}", nav "${navTitle}"`);
+    await rnd.click('.b-pane button:has-text("Delete round")');   // leave the quiz ready for UI-34
+    await rnd.click("dialog.dlg[open] button.danger");
+    await rnd.waitForFunction(() => document.querySelectorAll(".b-side .b-round").length === 2, null, { timeout: 5000 });
+    await rnd.waitForSelector('.pill:has-text("Saved")', { timeout: 5000 });
     // UI-62: a sudden-death question can have a picture
     await rnd.click('[role=tab]:has-text("Sudden death")');
     await rnd.click('text=+ Add sudden-death question');

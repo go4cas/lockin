@@ -442,7 +442,7 @@ function previewPhone() {
     <div class="pv-ph-opt"><b>A</b>Jupiter</div>
     <div class="pv-ph-opt on"><b>B</b>Saturn</div>
     <div class="pv-ph-opt"><b>C</b>Uranus</div>
-    <div class="pv-ph-got"><i></i>The quizmaster has Saturn</div>
+    <div class="pv-ph-got"><i></i>Your answer is in: Saturn</div>
   </div>`;
 }
 

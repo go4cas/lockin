@@ -30,10 +30,13 @@ const ANSWER_AS = /** @type {const} */ ([["choice", "Pick from the options"], ["
 
 /**
  * `room`: how many more questions the round can take; `add`: puts questions in the round and
- * returns how many went in; `newId`: a fresh question id; `roundName`: for "Added 5 to ...".
- * @param {{ room: () => number, add: (questions: DraftQuestion[]) => number, newId: () => string, roundName: () => string }} ctx
+ * returns how many went in; `newId`: a fresh question id; `roundName`: for "Added 5 to ...";
+ * `nameIfUntitled`: gives a round with no title one (the questions' category, UI-67).
+ * @param {{ room: () => number, add: (questions: DraftQuestion[]) => number, newId: () => string, roundName: () => string, nameIfUntitled: (title: string) => void }} ctx
  */
 export function importPanel(ctx) {
+  /** Each fetched question's category, by its key in the review list. @type {Map<string, string>} */
+  const categoryOf = new Map();
   const st = reactive({
     open: false,
     cats: /** @type {OtdbCategory[]} */ ([]),
@@ -93,7 +96,10 @@ export function importPanel(ctx) {
       const out = [];
       for (const o of res.questions) {
         const q = toDraft(o, st.answerAs, ctx.newId);
-        if (q) out.push({ key: `c${++seq}`, question: q, meta: `${shortCategory(o.category)} · ${o.difficulty}` });
+        if (!q) continue;
+        const key = `c${++seq}`;
+        categoryOf.set(key, shortCategory(o.category));
+        out.push({ key, question: q, meta: `${shortCategory(o.category)} · ${o.difficulty}` });
       }
       const skipped = res.questions.length - out.length;
       const notes = [];
@@ -126,7 +132,12 @@ export function importPanel(ctx) {
   function addKept() {
     const kept = list.kept();
     if (kept.length === 0) return;
+    // All from one category and the round has no title yet: the category names it (UI-67).
+    const cats = new Set(kept.map((c) => categoryOf.get(c.key) ?? ""));
+    const only = cats.size === 1 ? [...cats][0] ?? "" : "";
     const n = ctx.add(kept.map((c) => c.question));
+    if (n > 0 && only) ctx.nameIfUntitled(only);
+    categoryOf.clear();
     list.clear();
     st.note = n === kept.length
       ? `Added ${n} ${n === 1 ? "question" : "questions"} to ${ctx.roundName()}. Each one is a normal question now: open it to edit.`

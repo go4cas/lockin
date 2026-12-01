@@ -553,6 +553,7 @@ export function mountBuilder(root, quizId) {
       add: (/** @type {Question[]} */ qs) => addImported(r, qs),
       newId: () => newId("q-"),
       roundName: () => r.title.trim() || `round ${roundIndex(r.id) + 1}`,
+      nameIfUntitled: (/** @type {string} */ title) => { if (r.title.trim() === "") r.title = title.slice(0, 60); },
     });
     return html`<div class="b-pane">
       <div class="row between">

@@ -439,7 +439,7 @@ const sentStrip = (/** @type {string} */ id) => html`${() => {
   if (err) return html`<div class="sent bad" role="alert"><span>${() => ui.sendError[id] ?? ""}</span></div>`;
   if (held && !held.counted) return html`<div class="sent bad" role="status"><span><b>${() => { const h = L.answerFor(page.view, id); return h ? `"${L.formatValue(h.value, qById(id)?.input)}" did not count.` : ""; }}</b> It reached the quizmaster after the lock.</span></div>`;
   if (held && (q.input.type === "choice" || L.draftMatches(q.input, draft, held))) {
-    return html`<div class="sent" role="status"><i class="got"></i><span>The quizmaster has <b>${() => {
+    return html`<div class="sent" role="status"><i class="got"></i><span>Your answer is in: <b>${() => {
       const h = L.answerFor(page.view, id);
       const qq = qById(id);
       return h && qq ? shortValue(h.value, qq) : "";
@@ -450,7 +450,7 @@ const sentStrip = (/** @type {string} */ id) => html`${() => {
       ? "Not sent. You're offline, so this answer has not reached the quizmaster. Answering opens again as soon as the phone reconnects."
       : "You're offline. Answering is paused until the phone reconnects.")}</span></div>`;
   }
-  if (held) return html`<div class="sent wait" role="status"><span>${() => { const h = L.answerFor(page.view, id); return h ? `Changed, not sent yet. The quizmaster still has "${L.formatValue(h.value, qById(id)?.input)}".` : ""; }}</span></div>`;
+  if (held) return html`<div class="sent wait" role="status"><span>${() => { const h = L.answerFor(page.view, id); return h ? `Changed, not sent yet. Your answer is still "${L.formatValue(h.value, qById(id)?.input)}".` : ""; }}</span></div>`;
   return html`<div class="sent wait" role="status"><span>${() => (q.input.type === "choice" ? "Tap an answer to send it." : (ui.drafts[id] ?? "").trim() ? "Not sent yet. Tap Send." : "Nothing sent yet.")}</span></div>`;
 }}`;
 
