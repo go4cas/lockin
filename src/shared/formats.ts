@@ -210,7 +210,7 @@ export interface VenueFile {
     minutesBefore: number;                     // 0..120, default 30
     panels: HoldingPanel[];                    // shown in this order; default all seven
     panelSeconds: number;                      // 5..60, default 12: how long each panel stays up
-    poster: string | null;                     // "assets/<file>" for the poster panel, JPEG/PNG/WebP <= 5 MB; null = the Lock-In mark
+    posters: string[];                         // up to MAX_POSTERS "assets/<file>" pictures (JPEG/PNG/WebP <= 5 MB), each its own turn of the poster panel, in this order; [] = the Lock-In mark. Old files' single `poster` is read as a list of one
     atHalftime: boolean;                       // H-17 halftime (Cas 2026-12-01): the panels also take turns with the standings at halftime; default false
   };
   afterWinner: {                               // Quiz End: winner screen, then final standings (T-12)
@@ -278,6 +278,9 @@ export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
 /** The pause before the next question shows by itself (autoNextSeconds), when it is on. */
 export const AUTO_NEXT_LIMITS = { min: 3, max: 60, default: 5 } as const;
 
+/** How many posters a venue can have (Cas 2026-12-01); a full media library is after 1.0. */
+export const MAX_POSTERS = 3;
+
 export const HOLDING_PANELS: readonly HoldingPanel[] = ["countdown", "teams", "join", "install", "poster", "prizes", "fame"];
 
 export function defaultTheme(): ThemeFile {
@@ -302,7 +305,7 @@ export function defaultAiSettings(): AiSettings {
 }
 
 export function defaultVenue(): VenueFile {
-  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null, atHalftime: false }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true, ai: defaultAiSettings() };
+  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, posters: [], atHalftime: false }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true, ai: defaultAiSettings() };
 }
 
 // ---------------------------------------------------------------------------
@@ -857,8 +860,20 @@ export function validateVenue(json: unknown): Validated<VenueFile> {
         if (isInt(h.panelSeconds) && h.panelSeconds >= 5 && h.panelSeconds <= 60) v.holding.panelSeconds = h.panelSeconds;
         else add("holding.panelSeconds", "Each holding page panel must show for 5 to 60 seconds.");
       }
-      if (h.poster !== undefined && h.poster !== null) {
-        if (assetPath(h.poster, ["jpg", "jpeg", "png", "webp"])) v.holding.poster = h.poster as string;
+      if (h.posters !== undefined) {
+        if (!Array.isArray(h.posters)) add("holding.posters", "The posters must be a list.");
+        else if (h.posters.length > MAX_POSTERS) add("holding.posters", `A venue can have up to ${MAX_POSTERS} posters.`);
+        else {
+          const posters: string[] = [];
+          h.posters.forEach((p, i) => {
+            if (!assetPath(p, ["jpg", "jpeg", "png", "webp"])) add(`holding.posters.${i}`, "A poster must be a JPEG, PNG or WebP picture in the theme's assets folder.");
+            else if (!posters.includes(p as string)) posters.push(p as string);
+          });
+          v.holding.posters = posters;
+        }
+      } else if (h.poster !== undefined && h.poster !== null) {
+        // Venue files from before multiple posters had one `poster` (UI-22); it becomes a list of one.
+        if (assetPath(h.poster, ["jpg", "jpeg", "png", "webp"])) v.holding.posters = [h.poster as string];
         else add("holding.poster", "The poster must be a JPEG, PNG or WebP picture in the theme's assets folder.");
       }
       if (h.atHalftime !== undefined) {

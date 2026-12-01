@@ -260,11 +260,11 @@ async function main() {
     await brand.waitForSelector("img.poster-thumb", { timeout: 5000 });
     await brand.click('.tabs > div:not([hidden]) button[type=submit]');
     await brand.waitForFunction(() => /Saved/.test(document.body.innerText), null, { timeout: 5000 });
-    const saved = await (await fetch(`${PUBLIC}/api/venue`, { headers: { cookie: night.cookie } })).json() as { holding: { panelSeconds: number; poster: string | null; atHalftime: boolean } };
+    const saved = await (await fetch(`${PUBLIC}/api/venue`, { headers: { cookie: night.cookie } })).json() as { holding: { panelSeconds: number; posters: string[]; atHalftime: boolean } };
     check(saved.holding.panelSeconds === 20, `UI-23 panel seconds saved: ${saved.holding.panelSeconds}`);
     check(saved.holding.atHalftime === true, `H-17 halftime: "Also show the panels at halftime" saved: ${saved.holding.atHalftime}`);
-    const posterRes = saved.holding.poster ? await fetch(`${PUBLIC}/theme/${saved.holding.poster}`) : null;
-    check(!!posterRes && posterRes.ok && /image\/jpeg/.test(posterRes.headers.get("content-type") ?? ""), `UI-22 poster saved and served: ${saved.holding.poster}`);
+    const posterRes = saved.holding.posters[0] ? await fetch(`${PUBLIC}/theme/${saved.holding.posters[0]}`) : null;
+    check(!!posterRes && posterRes.ok && /image\/jpeg/.test(posterRes.headers.get("content-type") ?? ""), `UI-22 poster saved and served: ${saved.holding.posters.join(", ")}`);
     await brand.screenshot({ path: join(OUT, "ui-21-22-holding-tab.png"), fullPage: true });
 
     // UI-25, UI-26

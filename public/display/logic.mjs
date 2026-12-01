@@ -96,9 +96,25 @@ export function holdingPanels(night, teamCount) {
     if (p === "prizes" && night.prizes.length === 0) continue;
     if (p === "fame" && !night.fame) continue;   // H-21: until a night has reached Quiz End
     if (["countdown", "teams", "join", "install", "poster", "prizes", "fame"].indexOf(p) < 0) continue;  // unknown panels are ignored (5.4)
+    if (p === "poster" && night.posters && night.posters.length > 1) {
+      // Several posters: each takes its own turn, "poster:0", "poster:1", ... in the venue's order.
+      for (let i = 0; i < night.posters.length; i++) if (out.indexOf("poster:" + i) < 0) out.push("poster:" + i);
+      continue;
+    }
     if (out.indexOf(p) < 0) out.push(p);
   }
   return out;
+}
+
+/**
+ * Which poster a panel name shows: "poster" is the first (or the Lock-In mark with none), "poster:2" the third.
+ * @param {string} name
+ * @returns {number} -1 when it is not a poster panel
+ */
+export function posterIndex(name) {
+  if (name === "poster") return 0;
+  const m = /^poster:(\d)$/.exec(name);
+  return m ? Number(m[1]) : -1;
 }
 
 /** Holding panels that still make sense at halftime: joining is closed and the start has passed (H-17 halftime). */
@@ -115,7 +131,7 @@ export function halftimeRotation(night) {
   if (!night.halftimePanels) return ["standings"];
   const out = [];
   for (const p of holdingPanels(night, 0)) {
-    if (HALFTIME_OK.indexOf(p) >= 0) out.push("standings", p);
+    if (HALFTIME_OK.indexOf(p.split(":")[0] || "") >= 0) out.push("standings", p);
   }
   return out.length ? out : ["standings"];
 }

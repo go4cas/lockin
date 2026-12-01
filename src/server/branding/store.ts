@@ -109,10 +109,11 @@ export class BrandingStore {
         problems.push({ path: `prizes.${i}.image`, message: `The picture for place ${p.place} has not been uploaded, or it was removed. Upload it again.` });
       }
     });
-    const poster = v.value.holding.poster;
-    if (poster && !this.assetPath(poster.slice("assets/".length))) {
-      problems.push({ path: "holding.poster", message: "That poster has not been uploaded, or it was removed. Upload it again." });
-    }
+    v.value.holding.posters.forEach((poster, i) => {
+      if (!this.assetPath(poster.slice("assets/".length))) {
+        problems.push({ path: `holding.posters.${i}`, message: `Poster ${i + 1} has not been uploaded, or it was removed. Upload it again.` });
+      }
+    });
     if (problems.length > 0) return { ok: false, problems };
     v.value.prizes.sort((a, b) => a.place - b.place);
     writeJsonAtomic(this.venuePath, v.value);

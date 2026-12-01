@@ -43,7 +43,7 @@ const PANELS = [
   { id: "teams", label: "Teams that have joined" },
   { id: "join", label: "How to join" },
   { id: "install", label: "Put the quiz on your home screen" },
-  { id: "poster", label: "Poster (your picture, or the Lock-In mark when there is none)" },
+  { id: "poster", label: "Posters (each of yours takes a turn, or the Lock-In mark when there are none)" },
   { id: "prizes", label: "Prizes" },
   { id: "fame", label: "Hall of fame (shows once a night has reached Quiz End)" },
 ];
@@ -122,8 +122,8 @@ const venue = reactive({
   panelSeconds: "12",
   /** H-17 halftime: the panels also take turns with the standings at halftime */
   atHalftime: false,
-  /** @type {string | null} "assets/<file>" */
-  poster: null,
+  /** @type {string[]} "assets/<file>", up to MAX_POSTERS, each its own poster panel turn */
+  posters: [],
   /** every panel, in order, with on/off */
   panels: PANELS.map((p) => ({ id: p.id, on: true })),
   /** @type {{ key: number, place: string, text: string, image: string | null }[]} */
@@ -187,7 +187,7 @@ function themeFromDraft() {
 function draftFromVenue(v) {
   venue.minutesBefore = String(v.holding.minutesBefore);
   venue.panelSeconds = String(v.holding.panelSeconds);
-  venue.poster = v.holding.poster;
+  venue.posters = [...v.holding.posters];
   venue.atHalftime = v.holding.atHalftime === true;
   const on = v.holding.panels;
   venue.panels = [
@@ -236,7 +236,7 @@ function venueFromDraft() {
       minutesBefore: venue.minutesBefore.trim() === "" || !Number.isFinite(minutes) ? venue.minutesBefore : minutes,
       panels: venue.panels.filter((p) => p.on).map((p) => p.id),
       panelSeconds: venue.panelSeconds.trim() === "" || !Number.isFinite(every) ? venue.panelSeconds : every,
-      poster: venue.poster,
+      posters: venue.posters,
       atHalftime: venue.atHalftime,
     },
     afterWinner: {
@@ -602,6 +602,32 @@ function movePanel(i, by) {
   venue.panels = list;
 }
 
+/** How many posters a venue can have (mirrors MAX_POSTERS in src/shared/formats.ts; Cas, 2026-12-01). */
+export const MAX_POSTERS = 3;
+
+/** The poster row being dragged (Cas: set the order by drag and drop), or -1. */
+let posterDrag = -1;
+
+/** Moves poster `from` to place `to` (drag and drop). @param {number} from @param {number} to */
+function dropPoster(from, to) {
+  if (from < 0 || from === to || from >= venue.posters.length || to < 0 || to >= venue.posters.length) return;
+  const list = [...venue.posters];
+  const [p] = list.splice(from, 1);
+  list.splice(to, 0, /** @type {string} */ (p));
+  venue.posters = list;
+}
+
+/** Moves poster i up (-1) or down (+1), the keyboard way to set the order. @param {number} i @param {number} by */
+function movePoster(i, by) {
+  const list = [...venue.posters];
+  const j = i + by;
+  if (j < 0 || j >= list.length) return;
+  const a = /** @type {string} */ (list[i]);
+  list[i] = /** @type {string} */ (list[j]);
+  list[j] = a;
+  venue.posters = list;
+}
+
 /** @param {number} i */
 function togglePanel(i) {
   venue.panels = venue.panels.map((p, k) => (k === i ? { id: p.id, on: !p.on } : { id: p.id, on: p.on }));
@@ -643,15 +669,32 @@ function holdingTab() {
       <p class="hint" style="margin-top:6px">The standings take turns with your panels: standings, a panel, standings, the next panel, each for the time set above. Only the panels that still make sense once the quiz has started are used (home screen, poster, prizes, hall of fame); countdown, teams and how to join are skipped. Off, halftime shows the standings only.</p>
     </div>
     <div class="card">
-      <h2>Poster</h2>
+      <h2>Posters</h2>
+      ${() => venue.posters.map((file, i) => html`
+        <div class="row poster-row is-draggable" draggable="true"
+          @dragstart="${(/** @type {Event} */ e) => { posterDrag = i; const dt = /** @type {DragEvent} */ (e).dataTransfer; if (dt) { dt.effectAllowed = "move"; dt.setData("text/plain", String(i)); } }}"
+          @dragover="${(/** @type {Event} */ e) => { if (posterDrag >= 0) { e.preventDefault(); /** @type {HTMLElement} */ (e.currentTarget).classList.add("drop-here"); } }}"
+          @dragleave="${(/** @type {Event} */ e) => { /** @type {HTMLElement} */ (e.currentTarget).classList.remove("drop-here"); }}"
+          @drop="${(/** @type {Event} */ e) => { e.preventDefault(); /** @type {HTMLElement} */ (e.currentTarget).classList.remove("drop-here"); dropPoster(posterDrag, i); posterDrag = -1; }}"
+          @dragend="${() => { posterDrag = -1; }}">
+          <span class="grip" aria-hidden="true" title="Drag to reorder">⠿</span>
+          <img class="poster-thumb" src="${assetUrl(file)}" alt="${"Poster " + (i + 1)}" draggable="false">
+          <span class="poster-name">Poster ${i + 1}</span>
+          <button type="button" class="btn ghost small" aria-label="${"Move poster " + (i + 1) + " up"}" disabled="${i === 0}" @click="${() => movePoster(i, -1)}">↑</button>
+          <button type="button" class="btn ghost small" aria-label="${"Move poster " + (i + 1) + " down"}" disabled="${i === venue.posters.length - 1}" @click="${() => movePoster(i, 1)}">↓</button>
+          <label class="btn ghost small file-btn">${() => (ui.uploading === "poster-" + i ? html`${spinner()}Uploading` : "Change")}
+            <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="${"Change poster " + (i + 1)}" @change="${async (/** @type {Event} */ e) => { const f = await upload(e, "poster", "poster-" + i); if (f) venue.posters = venue.posters.map((p, k) => (k === i ? f : p)); }}">
+          </label>
+          <button type="button" class="btn ghost small" aria-label="${"Remove poster " + (i + 1)}" @click="${() => { venue.posters = venue.posters.filter((_, k) => k !== i); }}">Remove</button>
+        </div>`.key(file + ":" + i))}
       <div class="row poster-row">
-        ${() => (venue.poster ? html`<img class="poster-thumb" src="${assetUrl(venue.poster)}" alt="Your poster">` : html`<span class="poster-thumb none">No poster</span>`)}
-        <label class="btn small file-btn">${() => (ui.uploading === "poster" ? html`${spinner()}Uploading` : venue.poster ? "Change poster" : "Upload a poster")}
-          <input type="file" id="poster-file" accept="image/jpeg,image/png,image/webp" @change="${async (/** @type {Event} */ e) => { const f = await upload(e, "poster"); if (f) venue.poster = f; }}">
+        ${() => (venue.posters.length === 0 ? html`<span class="poster-thumb none">No poster</span>` : "")}
+        <label class="btn small file-btn" hidden="${() => venue.posters.length >= MAX_POSTERS}">${() => (ui.uploading === "poster" ? html`${spinner()}Uploading` : venue.posters.length ? "Add another poster" : "Upload a poster")}
+          <input type="file" id="poster-file" accept="image/jpeg,image/png,image/webp" @change="${async (/** @type {Event} */ e) => { const f = await upload(e, "poster"); if (f && venue.posters.length < MAX_POSTERS) venue.posters = [...venue.posters, f]; }}">
         </label>
-        <button type="button" class="btn ghost small" hidden="${() => !venue.poster}" @click="${() => { venue.poster = null; }}">Remove</button>
+        <span class="hint">${() => venue.posters.length + " of " + MAX_POSTERS}</span>
       </div>
-      <p class="hint" style="margin-top:6px">Shown in the Poster panel, for example a "Live music on Thursday" poster. Without one, the panel shows the Lock-In mark and a tagline. JPEG, PNG or WebP, up to 5 MB.</p>
+      <p class="hint" style="margin-top:6px">Up to ${MAX_POSTERS}, for example a "Live music on Thursday" poster. Drag a poster (or use the arrows) to set the order. Each poster gets its own turn in the Poster panel, in this order, on the holding page and (when it is on) at halftime. Without any, the panel shows the Lock-In mark and a tagline. JPEG, PNG or WebP, up to 5 MB each.</p>
     </div>
     <div class="card">
       <h2>After the winner</h2>

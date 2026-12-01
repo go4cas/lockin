@@ -73,6 +73,7 @@ results.push(["AI help", await step("AI help", ["bun", "tests/e2e/ai-browser.ts"
 results.push(["demo quizzes", await step("demo quizzes", ["bun", "tests/e2e/demos-browser.ts", join(OUT, "demos")])]);
 results.push(["sample themes", await step("sample themes", ["bun", "tests/e2e/sample-themes-browser.ts", join(OUT, "sample-themes")])]);
 results.push(["venue logo", await step("venue logo", ["bun", "tests/e2e/venue-logo-browser.ts", join(OUT, "venue-logo")])]);
+results.push(["posters", await step("posters", ["bun", "tests/e2e/posters-browser.ts", join(OUT, "posters")])]);
 
 const port = 18500 + Math.floor(Math.random() * 1000);
 const fixtures = await startFixtureServer(port, () => {});
