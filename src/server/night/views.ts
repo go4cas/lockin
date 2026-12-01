@@ -446,7 +446,11 @@ export function hostView(e: Engine): HostView {
   const regular = s.phase === "ended" ? null : e.regularSwitch();
   const auto = autoRunOf(e.quiz, s);
   const autoView = anyAuto(auto) && s.phase !== "ended"
-    ? { auto: { ...auto, nextAt: s.phase === "asking" ? s.nextAt ?? null : null } } : {};
+    ? { auto: {
+      ...auto, nextAt: s.phase === "asking" ? s.nextAt ?? null : null,
+      startAt: s.phase === "lobby" ? s.autoStartAt ?? null : null,
+      startSkipped: s.phase === "lobby" && s.autoStartSkipped === true,
+    } } : {};
   return {
     ...base,
     flash: flash && flash.key !== "no_answer" ? flash : null,

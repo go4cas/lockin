@@ -23,6 +23,8 @@ export interface AutoRun {
   sdTimer: boolean;
   /** Lock as soon as every phone team has answered. */
   allIn: boolean;
+  /** Quiz Start by itself at the planned start. */
+  start: boolean;
   /** False when the host switched auto-run off for tonight. */
   on: boolean;
 }
@@ -33,13 +35,14 @@ export function autoRunOf(quiz: QuizFile, s: EngineState): AutoRun {
   const next = st.lockMode === "question" && typeof st.autoNextSeconds === "number" ? st.autoNextSeconds : 0;
   return {
     timer: st.autoStartTimer === true, nextSeconds: next > 0 ? next : 0,
-    sdTimer: st.suddenDeathAutoTimer === true, allIn: st.lockWhenAllAnswered === true, on: s.autoRun !== false,
+    sdTimer: st.suddenDeathAutoTimer === true, allIn: st.lockWhenAllAnswered === true,
+    start: st.autoStartAtPlanned === true, on: s.autoRun !== false,
   };
 }
 
 /** True when any auto-run setting is on in the quiz. */
 export function anyAuto(a: AutoRun): boolean {
-  return a.timer || a.nextSeconds > 0 || a.sdTimer || a.allIn;
+  return a.timer || a.nextSeconds > 0 || a.sdTimer || a.allIn || a.start;
 }
 
 /** True when the question has a sound or video clip, so the host starts its timer after playing it. */
@@ -67,7 +70,30 @@ export function questionHold(w: Work): CommandResult {
 /** night.update { autoRun }: tonight's switch on Run night (the quiz's settings stay as they are). */
 export function setAutoRun(w: Work, on: unknown): CommandResult | null {
   if (typeof on !== "boolean") return fail("bad_args");
-  if (on) delete w.s.autoRun;
-  else { w.s.autoRun = false; delete w.s.nextAt; }
+  if (on) { delete w.s.autoRun; armAutoStart(w); }
+  else { w.s.autoRun = false; delete w.s.nextAt; delete w.s.autoStartAt; }
   return null;
+}
+
+/**
+ * Auto-run autoStartAtPlanned: arms Quiz Start for the night's planned start, in the lobby, when
+ * that time is still to come (a planned start already past never starts the quiz at once).
+ * Called when the night opens, when the planned start changes and when auto-run comes back on.
+ */
+export function armAutoStart(w: Work): void {
+  const s = w.s;
+  const at = w.m.night.plannedStart;
+  delete s.autoStartAt;
+  delete s.autoStartSkipped;
+  const a = autoRunOf(w.quiz, s);
+  if (s.phase === "lobby" && a.on && a.start && at !== null && at > w.now()) s.autoStartAt = at;
+}
+
+/**
+ * Whether the armed auto-start may happen now: "start", "hold" (teams wait for the host's Let in or
+ * Turn away: Quiz Start would turn them away, H-37) or "skip" (no team in: the host starts by hand).
+ */
+export function autoStartCheck(r: NightReader & { waitingTeams(): unknown[] }): "start" | "hold" | "skip" {
+  if (r.waitingTeams().length > 0) return "hold";
+  return r.teams().length === 0 ? "skip" : "start";
 }

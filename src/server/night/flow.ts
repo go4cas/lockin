@@ -12,7 +12,7 @@ import { idleTimer, initialState } from "./state.ts";
 import { declineWaiting, JOIN_KEY_LENGTH, linkUnlinked, randomId, roomCode } from "./teams.ts";
 import { Roster } from "../roster/store.ts";
 import { lockOpen, timerStart } from "./timer.ts";
-import { autoRunOf, hasClip, setAutoRun } from "./auto.ts";
+import { armAutoStart, autoRunOf, hasClip, setAutoRun } from "./auto.ts";
 import { fail, isInt, isObj, len, OK, type NightReader, type Vars, type Work } from "./work.ts";
 
 export const LOBBY_LINE_MS = 45_000;
@@ -87,6 +87,7 @@ export function nightOpen(w: Work, a: Record<string, unknown>): CommandResult {
   w.setPhase("lobby");
   w.setLine("lobby", "lobby", { n: 0 });
   w.setLobbyLineAt(now + LOBBY_LINE_MS);
+  armAutoStart(w);   // auto-run: Quiz Start at the planned start
   return { ok: true, result: { nightId: id, roomCode: code } };
 }
 
@@ -96,6 +97,7 @@ export function nightUpdate(w: Work, a: Record<string, unknown>): CommandResult 
     const ps = parsePlannedStart(a.plannedStart);
     if (ps === undefined) return fail("bad_args");
     n.plannedStart = ps;
+    armAutoStart(w);
   }
   if (a.aiLines !== undefined) {
     // T-24: the Regular's switch for tonight on Run night (the venue's switch stays as it is).

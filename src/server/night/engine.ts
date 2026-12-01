@@ -25,7 +25,8 @@ import type { CommandResult } from "../ws.ts";
 import { upcomingRound } from "./answers.ts";
 import { settleClip } from "./clip.ts";
 import { ENGINE_COMMANDS, isEngineCommand, type PrecheckContext } from "./commands.ts";
-import { LOBBY_LINE_MS, naturalEnd, questionNext } from "./flow.ts";
+import { LOBBY_LINE_MS, naturalEnd, questionNext, quizStart } from "./flow.ts";
+import { autoRunOf, autoStartCheck } from "./auto.ts";
 import { HOST_COMMANDS, blocked, type GuardReader } from "./guards.ts";
 import { answerText as specAnswerText, indexQuestions, joinNames, type QuestionRef } from "./quiz.ts";
 import type { Scheduler } from "./scheduler.ts";
@@ -465,6 +466,7 @@ export class Engine implements GuardReader {
     const keep = LINE_KEEP[phase] ?? [];
     for (const k of Object.keys(s.lines)) if (!keep.includes(k as keyof Lines)) s.lines[k] = null;
     delete s.nextAt;   // auto-run never carries a pending next question into another phase
+    if (phase !== "lobby") { delete s.autoStartAt; delete s.autoStartSkipped; }
   }
 
   // --- AI help: the Ref (H-38) -------------------------------------------------------------------
@@ -650,6 +652,10 @@ export class Engine implements GuardReader {
       () => this.fireLastSeconds(lastKey!));
     const lobby = s?.phase === "lobby";
     this.timers.ensure("lobby", lobby ? `lobby:${this.lobbyLineAt}` : null, this.lobbyLineAt, () => this.fireLobbyLine());
+    // Auto-run: Quiz Start at the planned start. Once due it is tried again after every change
+    // (a hold, for example teams waiting to be let in, ends with the host's Let in or Turn away).
+    const startAt = s?.phase === "lobby" ? s.autoStartAt ?? null : null;
+    this.timers.ensure("start", startAt !== null ? `start:${startAt}` : null, startAt ?? 0, () => this.fireStart(startAt!));
     // Auto-run: the next question shows by itself after a lock.
     const next = s?.phase === "asking" ? s.nextAt ?? null : null;
     this.timers.ensure("next", next !== null ? `next:${next}` : null, next ?? 0, () => this.fireNext(next!));
@@ -674,6 +680,27 @@ export class Engine implements GuardReader {
       // SA-09: for example the disk is full or the database stayed busy. Memory went back to the
       // last saved state (the timer still running), so the lock is tried again until it saves.
       this.d.log?.(`The lock could not be saved; trying again in ${TIMER_RETRY_MS / 1000} s: ${e instanceof Error ? e.message : String(e)}`);
+      this.timers.once(this.now() + TIMER_RETRY_MS, () => this.syncTimers());
+    }
+  }
+
+  private fireStart(at: number): void {
+    this.timers.fired("start");
+    if (!this.model || this.state.phase !== "lobby" || this.state.autoStartAt !== at) return;
+    if (!autoRunOf(this.quiz, this.state).on) return;
+    const go = autoStartCheck(this);
+    if (go === "hold") return;
+    try {
+      this.run(() => {
+        if (go === "skip" || blocked(this, "quiz.start") !== null) {
+          delete this.state.autoStartAt;
+          this.state.autoStartSkipped = true;
+          return OK;
+        }
+        return quizStart(this.work);
+      });
+    } catch (e) {
+      this.d.log?.(`The quiz could not start by itself; trying again in ${TIMER_RETRY_MS / 1000} s: ${e instanceof Error ? e.message : String(e)}`);
       this.timers.once(this.now() + TIMER_RETRY_MS, () => this.syncTimers());
     }
   }

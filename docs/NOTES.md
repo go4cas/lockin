@@ -1081,6 +1081,23 @@ optional setting that automates them.
   pause/resume with auto-start, clip waits, per-round, auto-next to the round's end, hold, the
   host's own Show question, tonight's switch, paper team + clip question, restart.
 
+### Auto-run: start the quiz at the planned start (Cas, 2026-12-01)
+
+Cas asked whether the quiz starts by itself at the planned start (it didn't: the planned start
+only drives the holding-page countdown) and said yes to an optional setting.
+
+- **Setting.** Quiz setting `autoStartAtPlanned` (off by default), in the builder's Quiz card next
+  to Quiz date, and in Quiz defaults' "A new quiz" card. The tonight switch covers it.
+- **Edge cases, and the choices.** No team in at the planned start: it doesn't start, and a team
+  joining later doesn't start it either (otherwise the first team in would shut later ones out);
+  the lobby says so and the host starts by hand. Teams waiting for host approval: it holds until
+  none waits, because Quiz Start turns waiting teams away. No display connected: it starts anyway,
+  since Quiz Start only reaches the round intro (Start round stays the host's) and a display that
+  connects later shows the current screen. A planned start already past never fires at once.
+- **Data.** `nights.state`: `autoStartAt`, `autoStartSkipped`. HostView `auto.start`, `startAt`,
+  `startSkipped`. No migration. Tests: `tests/night/auto-run.test.ts` (7 more),
+  `tests/host-run/logic.test.ts` (autoStartNote), the auto-run browser check (lobby note).
+
 ## Up to three posters per venue (Cas, 2026-12-01)
 
 Cas asked for several posters per venue, with a limit of three, and for their order to be set
