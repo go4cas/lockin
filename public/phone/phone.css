@@ -95,7 +95,7 @@ input[type="date"].input, input[type="time"].input { -webkit-appearance: none; a
 .zoom { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.94); display: flex; align-items: center; justify-content: center; padding: var(--ph-gutter); border: 0; width: 100%; cursor: zoom-out; }
 .zoom img { max-height: 100%; object-fit: contain; }
 
-/* The received strip: "The quizmaster has Saturn" */
+/* The received strip: "Your answer is in: Saturn" (UI-68: "The quizmaster has" read like the quizmaster's answer) */
 .sent { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 15px; padding: 10px 16px; border-radius: 14px; background: var(--smoke); color: var(--fog); overflow-wrap: anywhere; }
 .sent b { color: var(--bone); font-weight: 600; }
 .sent .got { width: 8px; height: 8px; border-radius: 50%; background: var(--venue); flex: none; }

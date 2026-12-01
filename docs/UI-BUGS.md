@@ -146,6 +146,13 @@ Method: `tests/e2e/ui-audit.ts` opens 22 screens on a real server (home, Quizzes
 | UI-65 | Run night | No site footer ("Powered by Lock-In", the AGPL source link and the version); the Last Call rework had hidden it on Run night. | Fixed: shown like on every console page; with a night open it sits under the console, below the fold. |
 | UI-66 | How Lock-In works | Should say the team phone app is a PWA (Cas: yes). | Added a "Team phones" note: no download, can be added to the home screen (the phone shows how), opens full screen, optional. |
 
+## Review on v0.4.2 (Cas, 2026-12-01)
+
+| # | Where | Finding | Status |
+|---|---|---|---|
+| UI-67 | Builder, Import from Open Trivia DB | With no round title and one category picked (Geography), the questions came in but the round stayed "Round 5". (Brewmaster needs a title first, so only the import did this.) | Fixed: when every added question is from one category and the round has no title, the category names it. Mixed categories ("Any category") leave it alone. |
+| UI-68 | Phone, after answering | "The quizmaster has Atlantic" could read as the quizmaster's own answer. | Reworded: "Your answer is in: Atlantic", and "Changed, not sent yet. Your answer is still …". Same in the Branding preview. "quizmaster" stays one lowercase word elsewhere unless Cas prefers "Quiz Master". |
+
 Kept as they are, on purpose:
 
 - Page titles are 44 px (title-l), not the design system's 64 px title-xl for Library and Marking: one title size for every console page was agreed in UI-36.

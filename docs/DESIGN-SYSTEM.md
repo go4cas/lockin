@@ -121,7 +121,7 @@ Before the timer starts it shows the full time, dimmed. The last ten seconds tur
 | Inputs | n/a | Underline input, venue line on focus, red when wrong | Boxed `.input` in a `.field` with a label |
 | Answer rows | Lettered options, 2 columns | 62 px rows, letter disc, venue outline when chosen | n/a |
 | Team identity | Bubble with initials + name | Bubble in the top bar | Bubble + name, `In / Waiting / Offline` status |
-| Status | `.pill` tints | Received strip ("The quizmaster has …") | `.pill ok/warn/bad`, live dot |
+| Status | `.pill` tints | Received strip ("Your answer is in: …") | `.pill ok/warn/bad`, live dot |
 | Switch, segmented | n/a | `.tabs` | `input.switch`, `.seg` |
 | Menus and dialogs | n/a | Bottom sheets | `.menu` dropdown, `.dlg` dialog, `.toast` |
 
