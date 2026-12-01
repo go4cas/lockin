@@ -126,6 +126,7 @@ function autoTitle() {
   if (a.nextSeconds > 0) parts.push(`shows the next question ${a.nextSeconds} s after a lock`);
   if (a.allIn) parts.push("locks once every phone has answered");
   if (a.sdTimer) parts.push("starts the sudden-death timer");
+  if (a.start) parts.push("starts the quiz at the planned start");
   return `This quiz ${parts.join(", ")}. Switch it off to do every step yourself tonight.`;
 }
 

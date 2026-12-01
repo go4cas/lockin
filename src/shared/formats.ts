@@ -31,6 +31,7 @@ export interface QuizSettings {
   autoNextSeconds: number;                     // 0 = off (default), 3..60: after a question locks, the next one shows by itself this long after (per-question lock mode only; stops at the round's last question)
   suddenDeathAutoTimer: boolean;               // default false: a sudden-death question's timer starts by itself when it is asked (never for a clip)
   lockWhenAllAnswered: boolean;                // default false: lock as soon as every phone team has answered (per-round mode: every question, once the last is shown); not while a paper team is playing
+  autoStartAtPlanned: boolean;                 // default false: Quiz Start happens by itself at the night's planned start (not with no teams in; waits while teams wait to be let in)
 }
 
 export interface Round {
@@ -271,6 +272,7 @@ export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
   autoNextSeconds: 0,
   suddenDeathAutoTimer: false,
   lockWhenAllAnswered: false,
+  autoStartAtPlanned: false,
 };
 
 /** The pause before the next question shows by itself (autoNextSeconds), when it is on. */
@@ -549,7 +551,7 @@ export function validateSettings(v: unknown, add: (p: string, m: string) => void
     if (isInt(n) && (n === 0 || (n >= AUTO_NEXT_LIMITS.min && n <= AUTO_NEXT_LIMITS.max))) s.autoNextSeconds = n;
     else add(p("autoNextSeconds"), `The pause before the next question must be 0 (off) or a whole number of seconds from ${AUTO_NEXT_LIMITS.min} to ${AUTO_NEXT_LIMITS.max}.`);
   }
-  for (const k of ["suddenDeathAutoTimer", "lockWhenAllAnswered"] as const) {
+  for (const k of ["suddenDeathAutoTimer", "lockWhenAllAnswered", "autoStartAtPlanned"] as const) {
     if (v[k] === undefined) continue;
     if (typeof v[k] === "boolean") s[k] = v[k];
     else add(p(k), "This setting must be on or off (true or false).");

@@ -24,7 +24,7 @@ mkdirSync(OUT, { recursive: true });
 
 const quiz: QuizFile = {
   format: QUIZ_FORMAT, id: "auto", title: "Auto-run Quiz", updatedAt: "2026-12-01T10:00:00.000Z",
-  settings: { ...DEFAULT_QUIZ_SETTINGS, timerSeconds: 30, autoStartTimer: true, autoNextSeconds: 4 },
+  settings: { ...DEFAULT_QUIZ_SETTINGS, timerSeconds: 30, autoStartTimer: true, autoNextSeconds: 4, autoStartAtPlanned: true },
   rounds: [{ id: "r-au000000", title: "Music", questions: [
     { id: "q-au100000", text: "Who made Rumours?", answer: { type: "text", accepted: ["Fleetwood Mac"] } },
     { id: "q-au200000", text: "Who sang Purple Rain?", answer: { type: "text", accepted: ["Prince"] } },
@@ -67,12 +67,14 @@ async function main() {
     await host.fill("#qd-autonext", "7");
     await host.click('[aria-label="Lock early"] >> text=Once every team has answered');
     await host.click('[aria-label="Sudden-death timer"] >> text=When the question is asked');
+    await host.click('[aria-label="Start the quiz"] >> text=At the planned start');
     await host.screenshot({ path: join(OUT, "01-quiz-defaults-running-the-night.png"), fullPage: true });
     await host.click('form:visible button[type=submit]');
     await host.waitForFunction(() => !/Not saved yet/.test(document.body.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
     const venue = await api("/api/venue");
     check(venue.quizDefaults.settings.lockWhenAllAnswered === true && venue.quizDefaults.settings.suddenDeathAutoTimer === true,
       "the venue file's quiz defaults have Lock early and the sudden-death timer on");
+    check(venue.quizDefaults.settings.autoStartAtPlanned === true, "the venue file's quiz defaults start the quiz at the planned start");
     check(venue.quizDefaults.settings.autoStartTimer === true && venue.quizDefaults.settings.autoNextSeconds === 7,
       `the venue file's quiz defaults have both on (${JSON.stringify([venue.quizDefaults.settings.autoStartTimer, venue.quizDefaults.settings.autoNextSeconds])})`);
 
@@ -91,9 +93,14 @@ async function main() {
       `the quiz file saves both (${JSON.stringify([saved?.quiz?.settings?.autoStartTimer, saved?.quiz?.settings?.autoNextSeconds])})`);
 
     // Run night with the auto-run quiz.
-    await night.cmd("night.open", { quizId: quiz.id });
+    await night.cmd("night.open", { quizId: quiz.id, plannedStart: Date.now() + 3_600_000 });
     const code = night.hostView().night!.roomCode;
     await night.join(code, "Quizzards");
+    await host.goto(`${PUBLIC}/host/run`);
+    await host.waitForSelector(".auto-start:not([hidden])", { timeout: 5000 }).catch(() => {});
+    const startNote = await visible(host, ".auto-start");
+    check(/starts by itself at \d\d:\d\d, and joining closes then/.test(startNote), `the lobby says "${startNote}"`);
+    await host.screenshot({ path: join(OUT, "00-lobby-starts-by-itself.png") });
     await night.cmd("quiz.start");
     await night.cmd("round.start");
     await host.goto(`${PUBLIC}/host/run`);

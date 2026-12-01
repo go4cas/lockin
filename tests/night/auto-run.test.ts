@@ -2,6 +2,8 @@
 // routine clicks off a night. Off by default; the host can pause, lock, hold the next question or
 // switch auto-run off tonight; a clip question never starts its own timer; marking stays manual.
 import { afterEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join as pathJoin } from "node:path";
 import type { QuizSettings } from "../../src/shared/formats.ts";
 import { validateSettings } from "../../src/shared/formats.ts";
 import { hostView } from "../../src/server/night/views.ts";
@@ -58,7 +60,7 @@ describe("start timer when the question shows", () => {
     const { r, qs } = setup({ autoStartTimer: true });
     host(r, "question.next");
     expect(r.engine.state.timer).toMatchObject({ state: "running", durationMs: 30_000 });
-    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 0, sdTimer: false, allIn: false, on: true, nextAt: null });
+    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 0, sdTimer: false, allIn: false, start: false, on: true, nextAt: null, startAt: null, startSkipped: false });
     host(r, "timer.pause");
     r.advance(60_000);
     expect(status(r, qs[0]!.id)).toBe("open");
@@ -153,7 +155,7 @@ describe("show the next question after a lock", () => {
     host(r, "question.next");
     host(r, "lock");
     host(r, "night.update", { autoRun: false });
-    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 5, sdTimer: false, allIn: false, on: false, nextAt: null });
+    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 5, sdTimer: false, allIn: false, start: false, on: false, nextAt: null, startAt: null, startSkipped: false });
     r.advance(60_000);
     expect(r.engine.state.shown).toBe(1);
     host(r, "question.next");
@@ -296,5 +298,107 @@ describe("sudden death timer and lock when everyone has answered (Cas, 2026-12-0
     host(r, "question.next");
     r.engine.command(team, "answer.submit", { questionId: qs[0]!.id, value: { type: "choice", index: 0 } });
     expect(status(r, qs[0]!.id)).toBe("open");
+  });
+});
+
+describe("Quiz Start at the planned start (Cas, 2026-12-01)", () => {
+  const HOUR = 3_600_000;
+  function night(settings: Partial<QuizSettings>, opts: { approval?: boolean; planned?: number | null } = {}) {
+    const r = rig();
+    rigs.push(r);
+    writeQuiz(r.dataDir, makeQuiz("planned", [[q(choice(0))]], settings));
+    if (opts.approval) writeFileSync(pathJoin(r.dataDir, "venue.json"), JSON.stringify({ format: "lockin.venue/1", joinApproval: true }));
+    const planned = opts.planned === undefined ? r.clock.now() + HOUR : opts.planned;
+    host(r, "night.open", { quizId: "planned", plannedStart: planned });
+    return { r, planned };
+  }
+
+  test("on: the quiz starts by itself at the planned start; joining closes as with the host's Start", () => {
+    const { r, planned } = night({ autoStartAtPlanned: true });
+    joinTeam(r, "Alpha");
+    expect(hostView(r.engine).auto).toMatchObject({ start: true, startAt: planned, startSkipped: false });
+    r.advance(HOUR - 1);
+    expect(r.engine.state.phase).toBe("lobby");
+    r.advance(1);
+    expect(r.engine.state.phase).toBe("round_intro");
+    expect(r.engine.m!.night.startedAt).toBe(planned);
+    expect(code(r.engine.command({ role: "team", teamId: null, connId: 1 }, "team.join", { roomCode: r.engine.m!.night.roomCode, name: "Late" }))).toBe("joining_closed");
+    expect(r.engine.state.phase).toBe("round_intro");   // round 1 still waits for the host
+  });
+
+  test("off (the default): the planned start only drives the countdown", () => {
+    const { r } = night({});
+    joinTeam(r, "Alpha");
+    r.advance(2 * HOUR);
+    expect(r.engine.state.phase).toBe("lobby");
+    expect(hostView(r.engine).auto).toBeUndefined();
+  });
+
+  test("no team in at the planned start: it doesn't start, and the host is told; a later team doesn't start it either", () => {
+    const { r } = night({ autoStartAtPlanned: true });
+    r.advance(HOUR);
+    expect(r.engine.state.phase).toBe("lobby");
+    expect(hostView(r.engine).auto).toMatchObject({ startAt: null, startSkipped: true });
+    joinTeam(r, "Alpha");
+    r.advance(HOUR);
+    expect(r.engine.state.phase).toBe("lobby");
+    host(r, "quiz.start");                              // the host starts by hand as usual
+    expect(r.engine.state.phase).toBe("round_intro");
+  });
+
+  test("teams waiting to be let in hold it until the host lets them in or turns them away", () => {
+    const { r } = night({ autoStartAtPlanned: true }, { approval: true });
+    const a = r.engine.command({ role: "team", teamId: null, connId: 7001 }, "team.join", { roomCode: r.engine.m!.night.roomCode, name: "Alpha" });
+    const b = r.engine.command({ role: "team", teamId: null, connId: 7002 }, "team.join", { roomCode: r.engine.m!.night.roomCode, name: "Bravo" });
+    const ida = (a as { result: { teamId: string } }).result.teamId;
+    const idb = (b as { result: { teamId: string } }).result.teamId;
+    host(r, "team.accept", { teamId: ida });
+    r.advance(HOUR + 60_000);
+    expect(r.engine.state.phase).toBe("lobby");          // Bravo still waits: Quiz Start would turn it away
+    host(r, "team.accept", { teamId: idb });
+    r.advance(0);
+    expect(r.engine.state.phase).toBe("round_intro");
+    expect(r.engine.teams().map((t) => t.name)).toEqual(["Alpha", "Bravo"]);
+  });
+
+  test("a planned start already past, or none, never starts it; a new planned start re-arms it", () => {
+    const { r } = night({ autoStartAtPlanned: true }, { planned: null });
+    joinTeam(r, "Alpha");
+    expect(hostView(r.engine).auto!.startAt).toBeNull();
+    host(r, "night.update", { plannedStart: r.clock.now() - 60_000 });
+    r.advance(1_000);
+    expect(r.engine.state.phase).toBe("lobby");
+    host(r, "night.update", { plannedStart: r.clock.now() + 10_000 });
+    expect(hostView(r.engine).auto!.startAt).toBe(r.clock.now() + 10_000);
+    r.advance(10_000);
+    expect(r.engine.state.phase).toBe("round_intro");
+  });
+
+  test("Auto-run tonight off disarms it; back on before the time re-arms it", () => {
+    const { r } = night({ autoStartAtPlanned: true });
+    joinTeam(r, "Alpha");
+    host(r, "night.update", { autoRun: false });
+    expect(hostView(r.engine).auto!.startAt).toBeNull();
+    r.advance(HOUR);
+    expect(r.engine.state.phase).toBe("lobby");
+    host(r, "night.update", { plannedStart: r.clock.now() + 5_000 });
+    expect(hostView(r.engine).auto!.startAt).toBeNull();   // still off tonight
+    host(r, "night.update", { autoRun: true });
+    r.advance(5_000);
+    expect(r.engine.state.phase).toBe("round_intro");
+  });
+
+  test("the host can start earlier by hand, and a restart keeps the armed start", () => {
+    const early = night({ autoStartAtPlanned: true });
+    joinTeam(early.r, "Alpha");
+    host(early.r, "quiz.start");
+    expect(early.r.engine.state.autoStartAt).toBeUndefined();
+    const { r, planned } = night({ autoStartAtPlanned: true });
+    joinTeam(r, "Alpha");
+    const r2 = r.restart();
+    rigs.push(r2);
+    expect(r2.engine.state.autoStartAt).toBe(planned);
+    r2.advance(HOUR);
+    expect(r2.engine.state.phase).toBe("round_intro");
   });
 });
