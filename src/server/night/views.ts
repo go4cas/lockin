@@ -44,7 +44,7 @@ function nightInfo(e: Engine): NightInfo | null {
     holdingPanels: venue.holding.panels,
     holdingSeconds: venue.holding.panelSeconds,
     halftimePanels: venue.holding.atHalftime,
-    poster: venue.holding.poster ? assetUrl(venue.holding.poster) : null,
+    posters: venue.holding.posters.map((p) => assetUrl(p)),
     prizes: n.prizes.map((p) => ({ ...p, imageUrl: p.image ? assetUrl(p.image) : null })),
     // H-21: only while the holding page (or, H-17, halftime) can show it, so other screens never pay for the queries.
     fame: (s.phase === "lobby" || (s.phase === "halftime" && venue.holding.atHalftime)) && venue.holding.panels.includes("fame") ? e.roster.fameSummary() : null,
@@ -347,7 +347,7 @@ function forPhone(q: QuestionPublic): QuestionPublic {
 /** The whole TeamView an unbound phone gets (SA-07, TECH-SPEC 10.3). */
 function unboundTeamView(base: Omit<TeamView, "flash" | "self" | "teams" | "questions" | "answers" | "standings" | "suddenDeath" | "lines">, lobby: Lines["lobby"]): TeamView {
   const night: NightInfo | null = base.night ? {
-    id: "", roomCode: "", joinUrl: "", quizTitle: "", plannedStart: null, holdingFrom: null, holdingPanels: [], holdingSeconds: 12, halftimePanels: false, poster: null, prizes: [], fame: null,
+    id: "", roomCode: "", joinUrl: "", quizTitle: "", plannedStart: null, holdingFrom: null, holdingPanels: [], holdingSeconds: 12, halftimePanels: false, posters: [], prizes: [], fame: null,
     roundCount: 0, round: null, joker: false, lockMode: "question", teamCount: 0, started: base.night.started, credits: [], clips: false,
   } : null;
   return {

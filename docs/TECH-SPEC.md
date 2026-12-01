@@ -398,7 +398,7 @@ export interface VenueFile {
     minutesBefore: number;                     // 0..120, default 30
     panels: HoldingPanel[];                    // shown in this order; default all seven
     panelSeconds: number;                      // 5..60, default 12: each panel's time on screen (UI-23)
-    poster: string | null;                     // "assets/<file>" shown by the poster panel, JPEG/PNG/WebP <= 5 MB; null = the Lock-In mark (UI-22)
+    posters: string[];                         // up to MAX_POSTERS (3) "assets/<file>", JPEG/PNG/WebP <= 5 MB each, each its own turn of the poster panel, in this order; [] = the Lock-In mark (UI-22; list since 2026-12-01)
     atHalftime: boolean;                       // H-17 halftime (Cas 2026-12-01): the panels also take turns with the standings at halftime; default false
   };
   afterWinner: {                               // Quiz End: winner screen, then final standings (T-12; added by B6, Cas 2026-11-24)
@@ -433,7 +433,7 @@ A venue file saved before the hall of fame panel existed keeps its own panel lis
 
 `ai` is set on the AI help tab. A venue file without it (every file from before 0.4.0) reads as all off; setting an API key on the server turns nothing on. The AI service reads it at every call, so a change applies to the next call.
 
-Unknown panel names are ignored, so more panels can be added later (H-17). A venue file without `quizDefaults` (or with only some of it) takes the built-in defaults for what is missing; existing quizzes never change when the defaults do. A halftime round number must be lower than the default number of rounds. "animation", the poster panel's old name, is read as "poster". The poster file lives in `theme/assets/` with the other uploads; saving a venue file that names a missing poster is refused. A prize picture (UI-47) is uploaded the same way (`kind: "prize"`) and is refused when it is missing or is not a prize upload. The night's prizes (`night.open`, `night.update`, the `nights.prizes` column) are the same `Prize` JSON, so a picture travels with them and history keeps it; uploads are never deleted, so a past night's picture stays. The column did not change shape (it is JSON), so no migration.
+Unknown panel names are ignored, so more panels can be added later (H-17). A venue file without `quizDefaults` (or with only some of it) takes the built-in defaults for what is missing; existing quizzes never change when the defaults do. A halftime round number must be lower than the default number of rounds. "animation", the poster panel's old name, is read as "poster". Posters (Cas, 2026-12-01): a venue has up to `MAX_POSTERS` (3, in `src/shared/formats.ts`; Venue settings keeps a copy, checked by a test). A venue file from before the list has a single `poster` (string or null): it is read as `posters: [poster]` (or `[]`), and the next save writes `posters` only, so nothing needs migrating by hand. When both are present, `posters` wins. More than three, or a path that is not a JPEG, PNG or WebP in `assets/`, is refused; a repeat is dropped. On the display, the one "poster" panel becomes one turn per poster ("poster:0", "poster:1", ...) in the list's order, with a dot each, on the holding page and at halftime (with `atHalftime`); with one poster or none it stays a single turn. A full media library is after 1.0. Each poster file lives in `theme/assets/` with the other uploads; saving a venue file that names a missing poster is refused. A prize picture (UI-47) is uploaded the same way (`kind: "prize"`) and is refused when it is missing or is not a prize upload. The night's prizes (`night.open`, `night.update`, the `nights.prizes` column) are the same `Prize` JSON, so a picture travels with them and history keeps it; uploads are never deleted, so a past night's picture stays. The column did not change shape (it is JSON), so no migration.
 
 ### 5.5 Copy pools
 
@@ -1034,7 +1034,7 @@ export interface NightInfo {
   holdingPanels: HoldingPanel[];
   holdingSeconds: number;          // venue holding.panelSeconds
   halftimePanels: boolean;         // H-17: venue holding.atHalftime
-  poster: string | null;           // the poster's URL, or null for the Lock-In mark
+  posters: string[];               // the posters' URLs, in order, each its own poster panel turn; [] = the Lock-In mark
   prizes: PrizeInfo[];             // Prize plus imageUrl: the picture's URL, or null (UI-47)
   fame: FameSummary | null;        // H-21: { mostWins: { name, wins }[] (top 5), recent: { date, winners }[] (last 3) } in the lobby (and at halftime with halftimePanels, H-17) when the venue shows the fame panel and a night has reached Quiz End; else null
   roundCount: number;
@@ -1478,7 +1478,7 @@ Done when:
 - `GET /theme.css` emits the venue tokens (docs/DESIGN-SYSTEM.md section 2.2), and tests check them for sample colours; `themeVersion` changes when the theme changes.
 - Asset uploads (logo, display background, fonts) are checked by type and size, stored under generated names, and served per 12.4.
 - The branding page (`public/host/brand/`) sets name, logo, the four colours, fonts (bundled list or upload) and display background, shows a live display and phone preview, and warns (without blocking) on failed contrast rules. It is built with Arrow (3.4): unsaved settings live in a local store, and the previews update from it as the QM types.
-- The venue page sets default prizes and the holding page minutes, panels, seconds per panel and poster.
+- The venue page sets default prizes and the holding page minutes, panels, seconds per panel and up to three posters (add, change, remove, and order by drag and drop or the arrow buttons).
 - `CopyPicker` (8.6) merges default and theme pools, fills placeholders, skips lines with missing values and `{n}` lines when `n < 2`, and never repeats the last line; tested.
 
 ### B5 Host console: run the night and history

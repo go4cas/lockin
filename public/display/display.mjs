@@ -8,7 +8,7 @@
 import { html, reactive, nextTick } from "/vendor/arrow/index.mjs";
 import {
   FLASH_MS, PAGE_FLIP_MS, PANEL_MS,
-  boardLayout, byId, choiceIndex, clockTime, countdownText, endStage, footerLine, movement, halftimeRotation, holdingPanels, letter,
+  boardLayout, byId, choiceIndex, clockTime, countdownText, endStage, footerLine, movement, halftimeRotation, holdingPanels, letter, posterIndex,
   lockShouldSnap, ordinal, pageBrand, questionSize, revealProgress, screenFor, themeReloadDue, wonTieBreak,
 } from "./logic.mjs";
 import { recovery } from "/static/shared/parts.mjs";
@@ -542,9 +542,11 @@ function createDisplay(root, now) {
         </div>
       </div>`;
     }
-    if (name === "poster") {
-      // The venue's poster (UI-22); without one, the Lock-In mark and a tagline.
-      if (night.poster) return html`<div class="grow col center fade-in poster"><img src="${night.poster}" alt=""></div>`;
+    const pi = posterIndex(name);
+    if (pi >= 0) {
+      // The venue's posters (UI-22), one per turn; without any, the Lock-In mark and a tagline.
+      const src = (night.posters || [])[pi];
+      if (src) return html`<div class="grow col center fade-in poster"><img src="${src}" alt=""></div>`;
       return html`<div class="grow col center fade-in">
         ${mark(html, "sweep")}
         <div class="voice-line mt4">${BRAND.tagline}</div>

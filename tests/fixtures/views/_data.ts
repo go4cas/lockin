@@ -57,7 +57,7 @@ export function night(over: Partial<NightInfo> = {}): NightInfo {
     holdingPanels: ["countdown", "teams", "join", "install", "poster", "prizes", "fame"],
     holdingSeconds: 12,
     halftimePanels: false,
-    poster: null,
+    posters: [],
     prizes: [{ place: 1, text: "A round of drinks", imageUrl: null }, { place: 2, text: "A bowl of chips", imageUrl: null }],
     fame: null,
     roundCount: 6,

@@ -230,7 +230,7 @@ export interface NightInfo {
   holdingPanels: HoldingPanel[];
   holdingSeconds: number;          // each holding panel's time on screen (venue holding.panelSeconds)
   halftimePanels: boolean;         // H-17: the holding panels also take turns with the standings at halftime (venue holding.atHalftime)
-  poster: string | null;           // URL of the venue's poster, or null for the Lock-In mark
+  posters: string[];               // URLs of the venue's posters, each its own poster panel turn; [] = the Lock-In mark
   prizes: PrizeInfo[];
   fame: FameSummary | null;        // H-21: the hall of fame panel, in the lobby (and at halftime with halftimePanels, H-17) when the venue shows it; null otherwise or before any night reached Quiz End
   roundCount: number;

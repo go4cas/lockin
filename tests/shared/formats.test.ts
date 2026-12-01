@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
-  DEFAULT_QUIZ_SETTINGS, HOLDING_PANELS, defaultTheme, defaultVenue, validDatetime, validateQuiz, validateTheme, validateVenue,
+  DEFAULT_QUIZ_SETTINGS, HOLDING_PANELS, MAX_POSTERS, defaultTheme, defaultVenue, validDatetime, validateQuiz, validateTheme, validateVenue,
   type QuizFile,
 } from "../../src/shared/formats.ts";
 
@@ -220,7 +222,7 @@ describe("validateVenue", () => {
   test("an empty venue file means every default", () => {
     const r = validateVenue({ format: "lockin.venue/1" });
     expect(r.ok && r.value).toEqual(defaultVenue());
-    expect(defaultVenue().holding).toEqual({ minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null, atHalftime: false });
+    expect(defaultVenue().holding).toEqual({ minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, posters: [], atHalftime: false });
   });
 
   test("accepts prizes and panels; unknown and repeated panels are dropped", () => {
@@ -230,7 +232,22 @@ describe("validateVenue", () => {
       holding: { minutesBefore: 45, panels: ["join", "laser-show", "countdown", "join"] },
     });
     expect(r.ok && r.value.prizes).toHaveLength(2);
-    expect(r.ok && r.value.holding).toEqual({ minutesBefore: 45, panels: ["join", "countdown"], panelSeconds: 12, poster: null, atHalftime: false });
+    expect(r.ok && r.value.holding).toEqual({ minutesBefore: 45, panels: ["join", "countdown"], panelSeconds: 12, posters: [], atHalftime: false });
+  });
+
+  test("up to three posters, in order; a list wins over an old single poster", () => {
+    expect(MAX_POSTERS).toBe(3);
+    // Venue settings in the console keeps its own copy of the limit.
+    const brand = readFileSync(join(import.meta.dir, "../../public/host/brand/brand.js"), "utf8");
+    expect(/export const MAX_POSTERS = (\d+);/.exec(brand)?.[1]).toBe(String(MAX_POSTERS));
+    const three = ["assets/poster-a.jpg", "assets/poster-b.png", "assets/poster-c.webp"];
+    const r = validateVenue({ format: "lockin.venue/1", holding: { posters: three, poster: "assets/poster-old.jpg" } });
+    expect(r.ok && r.value.holding.posters).toEqual(three);
+    // A repeat is dropped rather than refused.
+    expect(validateVenue({ format: "lockin.venue/1", holding: { posters: ["assets/poster-a.jpg", "assets/poster-a.jpg"] } })).toMatchObject({ ok: true, value: { holding: { posters: ["assets/poster-a.jpg"] } } });
+    expect(messages(validateVenue({ format: "lockin.venue/1", holding: { posters: [...three, "assets/poster-d.jpg"] } }))).toEqual(["A venue can have up to 3 posters."]);
+    expect(messages(validateVenue({ format: "lockin.venue/1", holding: { posters: "assets/poster-a.jpg" } }))).toEqual(["The posters must be a list."]);
+    expect(messages(validateVenue({ format: "lockin.venue/1", holding: { posters: ["assets/poster-a.jpg", "../x.gif"] } }))).toEqual(["A poster must be a JPEG, PNG or WebP picture in the theme's assets folder."]);
   });
 
   test("old venue files keep their animation panel as the poster panel (UI-22)", () => {
@@ -238,10 +255,12 @@ describe("validateVenue", () => {
     expect(r.ok && r.value.holding.panels).toEqual(["poster", "join"]);
   });
 
-  test("panel seconds and the poster (UI-23, UI-22)", () => {
+  test("panel seconds and an old single poster, read as a list of one (UI-23, UI-22)", () => {
     const r = validateVenue({ format: "lockin.venue/1", holding: { panelSeconds: 20, poster: "assets/poster-abc.jpg" } });
     expect(r.ok && r.value.holding.panelSeconds).toBe(20);
-    expect(r.ok && r.value.holding.poster).toBe("assets/poster-abc.jpg");
+    expect(r.ok && r.value.holding.posters).toEqual(["assets/poster-abc.jpg"]);
+    expect(r.ok && "poster" in r.value.holding).toBe(false);
+    expect(validateVenue({ format: "lockin.venue/1", holding: { poster: null } })).toMatchObject({ ok: true, value: { holding: { posters: [] } } });
     expect(messages(validateVenue({ format: "lockin.venue/1", holding: { panelSeconds: 3, poster: "../x.gif" } }))).toEqual([
       "Each holding page panel must show for 5 to 60 seconds.",
       "The poster must be a JPEG, PNG or WebP picture in the theme's assets folder.",
