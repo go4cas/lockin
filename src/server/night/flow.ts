@@ -11,7 +11,8 @@ import { halftimeRound, joinNames, timerSecondsOf } from "./quiz.ts";
 import { idleTimer, initialState } from "./state.ts";
 import { declineWaiting, JOIN_KEY_LENGTH, linkUnlinked, randomId, roomCode } from "./teams.ts";
 import { Roster } from "../roster/store.ts";
-import { lockOpen } from "./timer.ts";
+import { lockOpen, timerStart } from "./timer.ts";
+import { autoRunOf, hasClip, setAutoRun } from "./auto.ts";
 import { fail, isInt, isObj, len, OK, type NightReader, type Vars, type Work } from "./work.ts";
 
 export const LOBBY_LINE_MS = 45_000;
@@ -102,6 +103,11 @@ export function nightUpdate(w: Work, a: Record<string, unknown>): CommandResult 
     if (a.aiLines) delete w.s.aiLines;
     else w.s.aiLines = false;
   }
+  if (a.autoRun !== undefined) {
+    // Auto-run's switch for tonight on Run night (the quiz's settings stay as they are).
+    const bad = setAutoRun(w, a.autoRun);
+    if (bad) return bad;
+  }
   if (a.prizes !== undefined) {
     const p = parsePrizes(a.prizes, (ref) => w.sources.themeAssetExists(ref));
     if (!p) return fail("bad_args", PRIZES_BAD);
@@ -162,6 +168,7 @@ export function questionNext(w: Work): CommandResult {
   const s = w.s;
   const q = w.read.roundQuestions()[s.shown]!;
   s.shown++;
+  delete s.nextAt;
   s.questions[q.id] = { status: "open", openedAt: w.now() };
   pickClipLine(w, q.id);
   s.lines.locked = null;
@@ -172,6 +179,12 @@ export function questionNext(w: Work): CommandResult {
     s.lines.question = null;
   }
   s.lines.round = null;
+  // Auto-run: the timer starts by itself (per-round mode: once the last question is up). Never
+  // for a clip, which the host plays first; the host then presses Start timer.
+  const auto = autoRunOf(w.quiz, s);
+  const perRound = w.quiz.settings.lockMode === "round";
+  if (auto.on && auto.timer && !hasClip(w.read, q.id) && s.timer.state === "idle"
+      && (!perRound || s.shown === w.read.roundQuestions().length)) timerStart(w);
   return OK;
 }
 

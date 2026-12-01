@@ -473,6 +473,22 @@ export function mountBuilder(root, quizId) {
         <p class="hint">10 to 300. A question can set its own.</p></div></div>
     </section>
     <section class="card form-card cols">
+      <h2>Running the night</h2>
+      <div class="field"><span class="l">Start the timer</span>
+        <div class="ctl">${seg("Start the timer", [["false", "When I press Start"], ["true", "When the question shows"]], () => d().settings.autoStartTimer === true, (v) => { d().settings.autoStartTimer = v === "true"; })}
+        <p class="hint">${() => (d().settings.lockMode === "round"
+          ? "Answers lock at the end of each round, so the round timer starts when the last question shows."
+          : "Saves a click on every question.")} A question with a sound or video clip waits for you: play it, then press Start timer.</p></div></div>
+      <div class="field"><span class="l">Next question</span>
+        <div class="ctl">${seg("Next question", [["off", "When I press Show"], ["on", "By itself after a lock"]], () => ((d().settings.autoNextSeconds || 0) > 0 ? "on" : "off"),
+          (v) => { d().settings.autoNextSeconds = v === "on" ? ((d().settings.autoNextSeconds || 0) > 0 ? d().settings.autoNextSeconds : 5) : 0; })}
+        <div class="unit auto-next" hidden="${() => !((d().settings.autoNextSeconds || 0) > 0)}"><input id="set-autonext" class="input short" type="number" min="3" max="60" aria-label="Seconds before the next question"
+          value="${() => d().settings.autoNextSeconds || 5}" @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) d().settings.autoNextSeconds = n; }}"><span>seconds after the lock</span></div>
+        <p class="hint">${() => (d().settings.lockMode === "round"
+          ? "Not used while answers lock at the end of each round."
+          : "3 to 60. Stops at the last question of each round: marking and the reveal stay yours. On Run night you can hold it, or switch auto-run off for the night.")}</p></div></div>
+    </section>
+    <section class="card form-card cols">
       <h2>Rounds and teams</h2>
       <div class="field"><label class="l" for="set-half">Halftime</label>
         <div class="ctl"><select id="set-half" class="input narrow" @change="${(/** @type {Event} */ e) => { const v = val(e); d().settings.halftimeAfterRound = v === "auto" || v === "none" ? v : Number(v); }}">

@@ -1,0 +1,199 @@
+// Auto-run (Cas, 2026-12-01): quiz settings autoStartTimer and autoNextSeconds take the host's
+// routine clicks off a night. Off by default; the host can pause, lock, hold the next question or
+// switch auto-run off tonight; a clip question never starts its own timer; marking stays manual.
+import { afterEach, describe, expect, test } from "bun:test";
+import type { QuizSettings } from "../../src/shared/formats.ts";
+import { validateSettings } from "../../src/shared/formats.ts";
+import { hostView } from "../../src/server/night/views.ts";
+import { choice, code, host, joinTeam, makeQuiz, q, rig, text, writeQuiz, type Rig } from "./fakes.ts";
+
+const MP3 = new Uint8Array([...new TextEncoder().encode("ID3"), 4, 0, 0, 0, 0, 0, 0, ...Array.from({ length: 200 }, (_, i) => i)]);
+
+const rigs: Rig[] = [];
+afterEach(() => { while (rigs.length) rigs.pop()!.close(); });
+
+function setup(settings: Partial<QuizSettings>, opts: { clipAt?: number } = {}) {
+  const r = rig();
+  rigs.push(r);
+  const qs = [q(choice(0)), q(choice(1)), q(text("Paris"))];
+  if (opts.clipAt !== undefined) qs[opts.clipAt] = q(text("Queen"), { media: { kind: "audio", file: "queen.mp3" } });
+  writeQuiz(r.dataDir, makeQuiz("auto", [qs, [q(choice(0))]], { timerSeconds: 30, ...settings }), { "queen.mp3": MP3 });
+  host(r, "night.open", { quizId: "auto" });
+  const team = joinTeam(r, "Quizteama Aguilera");
+  host(r, "team.addPaper", { name: "Paper Tigers" });
+  host(r, "quiz.start");
+  host(r, "round.start");
+  return { r, qs, team };
+}
+
+const status = (r: Rig, id: string) => r.engine.state.questions[id]?.status;
+
+describe("quiz settings", () => {
+  test("both are off by default and checked like the other settings", () => {
+    const problems: string[] = [];
+    const s = validateSettings({}, (p) => problems.push(p));
+    expect(s.autoStartTimer).toBe(false);
+    expect(s.autoNextSeconds).toBe(0);
+    expect(validateSettings({ autoStartTimer: true, autoNextSeconds: 8 }, () => {})).toMatchObject({ autoStartTimer: true, autoNextSeconds: 8 });
+    validateSettings({ autoStartTimer: "yes", autoNextSeconds: 2 }, (p) => problems.push(p));
+    validateSettings({ autoNextSeconds: 61 }, (p) => problems.push(p));
+    validateSettings({ autoNextSeconds: 4.5 }, (p) => problems.push(p));
+    expect(problems).toEqual(["settings.autoStartTimer", "settings.autoNextSeconds", "settings.autoNextSeconds", "settings.autoNextSeconds"]);
+  });
+
+  test("off: every step is the host's click, as before, and the host view has no auto block", () => {
+    const { r, qs } = setup({});
+    host(r, "question.next");
+    expect(r.engine.state.timer.state).toBe("idle");
+    host(r, "lock");
+    r.advance(120_000);
+    expect(r.engine.state.shown).toBe(1);
+    expect(status(r, qs[0]!.id)).toBe("locked");
+    expect(hostView(r.engine).auto).toBeUndefined();
+  });
+});
+
+describe("start timer when the question shows", () => {
+  test("the timer runs as soon as the question is up, and the host can still pause, add time or lock", () => {
+    const { r, qs } = setup({ autoStartTimer: true });
+    host(r, "question.next");
+    expect(r.engine.state.timer).toMatchObject({ state: "running", durationMs: 30_000 });
+    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 0, on: true, nextAt: null });
+    host(r, "timer.pause");
+    r.advance(60_000);
+    expect(status(r, qs[0]!.id)).toBe("open");
+    host(r, "timer.resume");
+    r.advance(30_000);
+    expect(status(r, qs[0]!.id)).toBe("locked");
+    // No auto-next: the next question waits for the host, and starts its own timer when shown.
+    r.advance(60_000);
+    expect(r.engine.state.shown).toBe(1);
+    host(r, "question.next");
+    expect(r.engine.state.timer.state).toBe("running");
+  });
+
+  test("a clip question waits for the host to play the clip and press Start timer", () => {
+    const { r } = setup({ autoStartTimer: true }, { clipAt: 0 });
+    host(r, "question.next");
+    expect(r.engine.state.timer.state).toBe("idle");
+    expect(hostView(r.engine).can["timer.start"]).toBe(true);
+  });
+
+  test("per-round mode: the round timer starts when the last question shows", () => {
+    const { r, qs } = setup({ autoStartTimer: true, lockMode: "round", autoNextSeconds: 5 });
+    host(r, "question.next");
+    host(r, "question.next");
+    expect(r.engine.state.timer.state).toBe("idle");
+    host(r, "question.next");
+    expect(r.engine.state.timer).toMatchObject({ state: "running", durationMs: 30_000 });
+    // autoNextSeconds does nothing in per-round mode (nothing locks between questions).
+    expect(hostView(r.engine).auto).toMatchObject({ timer: true, nextSeconds: 0 });
+    r.advance(30_000);
+    for (const x of qs) expect(status(r, x.id)).toBe("locked");
+    r.advance(60_000);
+    expect(r.engine.state.phase).toBe("asking");
+    expect(r.engine.state.nextAt).toBeUndefined();
+  });
+});
+
+describe("show the next question after a lock", () => {
+  test("each question follows the last after the pause, and the round stops at its last question", () => {
+    const { r, qs } = setup({ autoStartTimer: true, autoNextSeconds: 5 });
+    host(r, "question.next");
+    r.advance(30_000);                                 // Q1 locks on its timer
+    expect(status(r, qs[0]!.id)).toBe("locked");
+    expect(hostView(r.engine).auto!.nextAt).toBe(r.clock.now() + 5_000);
+    r.advance(4_999);
+    expect(r.engine.state.shown).toBe(1);
+    r.advance(1);                                      // Q2 shows by itself, its timer running
+    expect(r.engine.state.shown).toBe(2);
+    expect(status(r, qs[1]!.id)).toBe("open");
+    expect(r.engine.state.timer.state).toBe("running");
+    host(r, "lock");                                   // a lock by hand counts too
+    r.advance(5_000);
+    expect(r.engine.state.shown).toBe(3);
+    r.advance(30_000);                                 // Q3, the last: locks, and nothing more
+    r.advance(60_000);
+    expect(status(r, qs[2]!.id)).toBe("locked");
+    expect(r.engine.state.phase).toBe("asking");
+    expect(r.engine.state.nextAt).toBeUndefined();
+    expect(hostView(r.engine).can["round.finish"]).toBe(true);
+  });
+
+  test("hold: the next question waits for the host's own Show question", () => {
+    const { r, qs } = setup({ autoNextSeconds: 5 });
+    expect(code(r.engine.command(r.host, "question.hold", {}))).toBe("wrong_phase");
+    host(r, "question.next");
+    host(r, "lock");
+    expect(hostView(r.engine).can["question.hold"]).toBe(true);
+    host(r, "question.hold");
+    expect(hostView(r.engine).auto!.nextAt).toBeNull();
+    r.advance(60_000);
+    expect(r.engine.state.shown).toBe(1);
+    host(r, "question.next");                          // the host steps back in
+    expect(status(r, qs[1]!.id)).toBe("open");
+    host(r, "lock");
+    r.advance(5_000);                                  // and auto-next carries on after the next lock
+    expect(r.engine.state.shown).toBe(3);
+  });
+
+  test("the host's own Show question during the pause cancels the pending one", () => {
+    const { r } = setup({ autoNextSeconds: 10 });
+    host(r, "question.next");
+    host(r, "lock");
+    r.advance(2_000);
+    host(r, "question.next");
+    expect(r.engine.state.shown).toBe(2);
+    r.advance(10_000);
+    expect(r.engine.state.shown).toBe(2);              // Q2 is still open: nothing skipped it
+  });
+
+  test("auto-run off tonight: every click is the host's again; back on for the next lock", () => {
+    const { r } = setup({ autoStartTimer: true, autoNextSeconds: 5 });
+    host(r, "question.next");
+    host(r, "lock");
+    host(r, "night.update", { autoRun: false });
+    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 5, on: false, nextAt: null });
+    r.advance(60_000);
+    expect(r.engine.state.shown).toBe(1);
+    host(r, "question.next");
+    expect(r.engine.state.timer.state).toBe("idle");
+    expect(code(r.engine.command(r.host, "night.update", { autoRun: "yes" }))).toBe("bad_args");
+    host(r, "night.update", { autoRun: true });
+    host(r, "lock");
+    r.advance(5_000);
+    expect(r.engine.state.shown).toBe(3);
+    expect(r.engine.state.timer.state).toBe("running");
+  });
+
+  test("paper teams and a clip question: the night runs on, marking stays manual", () => {
+    const { r, qs, team } = setup({ autoStartTimer: true, autoNextSeconds: 3 }, { clipAt: 1 });
+    host(r, "question.next");
+    r.engine.command(team, "answer.submit", { questionId: qs[0]!.id, value: { type: "choice", index: 0 } });
+    r.advance(30_000);
+    r.advance(3_000);
+    expect(r.engine.state.shown).toBe(2);              // the clip question shows by itself…
+    expect(r.engine.state.timer.state).toBe("idle");   // …but waits for the host's clip and Start timer
+    host(r, "clip.play", { questionId: qs[1]!.id });
+    host(r, "timer.start");
+    r.advance(30_000);
+    r.advance(3_000);
+    r.advance(30_000);
+    expect(r.engine.state.shown).toBe(3);
+    const paper = r.engine.teams().find((t) => t.paper)!;
+    host(r, "answer.paper", { questionId: qs[0]!.id, teamId: paper.id, value: { type: "choice", index: 0 } });
+    host(r, "round.finish");
+    expect(r.engine.state.phase).toBe("marking");
+  });
+
+  test("a restart keeps the pending next question", () => {
+    const { r } = setup({ autoNextSeconds: 5 });
+    host(r, "question.next");
+    host(r, "lock");
+    const r2 = r.restart();
+    rigs.push(r2);
+    expect(r2.engine.state.nextAt).toBe(r2.clock.now() + 5_000);
+    r2.advance(5_000);
+    expect(r2.engine.state.shown).toBe(2);
+  });
+});

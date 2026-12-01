@@ -19,6 +19,9 @@
 //    answer sheets, tick and type in its answers while marking.
 // 6a. tests/e2e/approval-browser.ts: host approval (H-37): the Venue settings switch, a phone that
 //    waits (and still waits after a reload), Let in, Turn away, and a team still waiting at Quiz Start.
+// 6b. tests/e2e/auto-run-browser.ts: auto-run (2026-12-01): the "Running the night" card in Quiz
+//    defaults and a quiz's Settings, the timer starting by itself, the next-question countdown
+//    with Hold, and the night menu's "Auto-run tonight".
 // 7. tests/e2e/console-controls-browser.ts: the Run night "display connected" pill, the
 //    Displays dialog mid-quiz, and changing the host password from the console.
 // 8. tests/e2e/quiz-dates-browser.ts: a quiz's planned date in the builder, and the Quizzes
@@ -60,6 +63,7 @@ results.push(["clips", await step("clips", ["bun", "tests/e2e/clips-browser.ts",
 results.push(["returning teams", await step("returning teams", ["bun", "tests/e2e/returning-teams-browser.ts", join(OUT, "returning-teams")])]);
 results.push(["paper teams", await step("paper teams", ["bun", "tests/e2e/paper-browser.ts", join(OUT, "paper")])]);
 results.push(["host approval", await step("host approval", ["bun", "tests/e2e/approval-browser.ts", join(OUT, "approval")])]);
+results.push(["auto-run", await step("auto-run", ["bun", "tests/e2e/auto-run-browser.ts", join(OUT, "auto-run")])]);
 results.push(["console controls", await step("console controls", ["bun", "tests/e2e/console-controls-browser.ts", join(OUT, "console-controls")])]);
 results.push(["quiz dates", await step("quiz dates", ["bun", "tests/e2e/quiz-dates-browser.ts", join(OUT, "quiz-dates")])]);
 results.push(["AI help", await step("AI help", ["bun", "tests/e2e/ai-browser.ts", join(OUT, "ai")])]);

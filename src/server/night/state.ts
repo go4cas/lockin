@@ -70,6 +70,14 @@ export interface EngineState {
   leaderboardMoment?: Moment | null;
   /** T-24: false when the host switched the Regular's AI lines off for tonight on Run night; absent = on. */
   aiLines?: false;
+  /**
+   * Auto-run (quiz settings autoStartTimer, autoNextSeconds): server time the next question shows
+   * by itself, after the current one locked; absent or null when nothing is pending. Cleared when
+   * a question shows, the phase changes, the host holds it, or auto-run is switched off tonight.
+   */
+  nextAt?: number | null;
+  /** Auto-run: false when the host switched it off for tonight on Run night; absent = as the quiz says. */
+  autoRun?: false;
   /** D1: the join key in the QR code and join link (10 characters); absent on nights opened before it existed. */
   joinKey?: string;
 }

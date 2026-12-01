@@ -12,6 +12,7 @@ import { answerText, halftimeRound, inputOf, timerSecondsOf, valueKey, valueText
 import { LINE_SLOTS } from "./state.ts";
 import { mediaUrl } from "./media.ts";
 import { clipPlay } from "./clip.ts";
+import { autoRunOf } from "./auto.ts";
 import { questionPoints, sourceCredit } from "../../shared/formats.ts";
 import { assetUrl } from "../branding/derive.ts";
 
@@ -442,6 +443,9 @@ export function hostView(e: Engine): HostView {
   let needed: HostView["suddenDeathNeeded"] = null;
   if ((s.phase === "leaderboard" && e.isLastRound()) || s.phase === "sudden_death") needed = e.sdNeeded();
   const regular = s.phase === "ended" ? null : e.regularSwitch();
+  const auto = autoRunOf(e.quiz, s);
+  const autoView = (auto.timer || auto.nextSeconds > 0) && s.phase !== "ended"
+    ? { auto: { ...auto, nextAt: s.phase === "asking" ? s.nextAt ?? null : null } } : {};
   return {
     ...base,
     flash: flash && flash.key !== "no_answer" ? flash : null,
@@ -463,6 +467,7 @@ export function hostView(e: Engine): HostView {
     can: e.can(),
     lines: lines(e),
     ...(regular ? { regular } : {}),
+    ...autoView,
   };
 }
 

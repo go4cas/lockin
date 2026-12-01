@@ -109,6 +109,7 @@ function checkSettings(v: unknown, add: (p: string, m: string) => void): QuizSet
   return {
     lockMode: s.lockMode, timerSeconds: s.timerSeconds, halftimeAfterRound: s.halftimeAfterRound, joker: s.joker,
     maxTeams: s.maxTeams, suddenDeathScope: s.suddenDeathScope, suddenDeathMax: s.suddenDeathMax, closestScoring: s.closestScoring,
+    autoStartTimer: s.autoStartTimer, autoNextSeconds: s.autoNextSeconds,
   };
 }
 

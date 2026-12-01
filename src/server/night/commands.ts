@@ -14,6 +14,7 @@ import type { EngineCommand, GuardReader } from "./guards.ts";
 import { answerPaper, markGroup, markTeam } from "./marking.ts";
 import { sdAsk, sdReveal, sdStart } from "./sudden-death.ts";
 import { joinPrecheck, newRoomCode, rejoinPrecheck, teamAccept, teamDecline, teamJoin, teamLink, teamMoveCode, teamRejoin, teamAddPaper, teamRemove, teamRename, type JoinGuard, type MoveCodes } from "./teams.ts";
+import { questionHold } from "./auto.ts";
 import { clipPauseCmd, clipPlayCmd, clipRestartCmd } from "./clip.ts";
 import { lockCmd, timerAdd, timerPause, timerResume, timerStart } from "./timer.ts";
 import { fail, type Actor, type TeamActor, type Work } from "./work.ts";
@@ -50,6 +51,7 @@ export const ENGINE_COMMANDS: { readonly [N in EngineCommand]: CommandSpec } = {
   "round.finish": { run: (w) => roundFinish(w) },
   "round.next": { run: (w) => roundNext(w) },
   "question.next": { run: (w) => questionNext(w) },
+  "question.hold": { run: (w) => questionHold(w) },
   "timer.start": { run: (w) => timerStart(w) },
   "timer.pause": { run: (w) => timerPause(w) },
   "timer.resume": { run: (w) => timerResume(w) },

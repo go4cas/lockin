@@ -68,8 +68,10 @@ export function primaryAction(view, now = 0) {
       const count = round ? round.questionCount : 0;
       const perRound = night && night.lockMode === "round";
       options.push({ name: "round.finish", args: {}, label: "Finish the round", hint: "Every question is locked. Go to marking." });
+      const nextAt = view.auto ? view.auto.nextAt : null;
       options.push({ name: "question.next", args: {}, label: `Show question ${shown + 1}`,
-        hint: shown + 1 === count ? "The last question of the round." : `Then ${count - shown - 1} more.` });
+        hint: typeof nextAt === "number" ? `Shows by itself in ${Math.max(0, Math.round((nextAt - now) / 1000))} s, or press now.`
+          : shown + 1 === count ? "The last question of the round." : `Then ${count - shown - 1} more.` });
       options.push({ name: "timer.start", args: {}, label: perRound ? "Start the round timer" : "Start the timer",
         hint: perRound ? "Every question shown so far locks together when it ends." : "The question locks when it ends." });
       options.push({ name: "lock", args: {}, label: perRound ? "Lock the round now" : "Lock now",

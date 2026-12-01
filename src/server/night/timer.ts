@@ -5,6 +5,7 @@ import type { CommandResult } from "../ws.ts";
 import { timerSecondsOf } from "./quiz.ts";
 import type { Scheduler } from "./scheduler.ts";
 import { autoMarkAtLock } from "./marking.ts";
+import { scheduleNext } from "./auto.ts";
 import { fail, OK, type Work } from "./work.ts";
 
 export function timerStart(w: Work): CommandResult {
@@ -69,6 +70,7 @@ export function lockOpen(w: Work, at: number): void {
   if (s.phase === "asking") {
     s.lines.locked = all ? w.pick("all_locked", { n: r.teams().length }) : w.pick("locked");
     if (w.quiz.settings.lockMode === "question") s.lines.question = null;
+    scheduleNext(w);   // auto-run: the next question shows by itself after a pause
     // no_answer flashes, each only for the team concerned (10.4)
     const lastQ = ids[ids.length - 1]!;
     for (const tid of r.participants(lastQ)) {
