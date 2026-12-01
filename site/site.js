@@ -105,7 +105,7 @@
       opts.forEach(function (b) { b.setAttribute("aria-checked", b === btn ? "true" : "false"); });
       picked = btn.getAttribute("data-a");
       strip.classList.add("sent");
-      strip.innerHTML = "The quizmaster has <b></b>";
+      strip.innerHTML = "Your answer is in: <b></b>";
       strip.querySelector("b").textContent = picked;
       yours.textContent = picked;
       if (byUser && dots[1] && !dots[1].classList.contains("on")) { dots[1].classList.add("on"); ans.textContent = String(Math.max(+ans.textContent, 2)); }

@@ -26,6 +26,7 @@
     </a>
     <nav class="top-nav" aria-label="Sections">
       <a href="#night">The night</a>
+      <a href="#how">How it works</a>
       <a href="#features">Features</a>
       <a href="#colour">Your look</a>
       <a href="#ai">AI help</a>
@@ -314,10 +315,123 @@
   </div>
 </section>
 
+<!-- ============================================================ HOW IT CONNECTS -->
+<section class="how" id="how" aria-labelledby="how-title">
+  <div class="sec-head">
+    <p class="overline">02 · How it connects</p>
+    <h2 id="how-title">One web address. <span class="dim">Nothing to wire up.</span></h2>
+    <p class="sec-lede">Every screen talks to one place over the internet: Lock-In, at your quiz's web address. The host's laptop, the pub TV and the team phones never need to share a network or find each other. No ports to open, no casting to set up.</p>
+  </div>
+  <div class="how-diagram reveal" role="img" aria-label="The host console, the pub display and the team phones each connect over the internet to Lock-In at one web address. An optional HDMI cable can run from the host laptop to the display.">
+        <svg viewBox="0 0 1000 660" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+          <!-- The internet: a ring with the countdown arc -->
+          <circle cx="500" cy="335" r="175" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="3 7"></circle>
+          <path d="M500 160 A175 175 0 0 1 675 335" fill="none" stroke="var(--venue)" stroke-width="2" opacity="0.55"></path>
+          <text class="hw-over" x="500" y="200" text-anchor="middle">THE INTERNET</text>
+
+          <!-- HDMI cable (optional) -->
+          <path class="hw-cable" d="M150 86 V54 H850 V78"></path>
+          <rect x="318" y="34" width="364" height="40" rx="8" fill="var(--ink)"></rect>
+          <text class="hw-sub" x="500" y="50" text-anchor="middle">Or: an HDMI cable from the host laptop</text>
+          <text class="hw-meta" x="500" y="67" text-anchor="middle">second screen, extend not mirror, no pairing</text>
+
+          <!-- Connections, under the devices -->
+          <path class="hw-net-base" d="M204 128 C 320 128 290 320 355 320"></path>
+          <path class="hw-net hw-flow" d="M204 128 C 320 128 290 320 355 320"></path>
+          <path class="hw-net-base" d="M788 128 C 680 128 710 320 645 320"></path>
+          <path class="hw-net hw-flow" d="M788 128 C 680 128 710 320 645 320"></path>
+          <path class="hw-net-base" d="M240 562 C 320 562 420 490 420 408"></path>
+          <path class="hw-net hw-flow" d="M240 562 C 320 562 420 490 420 408"></path>
+
+          <!-- The network each device uses -->
+          <rect x="246" y="208" width="104" height="26" rx="13" fill="var(--ink)" stroke="var(--line-strong)"></rect>
+          <text class="hw-pill" x="298" y="225" text-anchor="middle">staff wifi</text>
+          <rect x="622" y="208" width="146" height="26" rx="13" fill="var(--ink)" stroke="var(--line-strong)"></rect>
+          <text class="hw-pill" x="695" y="225" text-anchor="middle">wired or strong wifi</text>
+          <rect x="282" y="497" width="166" height="26" rx="13" fill="var(--ink)" stroke="var(--line-strong)"></rect>
+          <text class="hw-pill" x="365" y="514" text-anchor="middle">guest wifi or mobile data</text>
+
+          <!-- The server -->
+          <rect x="355" y="264" width="290" height="144" rx="16" fill="var(--smoke)" stroke="var(--line-strong)"></rect>
+          <text class="hw-over" x="500" y="294" text-anchor="middle">THE SERVER</text>
+          <text class="hw-big" x="500" y="332" text-anchor="middle">Lock-In</text>
+          <text class="hw-sub" x="500" y="358" text-anchor="middle">your quiz's web address</text>
+          <text class="hw-meta" x="500" y="380" text-anchor="middle">pages + live updates</text>
+
+          <text class="hw-voice" x="560" y="448" text-anchor="middle">The devices never talk to each other</text>
+          <text class="hw-voice" x="560" y="468" text-anchor="middle">or need the same network.</text>
+
+          <!-- Host console: a laptop -->
+          <rect x="100" y="88" width="104" height="66" rx="6" fill="var(--smoke)" stroke="var(--fog)" stroke-width="1.6"></rect>
+          <rect x="110" y="98" width="84" height="8" rx="2" fill="var(--line-strong)"></rect>
+          <rect x="110" y="112" width="52" height="5" rx="2" fill="var(--line-strong)"></rect>
+          <rect x="150" y="132" width="44" height="14" rx="5" fill="var(--venue)"></rect>
+          <path d="M86 158 H218 L210 166 H94 Z" fill="var(--fog)"></path>
+          <text class="hw-title" x="40" y="200">Host console</text>
+          <text class="hw-path" x="40" y="222">/host</text>
+          <text class="hw-sub" x="40" y="242">Laptop or tablet browser</text>
+
+          <!-- Pub display: a TV showing the countdown -->
+          <rect x="788" y="80" width="124" height="76" rx="5" fill="var(--smoke)" stroke="var(--fog)" stroke-width="1.6"></rect>
+          <circle cx="850" cy="118" r="20" fill="none" stroke="var(--line-strong)" stroke-width="4"></circle>
+          <path d="M850 98 A20 20 0 0 1 870 118" fill="none" stroke="var(--venue)" stroke-width="4"></path>
+          <text class="hw-tv-num" x="850" y="124" text-anchor="middle">20</text>
+          <path d="M836 156 L830 168 M864 156 L870 168" stroke="var(--fog)" stroke-width="1.6"></path>
+          <text class="hw-title" x="960" y="200" text-anchor="end">Pub display</text>
+          <text class="hw-path" x="960" y="222" text-anchor="end">/display</text>
+          <text class="hw-sub" x="960" y="242" text-anchor="end">TV browser or Google TV device</text>
+          <text class="hw-meta" x="960" y="261" text-anchor="end">paired once with a 6-digit code</text>
+          <g transform="translate(722 292)">
+            <path d="M0 6 H7 L15 0 V22 L7 16 H0 Z" fill="var(--fog)"></path>
+            <path d="M20 5 Q25 11 20 17 M24 1 Q32 11 24 21" fill="none" stroke="var(--fog)" stroke-width="1.6" stroke-linecap="round"></path>
+          </g>
+          <text class="hw-sub" x="960" y="301" text-anchor="end">Video and audio clips play</text>
+          <text class="hw-sub" x="960" y="319" text-anchor="end">only here, on the pub speakers</text>
+
+          <!-- Team phones -->
+          <rect x="90" y="528" width="40" height="70" rx="8" fill="var(--smoke)" stroke="var(--fog)" stroke-width="1.6"></rect>
+          <circle cx="110" cy="550" r="9" fill="var(--team-1)"></circle><text class="hw-bub" x="110" y="553" text-anchor="middle">QA</text>
+          <rect x="97" y="566" width="26" height="6" rx="3" fill="var(--line-strong)"></rect>
+          <rect x="97" y="578" width="26" height="9" rx="3" fill="var(--venue)"></rect>
+          <rect x="142" y="540" width="40" height="70" rx="8" fill="var(--smoke)" stroke="var(--fog)" stroke-width="1.6"></rect>
+          <circle cx="162" cy="562" r="9" fill="var(--team-2)"></circle><text class="hw-bub" x="162" y="565" text-anchor="middle">LQ</text>
+          <rect x="149" y="578" width="26" height="6" rx="3" fill="var(--line-strong)"></rect>
+          <rect x="149" y="590" width="26" height="9" rx="3" fill="var(--venue)"></rect>
+          <rect x="194" y="528" width="40" height="70" rx="8" fill="var(--smoke)" stroke="var(--fog)" stroke-width="1.6"></rect>
+          <circle cx="214" cy="550" r="9" fill="var(--team-3)"></circle><text class="hw-bub" x="214" y="553" text-anchor="middle">AQ</text>
+          <rect x="201" y="566" width="26" height="6" rx="3" fill="var(--line-strong)"></rect>
+          <rect x="201" y="578" width="26" height="9" rx="3" fill="var(--venue)"></rect>
+          <text class="hw-title" x="40" y="640">Team phones</text>
+          <text class="hw-path" x="196" y="640">/j/:code</text>
+          <text class="hw-sub" x="270" y="574">Any modern phone browser,</text>
+          <text class="hw-sub" x="270" y="593">added to the home screen (PWA)</text>
+          <text class="hw-meta" x="270" y="612">join by QR or room code</text>
+          <text class="hw-meta" x="270" y="630">one phone per team, rejoin code</text>
+
+          <!-- Legend -->
+          <g transform="translate(700 576)">
+            <path class="hw-net" d="M0 8 H40"></path>
+            <text class="hw-meta" x="52" y="12">over the internet (live)</text>
+            <path class="hw-cable" d="M0 38 H40"></path>
+            <text class="hw-meta" x="52" y="42">cable in the room</text>
+          </g>
+        </svg>
+  </div>
+  <p class="how-swipe" aria-hidden="true">Swipe to see the whole picture →</p>
+  <ul class="how-notes">
+    <li><p class="overline">Setup</p><h3>Nothing to set up on the network</h3><p>No ports, no casting, no devices finding each other. Each screen needs a browser and an internet connection, and that's it.</p></li>
+    <li><p class="overline">The display</p><h3>Two ways to show the quiz</h3><p>Open the display page on a TV browser or a Google TV stick and pair it once with a 6-digit code. Or plug the host's laptop in by HDMI and drag the display window to the second screen.</p></li>
+    <li><p class="overline">Team phones</p><h3>An app without the app store</h3><p>Teams play in the phone's browser. They can add it to the home screen, and next week it opens full screen like an app. The host's console installs the same way.</p></li>
+    <li><p class="overline">Guest wifi</p><h3>Sign-in pages and filters</h3><p>If the guest wifi has a sign-in page or blocks sites, it has to let your quiz's address through. Teams on mobile data aren't affected at all.</p></li>
+    <li><p class="overline">If the internet drops</p><h3>Nothing is lost</h3><p>The night lives on the server. Phones on mobile data carry on, and any screen that drops off picks up the same night, the same answers and the same scores when it's back.</p></li>
+    <li><p class="overline">Media</p><h3>Pictures everywhere, clips on the TV</h3><p>Pictures show on the TV and the phones. Video and sound clips play only on the TV, through the pub speakers, so the whole room hears the same thing.</p></li>
+  </ul>
+</section>
+
 <!-- ============================================================ FEATURES -->
 <section class="features" id="features" aria-labelledby="feat-title">
   <div class="sec-head">
-    <p class="overline">02 · What's in the box</p>
+    <p class="overline">03 · What's in the box</p>
     <h2 id="feat-title">Everything a quiz night needs. <span class="dim">Nothing it doesn't.</span></h2>
   </div>
 
@@ -332,7 +446,7 @@
     <div class="index-list">
       <h3 class="chapter"><span>A</span>On the night</h3>
       <ol class="rows">
-        <li class="row" data-shot="img/phone-question.webp" data-kind="phone" data-cap="A team's phone, mid-question">
+        <li class="row" data-shot="img/phone-join.webp" data-kind="phone" data-cap="Joining from a phone, with the pub's logo">
           <span class="row-n">01</span>
           <div><h4>Phones are the answer sheets</h4>
           <p>Scan the QR code on the TV and you're in. It installs to the home screen like an app, keeps working through a dropped signal, and a team can swap to a new phone without losing a point.</p></div>
@@ -347,93 +461,98 @@
           <div><h4>One console for the host</h4>
           <p>Lobby, Ask, Lock, Reveal, Table: one big button for the next step, the answer and your notes in front of you, and every team's status down the side. Works on a laptop or a tablet.</p></div>
         </li>
-        <li class="row" data-shot="img/display-locked.webp" data-kind="tv" data-cap="Answers locked on the TV">
+        <li class="row" data-shot="img/auto-run.webp" data-kind="desk" data-cap="Quiz settings: running the night">
           <span class="row-n">04</span>
+          <div><h4>A night that can run itself</h4>
+          <p>Switch on as much or as little as you like: start the quiz at the planned time, start each timer as the question goes up, show the next question by itself, lock early once every team has answered, and time the sudden-death questions too. You can step in at any moment.</p></div>
+        </li>
+        <li class="row" data-shot="img/display-locked.webp" data-kind="tv" data-cap="Answers locked on the TV">
+          <span class="row-n">05</span>
           <div><h4>Locks that actually lock</h4>
           <p>The server holds the lock, not the phone. Lock each question on its timer, or keep a whole round open and collect it at the end, like paper sheets.</p></div>
         </li>
         <li class="row" data-shot="img/display-choice.webp" data-kind="tv" data-cap="A six-option question on the TV">
-          <span class="row-n">05</span>
+          <span class="row-n">06</span>
           <div><h4>Every kind of question</h4>
           <p>Typed answers with as many accepted spellings as you like, multiple choice from two to six options, numbers, closest-wins, and dates or times to the year, day or minute. Add a picture to any of them.</p></div>
         </li>
         <li class="row" data-shot="img/display-picture.webp" data-kind="tv" data-cap="A picture question on the TV">
-          <span class="row-n">06</span>
+          <span class="row-n">07</span>
           <div><h4>Picture, sound and video rounds</h4>
           <p>Clips play on the TV through the pub speakers, with Play, Pause and Restart on the console, and again at the reveal. Phones get a nudge to look up instead.</p></div>
         </li>
         <li class="row" data-shot="img/phone-joker.webp" data-kind="phone" data-cap="Playing the joker on a phone">
-          <span class="row-n">07</span>
+          <span class="row-n">08</span>
           <div><h4>Bonus points and jokers</h4>
           <p>Make a hard one worth up to ten points. Each team gets a joker to play before a round: that round counts double, bonus points included.</p></div>
         </li>
         <li class="row" data-shot="img/display-deadlock.webp" data-kind="tv" data-cap="Deadlock, the sudden-death tie-breaker">
-          <span class="row-n">08</span>
+          <span class="row-n">09</span>
           <div><h4>Deadlock settles ties</h4>
           <p>Level on points, then on round wins? Sudden death, one question at a time, with its own red look on every screen. You set how many goes before they share it.</p></div>
         </li>
         <li class="row" data-shot="img/paper-marking.webp" data-kind="desk" data-cap="Marking a paper team on the console">
-          <span class="row-n">09</span>
+          <span class="row-n">10</span>
           <div><h4>Paper teams still welcome</h4>
           <p>No phone, no problem. Add a paper team in the lobby, print answer sheets, and tick them off as you mark. They're on the same table as everyone else.</p></div>
         </li>
         <li class="row" data-shot="img/display-table.webp" data-kind="tv" data-cap="The table, with commentary">
-          <span class="row-n">10</span>
+          <span class="row-n">11</span>
           <div><h4>Commentary between rounds</h4>
           <p>The table spots the story (a runaway leader, a three-way fight, a big drop) and the TV says something about it. "Three teams, two points, one quiz."</p></div>
         </li>
         <li class="row" data-shot="img/approval-lobby.webp" data-kind="desk" data-cap="A team waiting to be let in">
-          <span class="row-n">11</span>
+          <span class="row-n">12</span>
           <div><h4>You decide who plays</h4>
           <p>Turn on host approval and new teams wait for a tap before they join, so a room code passed round outside the pub goes nowhere. Regulars can still walk straight in.</p></div>
         </li>
       </ol>
 
       <h3 class="chapter"><span>B</span>Before the night</h3>
-      <ol class="rows" start="12">
+      <ol class="rows" start="13">
         <li class="row" data-shot="img/builder.webp" data-kind="desk" data-cap="Building a round">
-          <span class="row-n">12</span>
+          <span class="row-n">13</span>
           <div><h4>A builder made for quizmasters</h4>
           <p>Rounds, timers, host notes and accepted answers in plain forms, saved as you type. A "What needs fixing" list tells you what's missing before the night, not during it.</p></div>
         </li>
         <li class="row" data-shot="img/opentdb.webp" data-kind="tv" data-cap="An Open Trivia DB question, credited on the TV">
-          <span class="row-n">13</span>
+          <span class="row-n">14</span>
           <div><h4>Thousands of questions on tap</h4>
-          <p>Short of a round? Pull questions from Open Trivia DB by category and difficulty, keep the good ones, swap the rest. They're credited on screen, as the licence asks.</p></div>
+          <p>Short of a round? Pull questions from Open Trivia DB by category and difficulty, keep the good ones, swap the rest. An untitled round takes the category's name, and every question is credited on screen, as the licence asks.</p></div>
         </li>
         <li class="row" data-shot="img/library.webp" data-kind="desk" data-cap="The quiz library">
-          <span class="row-n">14</span>
+          <span class="row-n">15</span>
           <div><h4>Demo quizzes and a tidy library</h4>
           <p>Two demo quizzes come built in: a quick one for a test run and a full tour of every feature. Date your quizzes, see when each last ran, and open tonight's in one tap.</p></div>
         </li>
         <li class="row" data-shot="img/history.webp" data-kind="desk" data-cap="A past night in History">
-          <span class="row-n">15</span>
+          <span class="row-n">16</span>
           <div><h4>Every night on record</h4>
           <p>Scores, answers and results are kept from the first night, so a dispute at the bar can be settled with the actual answer, and the hall of fame has something to count.</p></div>
         </li>
       </ol>
 
       <h3 class="chapter"><span>C</span>Your pub, your look</h3>
-      <ol class="rows" start="16">
-        <li class="row" data-shot="img/branding.webp" data-kind="desk" data-cap="Branding, with a live TV and phone preview">
-          <span class="row-n">16</span>
+      <ol class="rows" start="17">
+        <li class="row" data-shot="img/venue-lobby.webp" data-kind="tv" data-cap="A sample pub's logo, big on the TV lobby">
+          <span class="row-n">17</span>
           <div><h4>Your name, your logo, your colour</h4>
-          <p>Set one colour and every screen follows: TV, phones and console. Add your logo, a picture for behind the TV, and pick a countdown style. <a href="#colour">Try it on this page.</a></p></div>
+          <p>Set one colour and every screen follows: TV, phones and console. Your logo goes up big on the TV's lobby and holding page, and on every phone as teams join. Add a picture for behind the TV and pick a countdown style. <a href="#colour">Try it on this page.</a></p></div>
         </li>
         <li class="row" data-shot="img/themes.webp" data-kind="desk" data-cap="Saved themes in Venue settings">
-          <span class="row-n">17</span>
+          <span class="row-n">18</span>
           <div><h4>Themes to switch and share</h4>
           <p>Save a look for Christmas, switch back on Boxing Day. Export a theme as one file and import it at your other pub.</p></div>
         </li>
         <li class="row" data-shot="img/hall-of-fame.webp" data-kind="tv" data-cap="The hall of fame on the holding screen">
-          <span class="row-n">18</span>
+          <span class="row-n">19</span>
           <div><h4>Regulars and a hall of fame</h4>
           <p>Phones remember their team, so regulars are back in a tap. Most wins, most nights and recent winners go up on the holding screen. Rename, merge or retire teams as you like.</p></div>
         </li>
-        <li class="row" data-shot="img/display-holding.webp" data-kind="tv" data-cap="The holding page before the quiz">
-          <span class="row-n">19</span>
+        <li class="row" data-shot="img/halftime-panels.webp" data-kind="tv" data-cap="The holding panels, back at halftime">
+          <span class="row-n">20</span>
           <div><h4>A holding page that sells the night</h4>
-          <p>Before the quiz, the TV turns through the start time, tonight's prizes with pictures, your poster and the hall of fame, with the QR code always in the corner.</p></div>
+          <p>Before the quiz, the TV turns through the start time, tonight's prizes with pictures, up to three of your own posters and the hall of fame, with the QR code always in the corner. Switch it on for halftime too, while the bar does its busiest ten minutes.</p></div>
         </li>
       </ol>
     </div>
@@ -444,7 +563,7 @@
 <section class="colour" id="colour" aria-labelledby="colour-title">
   <div class="colour-in">
     <div>
-      <p class="overline">03 · Your look</p>
+      <p class="overline">04 · Your look</p>
       <h2 id="colour-title">One colour. <span class="dim">Every screen.</span></h2>
       <p class="sec-lede">A venue sets a single main colour and Lock-In works out the rest, the same way the real Branding page does. Pick one and watch this whole page change.</p>
     </div>
@@ -477,7 +596,7 @@
 <!-- ============================================================ AI -->
 <section class="ai" id="ai" aria-labelledby="ai-title">
   <div class="sec-head">
-    <p class="overline">04 · AI help, if you want it</p>
+    <p class="overline">05 · AI help, if you want it</p>
     <h2 id="ai-title">Four extra hands <span class="dim">behind the bar.</span></h2>
     <p class="sec-lede">Optional help from AI, each with one job. It suggests and you decide: nothing changes a question, a mark or a score until you tap.</p>
   </div>
@@ -539,7 +658,7 @@
 <!-- ============================================================ RUN IT -->
 <section class="run" id="run" aria-labelledby="run-title">
   <div class="sec-head">
-    <p class="overline">05 · Run it</p>
+    <p class="overline">06 · Run it</p>
     <h2 id="run-title">Yours to run. <span class="dim">Free for good.</span></h2>
   </div>
   <div class="run-grid">
