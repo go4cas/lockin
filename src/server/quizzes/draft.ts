@@ -111,6 +111,7 @@ function checkSettings(v: unknown, add: (p: string, m: string) => void): QuizSet
     maxTeams: s.maxTeams, suddenDeathScope: s.suddenDeathScope, suddenDeathMax: s.suddenDeathMax, closestScoring: s.closestScoring,
     autoStartTimer: s.autoStartTimer, autoNextSeconds: s.autoNextSeconds,
     suddenDeathAutoTimer: s.suddenDeathAutoTimer, lockWhenAllAnswered: s.lockWhenAllAnswered,
+    autoStartAtPlanned: s.autoStartAtPlanned,
   };
 }
 

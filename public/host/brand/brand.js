@@ -115,6 +115,7 @@ const venue = reactive({
   qdAutoTimer: false,
   qdAutoNextOn: false,
   qdAllIn: false,
+  qdAutoStart: false,
   qdSdTimer: false,
   /** seconds, as typed; used while qdAutoNextOn */ qdAutoNext: "5",
   minutesBefore: "30",
@@ -215,6 +216,7 @@ function draftFromVenue(v) {
   venue.qdAutoTimer = qd.settings.autoStartTimer === true;
   venue.qdAutoNextOn = (qd.settings.autoNextSeconds || 0) > 0;
   venue.qdAllIn = qd.settings.lockWhenAllAnswered === true;
+  venue.qdAutoStart = qd.settings.autoStartAtPlanned === true;
   venue.qdSdTimer = qd.settings.suddenDeathAutoTimer === true;
   venue.qdAutoNext = venue.qdAutoNextOn ? String(qd.settings.autoNextSeconds) : "5";
 }
@@ -257,6 +259,7 @@ function venueFromDraft() {
         autoNextSeconds: venue.qdAutoNextOn ? typed(venue.qdAutoNext) : 0,
         suddenDeathAutoTimer: venue.qdSdTimer,
         lockWhenAllAnswered: venue.qdAllIn,
+        autoStartAtPlanned: venue.qdAutoStart,
       },
     },
     joinApproval: venue.joinApproval,
@@ -714,6 +717,9 @@ function quizDefaultsTab() {
       <h2>A new quiz</h2>
       ${numberField("qd-rounds", "Rounds", "qdRounds", 1, 20, "rounds", "1 to 20. You can add or remove rounds in the quiz.")}
       ${numberField("qd-questions", "Questions in each round", "qdQuestions", 1, 30, "questions", "1 to 30.")}
+      <div class="field"><span class="l">Start the quiz</span>
+        <div class="ctl">${seg("Start the quiz", [["false", "When the host presses Start"], ["true", "At the planned start"]], () => String(venue.qdAutoStart), (v) => { venue.qdAutoStart = v === "true"; })}
+        <p class="hint">Uses the start time set on Run night. Joining closes then. Not if no team has joined, and it waits while teams wait to be let in.</p></div></div>
     </section>
     <section class="card form-card cols">
       <h2>Answers</h2>

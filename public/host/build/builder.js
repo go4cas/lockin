@@ -456,6 +456,9 @@ export function mountBuilder(root, quizId) {
           <button type="button" class="btn ghost small" hidden="${() => !d().date}" @click="${() => { d().date = ""; }}">Clear date</button></div>
         <p class="hint">Optional: the night you plan to run it. Quizzes lists it under Upcoming, and under Past once the day has gone.</p></div>
       </div>
+      <div class="field"><span class="l">Start the quiz</span>
+        <div class="ctl">${seg("Start the quiz", [["false", "When I press Start"], ["true", "At the planned start"]], () => d().settings.autoStartAtPlanned === true, (v) => { d().settings.autoStartAtPlanned = v === "true"; })}
+        <p class="hint">Uses the start time set on Run night. Joining closes then, as when you press Start. Not if no team has joined, and it waits while teams wait to be let in.</p></div></div>
       <div class="field"><span class="l">Ready to run</span>
         <div class="ctl readiness">
           <p class="hint" hidden="${() => !ui.ready}"><span class="pill ok"><i></i>Ready</span> Every round has questions and every question has an answer.</p>
