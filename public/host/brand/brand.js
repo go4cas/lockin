@@ -112,8 +112,16 @@ const venue = reactive({
   qdJoker: false,
   /** @type {"closest" | "range"} */ qdClosest: "closest",
   /** @type {"first" | "all"} */ qdScope: "first",
+  qdAutoTimer: false,
+  qdAutoNextOn: false,
+  qdAllIn: false,
+  qdAutoStart: false,
+  qdSdTimer: false,
+  /** seconds, as typed; used while qdAutoNextOn */ qdAutoNext: "5",
   minutesBefore: "30",
   panelSeconds: "12",
+  /** H-17 halftime: the panels also take turns with the standings at halftime */
+  atHalftime: false,
   /** @type {string | null} "assets/<file>" */
   poster: null,
   /** every panel, in order, with on/off */
@@ -180,6 +188,7 @@ function draftFromVenue(v) {
   venue.minutesBefore = String(v.holding.minutesBefore);
   venue.panelSeconds = String(v.holding.panelSeconds);
   venue.poster = v.holding.poster;
+  venue.atHalftime = v.holding.atHalftime === true;
   const on = v.holding.panels;
   venue.panels = [
     ...on.map((id) => ({ id, on: true })),
@@ -204,6 +213,12 @@ function draftFromVenue(v) {
   venue.qdJoker = qd.settings.joker;
   venue.qdClosest = qd.settings.closestScoring;
   venue.qdScope = qd.settings.suddenDeathScope;
+  venue.qdAutoTimer = qd.settings.autoStartTimer === true;
+  venue.qdAutoNextOn = (qd.settings.autoNextSeconds || 0) > 0;
+  venue.qdAllIn = qd.settings.lockWhenAllAnswered === true;
+  venue.qdAutoStart = qd.settings.autoStartAtPlanned === true;
+  venue.qdSdTimer = qd.settings.suddenDeathAutoTimer === true;
+  venue.qdAutoNext = venue.qdAutoNextOn ? String(qd.settings.autoNextSeconds) : "5";
 }
 
 /** A number field as typed: a number when it reads as one, else the text, so the server can say what is wrong. @param {string} v */
@@ -222,6 +237,7 @@ function venueFromDraft() {
       panels: venue.panels.filter((p) => p.on).map((p) => p.id),
       panelSeconds: venue.panelSeconds.trim() === "" || !Number.isFinite(every) ? venue.panelSeconds : every,
       poster: venue.poster,
+      atHalftime: venue.atHalftime,
     },
     afterWinner: {
       mode: venue.afterMode,
@@ -239,6 +255,11 @@ function venueFromDraft() {
         suddenDeathScope: venue.qdScope,
         suddenDeathMax: typed(venue.qdSdMax),
         closestScoring: venue.qdClosest,
+        autoStartTimer: venue.qdAutoTimer,
+        autoNextSeconds: venue.qdAutoNextOn ? typed(venue.qdAutoNext) : 0,
+        suddenDeathAutoTimer: venue.qdSdTimer,
+        lockWhenAllAnswered: venue.qdAllIn,
+        autoStartAtPlanned: venue.qdAutoStart,
       },
     },
     joinApproval: venue.joinApproval,
@@ -614,6 +635,14 @@ function holdingTab() {
       <p class="hint" style="margin-top:8px">Panels that are on are shown in this order.</p>
     </div>
     <div class="card">
+      <h2>Halftime</h2>
+      <div class="panel-row">
+        <input type="checkbox" class="switch" id="panels-halftime" checked="${() => venue.atHalftime}" @change="${(/** @type {Event} */ e) => { venue.atHalftime = /** @type {HTMLInputElement} */ (e.target).checked; }}">
+        <label class="name" for="panels-halftime">Also show the panels at halftime</label>
+      </div>
+      <p class="hint" style="margin-top:6px">The standings take turns with your panels: standings, a panel, standings, the next panel, each for the time set above. Only the panels that still make sense once the quiz has started are used (home screen, poster, prizes, hall of fame); countdown, teams and how to join are skipped. Off, halftime shows the standings only.</p>
+    </div>
+    <div class="card">
       <h2>Poster</h2>
       <div class="row poster-row">
         ${() => (venue.poster ? html`<img class="poster-thumb" src="${assetUrl(venue.poster)}" alt="Your poster">` : html`<span class="poster-thumb none">No poster</span>`)}
@@ -688,12 +717,27 @@ function quizDefaultsTab() {
       <h2>A new quiz</h2>
       ${numberField("qd-rounds", "Rounds", "qdRounds", 1, 20, "rounds", "1 to 20. You can add or remove rounds in the quiz.")}
       ${numberField("qd-questions", "Questions in each round", "qdQuestions", 1, 30, "questions", "1 to 30.")}
+      <div class="field"><span class="l">Start the quiz</span>
+        <div class="ctl">${seg("Start the quiz", [["false", "When the host presses Start"], ["true", "At the planned start"]], () => String(venue.qdAutoStart), (v) => { venue.qdAutoStart = v === "true"; })}
+        <p class="hint">Uses the start time set on Run night. Joining closes then. Not if no team has joined, and it waits while teams wait to be let in.</p></div></div>
     </section>
     <section class="card form-card cols">
       <h2>Answers</h2>
       <div class="field"><span class="l">Lock answers</span>
         <div class="ctl">${seg("Lock answers", [["question", "After each question"], ["round", "At the end of each round"]], () => venue.qdLock, (v) => { venue.qdLock = /** @type {any} */ (v); })}</div></div>
       ${numberField("qd-timer", "Timer per question", "qdTimer", 10, 300, "seconds", "10 to 300. A question can set its own.", 5)}
+      <div class="field"><span class="l">Start the timer</span>
+        <div class="ctl">${seg("Start the timer", [["false", "When I press Start"], ["true", "When the question shows"]], () => String(venue.qdAutoTimer), (v) => { venue.qdAutoTimer = v === "true"; })}
+        <p class="hint">With answers locking at the end of each round, the round timer starts when the last question shows. A question with a sound or video clip waits for the host.</p></div></div>
+      <div class="field"><span class="l">Next question</span>
+        <div class="ctl">${seg("Next question", [["false", "When I press Show"], ["true", "By itself after a lock"]], () => String(venue.qdAutoNextOn), (v) => { venue.qdAutoNextOn = v === "true"; })}</div></div>
+      <div class="field" hidden="${() => !venue.qdAutoNextOn}"><label class="l" for="qd-autonext">Pause before it</label>
+        <div class="ctl"><div class="unit"><input id="qd-autonext" class="input short" type="number" min="3" max="60" inputmode="numeric"
+          value="${() => venue.qdAutoNext}" @input="${(/** @type {Event} */ e) => { venue.qdAutoNext = /** @type {HTMLInputElement} */ (e.target).value; }}"><span>seconds after the lock</span></div>
+        <p class="hint">3 to 60. Only when answers lock after each question. Stops at the last question of each round: marking and the reveal stay the host's.</p></div></div>
+      <div class="field"><span class="l">Lock early</span>
+        <div class="ctl">${seg("Lock early", [["false", "When the timer ends"], ["true", "Once every team has answered"]], () => String(venue.qdAllIn), (v) => { venue.qdAllIn = v === "true"; })}
+        <p class="hint">Locks the moment the last phone answers (a round: once its last question is shown). Not while a paper team is playing.</p></div></div>
     </section>
     <section class="card form-card cols">
       <h2>Rounds and teams</h2>
@@ -716,6 +760,9 @@ function quizDefaultsTab() {
       <div class="field"><span class="l">Sudden death decides</span>
         <div class="ctl">${seg("Sudden death decides", [["first", "First place only"], ["all", "Every tied place"]], () => venue.qdScope, (v) => { venue.qdScope = /** @type {any} */ (v); })}</div></div>
       ${numberField("qd-sdmax", "Sudden-death questions", "qdSdMax", 1, 10, "per place, at most", "1 to 10. After that the place is shared.")}
+      <div class="field"><span class="l">Sudden-death timer</span>
+        <div class="ctl">${seg("Sudden-death timer", [["false", "When I press Start"], ["true", "When the question is asked"]], () => String(venue.qdSdTimer), (v) => { venue.qdSdTimer = v === "true"; })}
+        <p class="hint">A question with a sound or video clip waits for the host.</p></div></div>
     </section>
     ${message()}
     ${venueActions()}

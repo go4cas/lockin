@@ -27,6 +27,11 @@ export interface QuizSettings {
   suddenDeathScope: "first" | "all";           // default "first"
   suddenDeathMax: number;                      // 1..10, default 3
   closestScoring: "closest" | "range";         // default "closest"
+  autoStartTimer: boolean;                     // default false: the timer starts by itself when a question shows (round mode: when the last one shows); never for a question with a clip
+  autoNextSeconds: number;                     // 0 = off (default), 3..60: after a question locks, the next one shows by itself this long after (per-question lock mode only; stops at the round's last question)
+  suddenDeathAutoTimer: boolean;               // default false: a sudden-death question's timer starts by itself when it is asked (never for a clip)
+  lockWhenAllAnswered: boolean;                // default false: lock as soon as every phone team has answered (per-round mode: every question, once the last is shown); not while a paper team is playing
+  autoStartAtPlanned: boolean;                 // default false: Quiz Start happens by itself at the night's planned start (not with no teams in; waits while teams wait to be let in)
 }
 
 export interface Round {
@@ -206,6 +211,7 @@ export interface VenueFile {
     panels: HoldingPanel[];                    // shown in this order; default all seven
     panelSeconds: number;                      // 5..60, default 12: how long each panel stays up
     poster: string | null;                     // "assets/<file>" for the poster panel, JPEG/PNG/WebP <= 5 MB; null = the Lock-In mark
+    atHalftime: boolean;                       // H-17 halftime (Cas 2026-12-01): the panels also take turns with the standings at halftime; default false
   };
   afterWinner: {                               // Quiz End: winner screen, then final standings (T-12)
     mode: "timer" | "host";                    // timer: standings after `seconds`; host: on the host's Next (final.show). Default "timer"
@@ -262,7 +268,15 @@ export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
   suddenDeathScope: "first",
   suddenDeathMax: 3,
   closestScoring: "closest",
+  autoStartTimer: false,
+  autoNextSeconds: 0,
+  suddenDeathAutoTimer: false,
+  lockWhenAllAnswered: false,
+  autoStartAtPlanned: false,
 };
+
+/** The pause before the next question shows by itself (autoNextSeconds), when it is on. */
+export const AUTO_NEXT_LIMITS = { min: 3, max: 60, default: 5 } as const;
 
 export const HOLDING_PANELS: readonly HoldingPanel[] = ["countdown", "teams", "join", "install", "poster", "prizes", "fame"];
 
@@ -288,7 +302,7 @@ export function defaultAiSettings(): AiSettings {
 }
 
 export function defaultVenue(): VenueFile {
-  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true, ai: defaultAiSettings() };
+  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null, atHalftime: false }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true, ai: defaultAiSettings() };
 }
 
 // ---------------------------------------------------------------------------
@@ -527,6 +541,20 @@ export function validateSettings(v: unknown, add: (p: string, m: string) => void
   if (v.closestScoring !== undefined) {
     if (oneOf(v.closestScoring, ["closest", "range"] as const)) s.closestScoring = v.closestScoring;
     else add(p("closestScoring"), 'Closest-number scoring must be "closest" or "range".');
+  }
+  if (v.autoStartTimer !== undefined) {
+    if (typeof v.autoStartTimer === "boolean") s.autoStartTimer = v.autoStartTimer;
+    else add(p("autoStartTimer"), "Starting the timer by itself must be on or off (true or false).");
+  }
+  if (v.autoNextSeconds !== undefined) {
+    const n = v.autoNextSeconds;
+    if (isInt(n) && (n === 0 || (n >= AUTO_NEXT_LIMITS.min && n <= AUTO_NEXT_LIMITS.max))) s.autoNextSeconds = n;
+    else add(p("autoNextSeconds"), `The pause before the next question must be 0 (off) or a whole number of seconds from ${AUTO_NEXT_LIMITS.min} to ${AUTO_NEXT_LIMITS.max}.`);
+  }
+  for (const k of ["suddenDeathAutoTimer", "lockWhenAllAnswered", "autoStartAtPlanned"] as const) {
+    if (v[k] === undefined) continue;
+    if (typeof v[k] === "boolean") s[k] = v[k];
+    else add(p(k), "This setting must be on or off (true or false).");
   }
   return s;
 }
@@ -832,6 +860,10 @@ export function validateVenue(json: unknown): Validated<VenueFile> {
       if (h.poster !== undefined && h.poster !== null) {
         if (assetPath(h.poster, ["jpg", "jpeg", "png", "webp"])) v.holding.poster = h.poster as string;
         else add("holding.poster", "The poster must be a JPEG, PNG or WebP picture in the theme's assets folder.");
+      }
+      if (h.atHalftime !== undefined) {
+        if (typeof h.atHalftime === "boolean") v.holding.atHalftime = h.atHalftime;
+        else add("holding.atHalftime", "\"Show the panels at halftime\" must be on or off.");
       }
     }
   }

@@ -7,6 +7,8 @@ import { pickClipLine } from "./clip.ts";
 import type { CommandResult } from "../ws.ts";
 import { joinNames, timerSecondsOf } from "./quiz.ts";
 import { idleTimer } from "./state.ts";
+import { autoRunOf, hasClip } from "./auto.ts";
+import { timerStart } from "./timer.ts";
 import { fail, OK, type NightReader, type Work } from "./work.ts";
 
 /** Sudden-death outcomes so far, replayed from the sudden_deaths rows (8.5). */
@@ -72,6 +74,9 @@ export function sdAsk(w: Work, need: () => { position: number; teamIds: string[]
   s.questions[q.id] = { status: "open", openedAt: w.now() };
   pickClipLine(w, q.id);
   s.timer = idleTimer(timerSecondsOf(w.quiz, q) * 1000);
+  // Auto-run suddenDeathAutoTimer: the timer starts as the question is asked (not for a clip).
+  const auto = autoRunOf(w.quiz, s);
+  if (auto.on && auto.sdTimer && !hasClip(w.read, q.id)) timerStart(w);
   const seq = (w.m.sd[w.m.sd.length - 1]?.seq ?? 0) + 1;
   w.m.sd.push({ seq, position: sd.position, teamIds: [...sd.teamIds], questionId: q.id, rightIds: null });
   w.dirty.sd.add(seq);

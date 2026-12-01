@@ -54,7 +54,7 @@ describe("validateQuiz", () => {
   test("defaults are the spec's", () => {
     expect(DEFAULT_QUIZ_SETTINGS).toEqual({
       lockMode: "question", timerSeconds: 60, halftimeAfterRound: "auto", joker: false,
-      maxTeams: 30, suddenDeathScope: "first", suddenDeathMax: 3, closestScoring: "closest",
+      maxTeams: 30, suddenDeathScope: "first", suddenDeathMax: 3, closestScoring: "closest", autoStartTimer: false, autoNextSeconds: 0, suddenDeathAutoTimer: false, lockWhenAllAnswered: false, autoStartAtPlanned: false,
     });
   });
 
@@ -220,7 +220,7 @@ describe("validateVenue", () => {
   test("an empty venue file means every default", () => {
     const r = validateVenue({ format: "lockin.venue/1" });
     expect(r.ok && r.value).toEqual(defaultVenue());
-    expect(defaultVenue().holding).toEqual({ minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null });
+    expect(defaultVenue().holding).toEqual({ minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, poster: null, atHalftime: false });
   });
 
   test("accepts prizes and panels; unknown and repeated panels are dropped", () => {
@@ -230,7 +230,7 @@ describe("validateVenue", () => {
       holding: { minutesBefore: 45, panels: ["join", "laser-show", "countdown", "join"] },
     });
     expect(r.ok && r.value.prizes).toHaveLength(2);
-    expect(r.ok && r.value.holding).toEqual({ minutesBefore: 45, panels: ["join", "countdown"], panelSeconds: 12, poster: null });
+    expect(r.ok && r.value.holding).toEqual({ minutesBefore: 45, panels: ["join", "countdown"], panelSeconds: 12, poster: null, atHalftime: false });
   });
 
   test("old venue files keep their animation panel as the poster panel (UI-22)", () => {
@@ -246,6 +246,14 @@ describe("validateVenue", () => {
       "Each holding page panel must show for 5 to 60 seconds.",
       "The poster must be a JPEG, PNG or WebP picture in the theme's assets folder.",
     ]);
+  });
+
+  test("panels at halftime: off unless set, on or off only (H-17 halftime)", () => {
+    const off = validateVenue({ format: "lockin.venue/1", holding: {} });
+    expect(off.ok && off.value.holding.atHalftime).toBe(false);
+    const on = validateVenue({ format: "lockin.venue/1", holding: { atHalftime: true } });
+    expect(on.ok && on.value.holding.atHalftime).toBe(true);
+    expect(messages(validateVenue({ format: "lockin.venue/1", holding: { atHalftime: "yes" } }))).toEqual(['"Show the panels at halftime" must be on or off.']);
   });
 
   test("reports bad prizes and minutes", () => {

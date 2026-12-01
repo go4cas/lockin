@@ -8,7 +8,7 @@
 import { html, reactive, nextTick } from "/vendor/arrow/index.mjs";
 import {
   FLASH_MS, PAGE_FLIP_MS, PANEL_MS,
-  boardLayout, byId, choiceIndex, clockTime, countdownText, endStage, footerLine, movement, holdingPanels, letter,
+  boardLayout, byId, choiceIndex, clockTime, countdownText, endStage, footerLine, movement, halftimeRotation, holdingPanels, letter,
   lockShouldSnap, ordinal, pageBrand, questionSize, revealProgress, screenFor, themeReloadDue, wonTieBreak,
 } from "./logic.mjs";
 import { recovery } from "/static/shared/parts.mjs";
@@ -130,6 +130,7 @@ function createDisplay(root, now) {
     // lists never read the fast-changing `now` themselves (Arrow: keep fast
     // state in leaf slots only).
     panel: "",        // holding-page panel on show
+    htPanel: "standings", // halftime: "standings" or a holding panel (venue setting, H-17 halftime)
     lbPage: 0,        // leaderboard page on show (index into boardLayout().pages)
     lbShown: 0,       // rows of that page revealed so far
     flip: 0,          // page counter for halftime and final standings
@@ -178,6 +179,12 @@ function createDisplay(root, now) {
       const every = view.night.holdingSeconds ? view.night.holdingSeconds * 1000 : PANEL_MS;
       const panel = list.length ? list[Math.floor(t / every) % list.length] || "" : "";
       if (page.panel !== panel) page.panel = panel;
+    }
+    if (view && screen === "halftime" && view.night) {
+      const list = halftimeRotation(view.night);
+      const every = view.night.holdingSeconds ? view.night.holdingSeconds * 1000 : PANEL_MS;
+      const ht = list[Math.floor(t / every) % list.length] || "standings";
+      if (page.htPanel !== ht) page.htPanel = ht;
     }
     if (view && view.standings && screen === "leaderboard") {
       const n = view.standings.rows.length;
@@ -806,7 +813,35 @@ function createDisplay(root, now) {
     };
   }
 
+  /**
+   * Halftime. With the venue's "also at halftime" setting, the standings take turns with the
+   * holding panels that still make sense (H-17 halftime, Cas 2026-12-01); the dots show where
+   * the rotation is. Off, it is the standings only, as before.
+   */
   function halftimeScreen() {
+    const list = () => halftimeRotation(/** @type {any} */ (v().night));
+    return html`<div class="grow col halftime-wrap">
+      ${() => (page.htPanel === "standings" ? halftimeStandings() : halftimePanel(page.htPanel))}
+      <div class="slots ht-slots">${() => {
+        const l = list();
+        if (l.length < 2) return "";
+        // One dot per panel; none is lit while the standings are up.
+        return l.filter(function (p) { return p !== "standings"; }).map(function (p) {
+          return html`<i class="${p === page.htPanel ? "now" : ""}"></i>`.key(p);
+        });
+      }}</div>
+    </div>`;
+  }
+
+  /** One holding panel at halftime, under a small "Halftime" line. @param {string} name */
+  function halftimePanel(name) {
+    return html`<div class="display-main col halftime-panel">
+      <div class="overline">Halftime</div>
+      <div class="grow col panel-body">${holdingPanel(name)}</div>
+    </div>`;
+  }
+
+  function halftimeStandings() {
     const perPage = () => (rows().length > 10 ? 20 : 10);
     return html`<div class="display-main row halftime-main">
       <div class="col halftime-col">

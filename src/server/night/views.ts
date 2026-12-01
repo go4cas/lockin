@@ -12,6 +12,7 @@ import { answerText, halftimeRound, inputOf, timerSecondsOf, valueKey, valueText
 import { LINE_SLOTS } from "./state.ts";
 import { mediaUrl } from "./media.ts";
 import { clipPlay } from "./clip.ts";
+import { anyAuto, autoRunOf } from "./auto.ts";
 import { questionPoints, sourceCredit } from "../../shared/formats.ts";
 import { assetUrl } from "../branding/derive.ts";
 
@@ -42,10 +43,11 @@ function nightInfo(e: Engine): NightInfo | null {
     holdingFrom: n.plannedStart === null ? null : n.plannedStart - venue.holding.minutesBefore * 60_000,
     holdingPanels: venue.holding.panels,
     holdingSeconds: venue.holding.panelSeconds,
+    halftimePanels: venue.holding.atHalftime,
     poster: venue.holding.poster ? assetUrl(venue.holding.poster) : null,
     prizes: n.prizes.map((p) => ({ ...p, imageUrl: p.image ? assetUrl(p.image) : null })),
-    // H-21: only while the holding page can show it, so other screens never pay for the queries.
-    fame: s.phase === "lobby" && venue.holding.panels.includes("fame") ? e.roster.fameSummary() : null,
+    // H-21: only while the holding page (or, H-17, halftime) can show it, so other screens never pay for the queries.
+    fame: (s.phase === "lobby" || (s.phase === "halftime" && venue.holding.atHalftime)) && venue.holding.panels.includes("fame") ? e.roster.fameSummary() : null,
     roundCount: n.quiz.rounds.length,
     round: s.phase === "lobby" || s.phase === "ended" ? null : roundInfo(e, Math.min(s.round, n.quiz.rounds.length - 1)),
     joker: n.quiz.settings.joker,
@@ -345,7 +347,7 @@ function forPhone(q: QuestionPublic): QuestionPublic {
 /** The whole TeamView an unbound phone gets (SA-07, TECH-SPEC 10.3). */
 function unboundTeamView(base: Omit<TeamView, "flash" | "self" | "teams" | "questions" | "answers" | "standings" | "suddenDeath" | "lines">, lobby: Lines["lobby"]): TeamView {
   const night: NightInfo | null = base.night ? {
-    id: "", roomCode: "", joinUrl: "", quizTitle: "", plannedStart: null, holdingFrom: null, holdingPanels: [], holdingSeconds: 12, poster: null, prizes: [], fame: null,
+    id: "", roomCode: "", joinUrl: "", quizTitle: "", plannedStart: null, holdingFrom: null, holdingPanels: [], holdingSeconds: 12, halftimePanels: false, poster: null, prizes: [], fame: null,
     roundCount: 0, round: null, joker: false, lockMode: "question", teamCount: 0, started: base.night.started, credits: [], clips: false,
   } : null;
   return {
@@ -442,6 +444,13 @@ export function hostView(e: Engine): HostView {
   let needed: HostView["suddenDeathNeeded"] = null;
   if ((s.phase === "leaderboard" && e.isLastRound()) || s.phase === "sudden_death") needed = e.sdNeeded();
   const regular = s.phase === "ended" ? null : e.regularSwitch();
+  const auto = autoRunOf(e.quiz, s);
+  const autoView = anyAuto(auto) && s.phase !== "ended"
+    ? { auto: {
+      ...auto, nextAt: s.phase === "asking" ? s.nextAt ?? null : null,
+      startAt: s.phase === "lobby" ? s.autoStartAt ?? null : null,
+      startSkipped: s.phase === "lobby" && s.autoStartSkipped === true,
+    } } : {};
   return {
     ...base,
     flash: flash && flash.key !== "no_answer" ? flash : null,
@@ -463,6 +472,7 @@ export function hostView(e: Engine): HostView {
     can: e.can(),
     lines: lines(e),
     ...(regular ? { regular } : {}),
+    ...autoView,
   };
 }
 

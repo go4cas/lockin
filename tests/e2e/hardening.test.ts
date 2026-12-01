@@ -85,7 +85,7 @@ describe("roles and input", () => {
     // late joiner
     const late = await night.client("team", "late");
     expect(await code(late, "team.join", { roomCode, name: "Too Late" })).toBe("joining_closed");
-  });
+  }, 15_000);   // one second of pause per 8 commands (SA-04 limit): 40 host commands need 5 s of pauses alone
 
   test("a full night refuses the next team; rejoin codes lock out after 5 wrong tries", async () => {
     const q = quiz("full", { maxTeams: 2 });

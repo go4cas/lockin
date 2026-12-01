@@ -2,7 +2,7 @@
 // Idle (open a night) and lobby screens (H-05, H-06, H-15, H-17 on the console).
 import { html, reactive } from "/vendor/arrow/index.mjs";
 import { loading, spinner } from "../loading.js";
-import { cleanPrizes, dayLabel, hhmm, localDay, ordinal, pickOpenQuiz, plannedFromInput, plural, prizeRowsFrom } from "./logic.js";
+import { autoStartNote, cleanPrizes, dayLabel, hhmm, localDay, ordinal, pickOpenQuiz, plannedFromInput, plural, prizeRowsFrom } from "./logic.js";
 import { closeDialog, enabled, getJson, openDialog, page, send, serverNow, ui } from "./state.js";
 import { lobbyTeams, waitingCard } from "./teams.js";
 import { dialogFrame, pool } from "./ui.js";
@@ -248,6 +248,7 @@ export function lobbyScreen() {
           <button type="button" class="btn primary" hidden="${() => !ui.plannedDirty}" disabled="${() => !enabled("night.update")}" @click="${savePlanned}">Save</button>
           <span class="muted s">${() => holdingNote()}</span>
         </div>
+        <p class="s auto-start" hidden="${() => !autoStartNote(page.view, serverNow())}">${() => autoStartNote(page.view, serverNow())}</p>
       </section>
       <section class="card">
         <h3 class="label">Prizes tonight</h3>

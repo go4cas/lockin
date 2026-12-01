@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  acceptedList, agoText, answerValueText, can, displayStatus, pairedDisplayLine, cleanPrizes, clockText, displayNow, endAction, ordinal, pickMarkingQuestion,
+  acceptedList, autoStartNote, agoText, answerValueText, can, displayStatus, pairedDisplayLine, cleanPrizes, clockText, displayNow, endAction, ordinal, pickMarkingQuestion,
   HIDE_ANSWERS_KEY, moveMark, plannedFromInput, pointsNote, primaryAction, refNote, sortGroups, steps, timerLeft, topTitle, pickOpenQuiz,
 } from "../../public/host/run/logic.js";
 import { COMMAND_NAMES, PHASES, type CommandName, type HostView } from "../../src/shared/protocol.ts";
@@ -318,5 +318,20 @@ describe("pointsNote (H-28 bonus points)", () => {
     expect(pointsNote(1)).toBe("");
     expect(pointsNote(undefined)).toBe("");
     expect(pointsNote(3)).toBe(" · 3 points");
+  });
+});
+
+describe("autoStartNote (auto-run: Quiz Start at the planned start)", () => {
+  const at = new Date(2026, 11, 1, 20, 0).getTime();
+  const auto = { timer: false, nextSeconds: 0, sdTimer: false, allIn: false, start: true, on: true, nextAt: null, startAt: at, startSkipped: false };
+  const v = (a: object, extra: object = {}) => ({ phase: "lobby", night: { plannedStart: at }, waiting: [], auto: { ...auto, ...a }, ...extra }) as unknown as HostView;
+  test("says when it starts, holds and skips", () => {
+    expect(autoStartNote(v({}), at - 1)).toBe("The quiz starts by itself at 20:00, and joining closes then. Teams can still rejoin.");
+    expect(autoStartNote(v({}, { waiting: [{}] }), at + 1)).toBe("Starts as soon as you've let in or turned away the teams waiting.");
+    expect(autoStartNote(v({ startAt: null, startSkipped: true }), at + 1)).toMatch(/No team had joined/);
+    expect(autoStartNote(v({ on: false, startAt: null }), at - 1)).toMatch(/off tonight/);
+    expect(autoStartNote(v({ startAt: null }, { night: { plannedStart: null } }), at)).toMatch(/Set a planned start/);
+    expect(autoStartNote(v({ start: false }), at)).toBe("");
+    expect(autoStartNote(v({}, { phase: "round_intro" }), at)).toBe("");
   });
 });

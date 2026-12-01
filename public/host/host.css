@@ -366,6 +366,7 @@ button.primary:not(.btn):disabled { background: var(--status-disabled-tint); col
 .form-card.cols .ctl { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .form-card.cols .ctl > .input:not(.short):not(.narrow) { align-self: stretch; }
 .form-card.cols .unit { display: flex; align-items: center; gap: 10px; }
+.form-card.cols .unit.auto-next { margin-top: 10px; }
 .form-card.cols .unit > span { font-size: var(--host-text-small); color: var(--ash); }
 .form-card.cols .ctl > .hint { margin-top: 7px; }
 .form-card.cols .readiness { padding-top: 8px; }

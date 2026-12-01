@@ -58,7 +58,9 @@ export function primaryAction(view, now = 0) {
   switch (view.phase) {
     case "lobby":
       options.push({ name: "quiz.start", args: {}, label: "Start the quiz",
-        hint: view.teams.length ? `${plural(view.teams.length, "team")}. Joining closes when you start.` : "Waiting for the first team to join." });
+        hint: view.auto && view.auto.startAt !== null && view.auto.startAt > now
+          ? `${plural(view.teams.length, "team")}. Starts by itself at ${hhmm(view.auto.startAt)}, or press now.`
+          : view.teams.length ? `${plural(view.teams.length, "team")}. Joining closes when you start.` : "Waiting for the first team to join." });
       break;
     case "round_intro":
       options.push({ name: "round.start", args: {}, label: `Start round ${n}`, hint: round ? round.title : undefined });
@@ -68,8 +70,10 @@ export function primaryAction(view, now = 0) {
       const count = round ? round.questionCount : 0;
       const perRound = night && night.lockMode === "round";
       options.push({ name: "round.finish", args: {}, label: "Finish the round", hint: "Every question is locked. Go to marking." });
+      const nextAt = view.auto ? view.auto.nextAt : null;
       options.push({ name: "question.next", args: {}, label: `Show question ${shown + 1}`,
-        hint: shown + 1 === count ? "The last question of the round." : `Then ${count - shown - 1} more.` });
+        hint: typeof nextAt === "number" ? `Shows by itself in ${Math.max(0, Math.round((nextAt - now) / 1000))} s, or press now.`
+          : shown + 1 === count ? "The last question of the round." : `Then ${count - shown - 1} more.` });
       options.push({ name: "timer.start", args: {}, label: perRound ? "Start the round timer" : "Start the timer",
         hint: perRound ? "Every question shown so far locks together when it ends." : "The question locks when it ends." });
       options.push({ name: "lock", args: {}, label: perRound ? "Lock the round now" : "Lock now",
@@ -553,4 +557,21 @@ export function pickOpenQuiz(quizzes, asked, today) {
  */
 export function pointsNote(points) {
   return points && points > 1 ? ` · ${points} points` : "";
+}
+
+/**
+ * Auto-run autoStartAtPlanned: what the lobby says about starting by itself, or "" when the quiz
+ * doesn't start by itself tonight.
+ * @param {HostView | null} view
+ * @param {number} now server time
+ */
+export function autoStartNote(view, now) {
+  const a = view && view.auto;
+  if (!view || view.phase !== "lobby" || !a || !a.start) return "";
+  if (!a.on) return "Auto-run is off tonight: the quiz waits for your Start.";
+  if (a.startSkipped) return "No team had joined by the planned start, so the quiz waits for your Start.";
+  if (a.startAt === null) return view.night && view.night.plannedStart !== null && view.night.plannedStart <= now
+    ? "" : "Set a planned start and the quiz starts by itself then.";
+  if (a.startAt <= now && view.waiting && view.waiting.length > 0) return "Starts as soon as you've let in or turned away the teams waiting.";
+  return `The quiz starts by itself at ${hhmm(a.startAt)}, and joining closes then. Teams can still rejoin.`;
 }

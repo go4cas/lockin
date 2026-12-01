@@ -294,6 +294,11 @@ export interface QuizSettings {
   suddenDeathScope: "first" | "all";           // default "first"
   suddenDeathMax: number;                      // 1..10, default 3
   closestScoring: "closest" | "range";         // default "closest"
+  autoStartTimer: boolean;                     // default false. Auto-run (2026-12-01): the timer starts when a question shows; per-round mode: when the last question shows; never for a question with a sound or video clip
+  autoNextSeconds: number;                     // 0 = off (default), 3..60. Auto-run: the next question shows this long after a lock; per-question mode only; never past the round's last question
+  suddenDeathAutoTimer: boolean;               // default false. Auto-run: a sudden-death question's timer starts when it is asked; never for a clip
+  lockWhenAllAnswered: boolean;                // default false. Auto-run: lock as soon as every phone team has answered (per-round: all questions, once the last is shown); never while a paper team plays
+  autoStartAtPlanned: boolean;                 // default false. Auto-run: Quiz Start happens by itself at the night's planned start (7.5a)
 }
 
 export interface Round {
@@ -394,6 +399,7 @@ export interface VenueFile {
     panels: HoldingPanel[];                    // shown in this order; default all seven
     panelSeconds: number;                      // 5..60, default 12: each panel's time on screen (UI-23)
     poster: string | null;                     // "assets/<file>" shown by the poster panel, JPEG/PNG/WebP <= 5 MB; null = the Lock-In mark (UI-22)
+    atHalftime: boolean;                       // H-17 halftime (Cas 2026-12-01): the panels also take turns with the standings at halftime; default false
   };
   afterWinner: {                               // Quiz End: winner screen, then final standings (T-12; added by B6, Cas 2026-11-24)
     mode: "timer" | "host";                    // timer: standings after `seconds`; host: on the host's Next (final.show). Default "timer"
@@ -420,6 +426,8 @@ export type HoldingPanel = "countdown" | "teams" | "join" | "install" | "poster"
 ```
 
 A venue file saved before the hall of fame panel existed keeps its own panel list, so the panel is off there until the host ticks it on the Holding page tab.
+
+`holding.atHalftime` is set on the Holding page tab ("Also show the panels at halftime"). A venue file without it is off, so halftime looks as it always did. With it on, the halftime screen takes turns: the standings (title, line, "Playing for" and the leaderboard, as before), then one panel, then the standings again, then the next panel, each for `panelSeconds`, so the standings are on screen half the time. Only the panels that make sense once the quiz has started take part: install, poster, prizes and hall of fame, in the venue's order and only when ticked (countdown, teams and join are left out, since joining is closed by halftime). With none of those to show, halftime stays the plain standings. The engine reads the setting at each view, so a change shows at the next halftime (or at once, if it is halftime now).
 
 `joinApproval` is set on the Teams tab ("Ask me before a new team joins"). The engine reads it at each join, so a change applies to the next team that joins, not only to new nights; a venue file without it is off.
 
@@ -639,10 +647,11 @@ In the engine (`src/server/night/`), `commands.ts` has one entry per engine comm
 |---|---|---|---|
 | **Host** | | | |
 | `night.open` | `{ quizId, plannedStart?: number \| null, prizes?: Prize[] }` | idle | Snapshots a ready quiz, creates the night and a room code, goes to lobby. Prizes default to `venue.json`. |
-| `night.update` | `{ plannedStart?: number \| null, prizes?: Prize[], aiLines?: boolean }` | lobby to ended | Changes the planned start or the night's prizes. `aiLines` (T-24): `false` switches the Regular's AI leaderboard lines off for tonight, `true` back on; the venue's switch is unchanged. |
+| `night.update` | `{ plannedStart?: number \| null, prizes?: Prize[], aiLines?: boolean, autoRun?: boolean }` | lobby to ended | Changes the planned start or the night's prizes. `aiLines` (T-24): `false` switches the Regular's AI leaderboard lines off for tonight, `true` back on; the venue's switch is unchanged. `autoRun`: `false` switches auto-run off for tonight (and drops a pending next question), `true` back on; the quiz's settings are unchanged. |
 | `quiz.start` | `{}` | lobby, needs at least 1 team | Closes joining for new teams, goes to round_intro for round 0. |
 | `round.start` | `{}` | round_intro | Locks in jokers for this round, goes to asking with no question shown. |
 | `question.next` | `{}` | asking | Shows the round's next question. Per-question mode: only when the previous question is locked. Per-round mode: earlier questions stay open. |
+| `question.hold` | `{}` | asking, while a next question is pending (`nextAt`) | Auto-run: the pending next question does not show by itself; it waits for the host's `question.next`. Auto-next carries on after the next lock. |
 | `timer.start` | `{}` | asking, sudden_death | Per-question: starts the current question's timer. Per-round: only after the last question is shown; starts the round timer (quiz `timerSeconds`). |
 | `timer.pause` / `timer.resume` | `{}` | while a timer runs / is paused | H-08 |
 | `timer.add` | `{ seconds: 15 }` | while a timer runs or is paused | Adds 15 s (the only value in `v1.0.0`). |
@@ -725,8 +734,27 @@ interface EngineState {
   leaderboardMoment?: { key: string; teamIds: string[]; n?: number } | null;
   // T-24: false when the host switched the Regular's AI lines off for tonight (night.update aiLines); absent = on.
   aiLines?: false;
+  // Auto-run (quiz autoNextSeconds): server time the next question shows by itself after a lock; absent
+  // or null when none is pending. Cleared by question.next, question.hold, a phase change or autoRun off.
+  nextAt?: number | null;
+  // Auto-run: false when the host switched it off for tonight (night.update autoRun); absent = as the quiz says.
+  autoRun?: false;
+  // Auto-run autoStartAtPlanned: the planned start Quiz Start happens at (lobby only); autoStartSkipped: it came with no team in.
+  autoStartAt?: number | null;
+  autoStartSkipped?: true;
 }
 ```
+
+### 7.5a Auto-run (Cas, 2026-12-01)
+
+Five quiz settings, all off by default, take the host's routine clicks off a night. They live in the quiz (`settings.autoStartTimer`, `settings.autoNextSeconds`), so Venue settings > Quiz defaults sets them for new quizzes and each quiz's Settings tab changes its own; a night snapshots them with its quiz.
+
+- **Start the timer when a question shows.** `question.next` starts the timer at once (as `timer.start`). Per-round mode: only when the round's last question shows (the round timer). A question with a sound or video clip never starts by itself: the host plays the clip, then presses Start timer.
+- **Next question by itself.** Per-question mode only. After a question locks (timer or Lock now), `nextAt` = now + `autoNextSeconds`; at `nextAt` the engine runs `question.next` (a scheduled job, like the lock; it survives a restart). Never past the round's last question: Finish the round, marking, the reveal, the leaderboard and sudden death stay manual. The first question of each round is shown by the host.
+- **Sudden-death timer** (`suddenDeathAutoTimer`). `sd.ask` starts the timer at once; not for a clip question.
+- **Lock when everyone has answered** (`lockWhenAllAnswered`). After an `answer.submit`, if every team that may answer the open question has (per-round mode: every question of the round, once the last is shown; sudden death: the tied teams), the engine locks as the timer would (strict lock; auto-next follows). Never while a paper team is among them, as its answers are on a sheet. Locks on the last answer, with no grace period.
+- **Start at the planned start** (`autoStartAtPlanned`). Opening the night, or setting a planned start, while that time is still to come arms `autoStartAt`; at that time the engine runs `quiz.start` (joining closes, as when the host presses Start; round 1 still waits for Start round). A planned start already past never starts the quiz at once. Edge cases: **no team in** at that time: it does not start (`autoStartSkipped`; a team joining later does not start it either, so late arrivals aren't shut out by the first team); the host starts by hand. **Teams waiting to be let in** (H-37): it holds, because Quiz Start would turn them away, and starts as soon as none waits (after the host's Let in or Turn away). **No display connected**: it starts anyway; Quiz Start only moves to the round intro, and a display that connects later shows the current screen. The host can start earlier by hand; "Auto-run tonight" off disarms it (back on re-arms it if the planned start is still to come); the armed start survives a restart.
+- **The host steps in.** Pause, +15 s and Lock now work as before. `question.hold` cancels a pending next question; pressing Show question during the pause shows it at once. The night menu's "Auto-run tonight" (`night.update { autoRun }`) switches both off for the rest of the night. HostView `auto` (only when the quiz has auto-run) carries the settings, tonight's switch and `nextAt`. Paper teams are unaffected: their answers are typed in after the lock as before.
 
 ### 7.6 Restart recovery
 
@@ -950,7 +978,7 @@ export type ServerMsg =
 
 export type CommandName =
   | "night.open" | "night.update" | "night.close" | "quiz.start" | "quiz.end"
-  | "round.start" | "round.finish" | "round.next" | "question.next"
+  | "round.start" | "round.finish" | "round.next" | "question.next" | "question.hold"        // question.hold: auto-run (7.5a)
   | "timer.start" | "timer.pause" | "timer.resume" | "timer.add" | "lock"
   | "clip.play" | "clip.pause" | "clip.restart"
   | "mark.group" | "mark.team" | "reveal.start" | "reveal.next" | "leaderboard.show"
@@ -1005,9 +1033,10 @@ export interface NightInfo {
   holdingFrom: number | null;      // 7.4
   holdingPanels: HoldingPanel[];
   holdingSeconds: number;          // venue holding.panelSeconds
+  halftimePanels: boolean;         // H-17: venue holding.atHalftime
   poster: string | null;           // the poster's URL, or null for the Lock-In mark
   prizes: PrizeInfo[];             // Prize plus imageUrl: the picture's URL, or null (UI-47)
-  fame: FameSummary | null;        // H-21: { mostWins: { name, wins }[] (top 5), recent: { date, winners }[] (last 3) } in the lobby when the venue shows the fame panel and a night has reached Quiz End; else null
+  fame: FameSummary | null;        // H-21: { mostWins: { name, wins }[] (top 5), recent: { date, winners }[] (last 3) } in the lobby (and at halftime with halftimePanels, H-17) when the venue shows the fame panel and a night has reached Quiz End; else null
   roundCount: number;
   round: RoundInfo | null;         // current or upcoming round; null in lobby and ended
   joker: boolean;                  // quiz has the joker on
@@ -1167,6 +1196,7 @@ export interface HostView extends Common {
   displays?: { paired: number; connected: number; waiting: number; list?: { id: string; pairedAt: number; lastSeenAt: number; connected: boolean; ip: string | null }[]; bySession?: number }; // display pairing (12.6)
   joinPausedUntil?: number;        // SA-01: typed room codes paused until this server time (11.2a)
   regular?: { on: boolean };       // T-24: the Regular's switch for tonight, only when it can run (venue switch on, a key, under the cap)
+  auto?: { timer: boolean; nextSeconds: number; on: boolean; nextAt: number | null };   // auto-run (7.5a): only when the quiz has it on; on = tonight's switch; nextAt = when the next question shows by itself
   waiting?: HostTeam[];            // H-37: teams waiting for the host to let them in (11.2b)
   joinApproval?: boolean;          // H-37: venue joinApproval is on
 }

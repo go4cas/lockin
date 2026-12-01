@@ -28,6 +28,7 @@ const SHOTS = {
   "display/ended": [[2500, "winner"], [17000, "final"]],
   "display/asking-locked": [[400, "snap"], [2500, ""]],
   "display/lobby-holding": [0, 1, 2, 3, 4, 5].map((i) => [2500 + i * 12000, "panel-" + (i + 1)]),
+  "display/halftime-panels": [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [2500 + i * 12000, "turn-" + (i + 1)]),
 };
 
 /** Extra screens with no fixture of their own: a fixture's view, changed before the page gets it. */

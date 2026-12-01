@@ -70,6 +70,21 @@ export interface EngineState {
   leaderboardMoment?: Moment | null;
   /** T-24: false when the host switched the Regular's AI lines off for tonight on Run night; absent = on. */
   aiLines?: false;
+  /**
+   * Auto-run (quiz settings autoStartTimer, autoNextSeconds): server time the next question shows
+   * by itself, after the current one locked; absent or null when nothing is pending. Cleared when
+   * a question shows, the phase changes, the host holds it, or auto-run is switched off tonight.
+   */
+  nextAt?: number | null;
+  /**
+   * Auto-run autoStartAtPlanned: the planned start Quiz Start will happen at, while the night is in
+   * the lobby; absent or null when nothing is armed. Armed only for a planned start still to come.
+   */
+  autoStartAt?: number | null;
+  /** Auto-run: the planned start came with no team in, so Quiz Start was left to the host. */
+  autoStartSkipped?: true;
+  /** Auto-run: false when the host switched it off for tonight on Run night; absent = as the quiz says. */
+  autoRun?: false;
   /** D1: the join key in the QR code and join link (10 characters); absent on nights opened before it existed. */
   joinKey?: string;
 }

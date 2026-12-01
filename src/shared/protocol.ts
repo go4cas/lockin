@@ -41,7 +41,7 @@ export type ServerMsg =
 
 export type CommandName =
   | "night.open" | "night.update" | "night.close" | "quiz.start" | "quiz.end"
-  | "round.start" | "round.finish" | "round.next" | "question.next"
+  | "round.start" | "round.finish" | "round.next" | "question.next" | "question.hold"
   | "timer.start" | "timer.pause" | "timer.resume" | "timer.add" | "lock"
   | "clip.play" | "clip.pause" | "clip.restart"
   | "mark.group" | "mark.team" | "reveal.start" | "reveal.next" | "leaderboard.show"
@@ -59,7 +59,7 @@ export type CommandName =
 export const COMMANDS = {
   "night.open": { by: "host" }, "night.update": { by: "host" }, "night.close": { by: "host" },
   "quiz.start": { by: "host" }, "quiz.end": { by: "host" },
-  "round.start": { by: "host" }, "round.finish": { by: "host" }, "round.next": { by: "host" }, "question.next": { by: "host" },
+  "round.start": { by: "host" }, "round.finish": { by: "host" }, "round.next": { by: "host" }, "question.next": { by: "host" }, "question.hold": { by: "host" },
   "timer.start": { by: "host" }, "timer.pause": { by: "host" }, "timer.resume": { by: "host" }, "timer.add": { by: "host" }, "lock": { by: "host" },
   "clip.play": { by: "host" }, "clip.pause": { by: "host" }, "clip.restart": { by: "host" },
   "mark.group": { by: "host" }, "mark.team": { by: "host" },
@@ -86,7 +86,8 @@ type None = Record<string, never>;
  */
 export interface CommandArgs {
   "night.open": { quizId: string; plannedStart?: number | null; prizes?: Prize[] };
-  "night.update": { plannedStart?: number | null; prizes?: Prize[]; aiLines?: boolean };   // aiLines: T-24, the Regular tonight
+  /** aiLines: T-24, the Regular tonight. autoRun: auto-run tonight (false: every click is the host's again). */
+  "night.update": { plannedStart?: number | null; prizes?: Prize[]; aiLines?: boolean; autoRun?: boolean };
   "night.close": None;
   "quiz.start": None;
   "quiz.end": { early?: boolean };
@@ -94,6 +95,8 @@ export interface CommandArgs {
   "round.finish": None;
   "round.next": None;
   "question.next": None;
+  /** Auto-run: the next question waits for the host's own question.next (HostView.auto.nextAt was set). */
+  "question.hold": None;
   "timer.start": None;
   "timer.pause": None;
   "timer.resume": None;
@@ -148,6 +151,7 @@ export interface CommandResults {
   "round.finish": undefined;
   "round.next": undefined;
   "question.next": undefined;
+  "question.hold": undefined;
   "timer.start": undefined;
   "timer.pause": undefined;
   "timer.resume": undefined;
@@ -225,9 +229,10 @@ export interface NightInfo {
   holdingFrom: number | null;      // 7.4
   holdingPanels: HoldingPanel[];
   holdingSeconds: number;          // each holding panel's time on screen (venue holding.panelSeconds)
+  halftimePanels: boolean;         // H-17: the holding panels also take turns with the standings at halftime (venue holding.atHalftime)
   poster: string | null;           // URL of the venue's poster, or null for the Lock-In mark
   prizes: PrizeInfo[];
-  fame: FameSummary | null;        // H-21: the hall of fame panel, in the lobby when the venue shows it; null otherwise or before any night reached Quiz End
+  fame: FameSummary | null;        // H-21: the hall of fame panel, in the lobby (and at halftime with halftimePanels, H-17) when the venue shows it; null otherwise or before any night reached Quiz End
   roundCount: number;
   round: RoundInfo | null;         // current or upcoming round; null in lobby and ended
   joker: boolean;                  // quiz has the joker on
@@ -414,6 +419,18 @@ export interface HostView extends Common {
   joinApproval?: boolean;
   /** T-24: the Regular's switch for tonight, when it can run (on in Venue settings, a key, under the cap); absent otherwise. */
   regular?: { on: boolean };
+  /**
+   * Auto-run (quiz settings autoStartTimer, autoNextSeconds, suddenDeathAutoTimer, lockWhenAllAnswered, autoStartAtPlanned); absent when the quiz has none on.
+   * on: tonight's switch (night.update autoRun). nextAt: server time the next question shows by
+   * itself, or null when none is pending (question.hold cancels it).
+   */
+  auto?: {
+    timer: boolean; nextSeconds: number; sdTimer: boolean; allIn: boolean; start: boolean; on: boolean; nextAt: number | null;
+    /** Lobby: the planned start Quiz Start happens at by itself (autoStartAtPlanned); null when none is armed. */
+    startAt: number | null;
+    /** Lobby: the planned start came with no team in, so the quiz waits for the host's Start. */
+    startSkipped: boolean;
+  };
   /** SA-01: server time until which joins by typed room code are paused because someone is guessing the code; absent or past when not paused. */
   joinPausedUntil?: number;
 }

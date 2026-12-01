@@ -1050,3 +1050,50 @@ one modern for a younger crowd, and to show them in the landing page's "Your loo
 - **Checks.** `tests/branding/sample-themes.test.ts` (files valid, contrast, sizes, route);
   `tests/e2e/sample-themes-browser.ts` (in `tools/browser/checks.ts`); previews with
   `bun tests/e2e/design-shots.ts <dir> sample:<id>`.
+
+## Auto-run: starting the timer and showing the next question by themselves (Cas, 2026-12-01)
+
+Cas asked whether "Show question" and "Start timer" are always clicks, and said yes to an
+optional setting that automates them.
+
+- **Where the settings live, and why.** Two new quiz settings, `autoStartTimer` (on/off) and
+  `autoNextSeconds` (0 = off, 3 to 60), in the quiz file next to `lockMode` and `timerSeconds`.
+  Venue settings > Quiz defaults already holds a whole `QuizSettings` for new quizzes, so the
+  venue default and the per-quiz override come for free and follow the existing rule: a new quiz
+  copies the defaults, an existing quiz keeps its own. A separate venue-level switch read at run
+  time was not used: it would make two places decide one night, and the night already snapshots
+  its quiz. Both screens put them in the Answers card (the sudden-death timer under Ties and closest numbers), keeping Quiz Settings to four cards in two rows (UI-42).
+- **Behaviour.** See TECH-SPEC 7.5a. Timer: starts when a question shows (per-round: when the
+  last one shows), never on a clip question. Next: per-question mode only, N seconds after any
+  lock, never past the round's last question. The first question of a round, Finish the round,
+  marking, the reveal and sudden death stay manual.
+- **Stepping in.** Run night shows "Question N shows by itself in X s" with Hold
+  (`question.hold`), the big button still shows the question at once, and the night menu has
+  "Auto-run tonight" (`night.update { autoRun }`, kept in `nights.state` as `autoRun: false`).
+- **Data.** Quiz file: two settings (old files load with both off). `nights.state`: `nextAt`,
+  `autoRun`. No SQLite migration (state is JSON). Protocol: command `question.hold`, HostView `auto`.
+- **Added the same day (Cas: "yes, but as a config option").** `suddenDeathAutoTimer` (sd.ask
+  starts the timer, not for a clip) and `lockWhenAllAnswered` (locks on the last phone answer;
+  per-round once the last question is shown; never while a paper team plays; no grace period).
+  Both quiz settings, off by default, Lock early in Answers, the sudden-death timer under Ties; the tonight switch
+  covers them too.
+- **Tests.** `tests/night/auto-run.test.ts` (fake time): defaults and checks, off = as before,
+  pause/resume with auto-start, clip waits, per-round, auto-next to the round's end, hold, the
+  host's own Show question, tonight's switch, paper team + clip question, restart.
+
+### Auto-run: start the quiz at the planned start (Cas, 2026-12-01)
+
+Cas asked whether the quiz starts by itself at the planned start (it didn't: the planned start
+only drives the holding-page countdown) and said yes to an optional setting.
+
+- **Setting.** Quiz setting `autoStartAtPlanned` (off by default), in the builder's Quiz card next
+  to Quiz date, and in Quiz defaults' "A new quiz" card. The tonight switch covers it.
+- **Edge cases, and the choices.** No team in at the planned start: it doesn't start, and a team
+  joining later doesn't start it either (otherwise the first team in would shut later ones out);
+  the lobby says so and the host starts by hand. Teams waiting for host approval: it holds until
+  none waits, because Quiz Start turns waiting teams away. No display connected: it starts anyway,
+  since Quiz Start only reaches the round intro (Start round stays the host's) and a display that
+  connects later shows the current screen. A planned start already past never fires at once.
+- **Data.** `nights.state`: `autoStartAt`, `autoStartSkipped`. HostView `auto.start`, `startAt`,
+  `startSkipped`. No migration. Tests: `tests/night/auto-run.test.ts` (7 more),
+  `tests/host-run/logic.test.ts` (autoStartNote), the auto-run browser check (lobby note).
