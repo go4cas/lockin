@@ -419,11 +419,11 @@ export interface HostView extends Common {
   /** T-24: the Regular's switch for tonight, when it can run (on in Venue settings, a key, under the cap); absent otherwise. */
   regular?: { on: boolean };
   /**
-   * Auto-run (quiz settings autoStartTimer, autoNextSeconds); absent when the quiz has neither on.
+   * Auto-run (quiz settings autoStartTimer, autoNextSeconds, suddenDeathAutoTimer, lockWhenAllAnswered); absent when the quiz has none on.
    * on: tonight's switch (night.update autoRun). nextAt: server time the next question shows by
    * itself, or null when none is pending (question.hold cancels it).
    */
-  auto?: { timer: boolean; nextSeconds: number; on: boolean; nextAt: number | null };
+  auto?: { timer: boolean; nextSeconds: number; sdTimer: boolean; allIn: boolean; on: boolean; nextAt: number | null };
   /** SA-01: server time until which joins by typed room code are paused because someone is guessing the code; absent or past when not paused. */
   joinPausedUntil?: number;
 }

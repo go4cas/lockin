@@ -8,6 +8,7 @@ import type { CommandResult } from "../ws.ts";
 import type { QuestionRef } from "./quiz.ts";
 import type { AnswerRec, TeamRec } from "./store.ts";
 import { activeTeam } from "./teams.ts";
+import { lockIfAllIn } from "./timer.ts";
 import { fail, isInt, isObj, len, OK, type NightReader, type Refusal, type TeamActor, type Work } from "./work.ts";
 
 /** The round a joker can go on now, or null (P-04). */
@@ -97,6 +98,7 @@ export function answerSubmit(w: Work, actor: TeamActor, a: Record<string, unknow
     teamId: team.id, questionId: ref.q.id, value, receivedAt: now, changes: prev?.value ? prev.changes + 1 : 0,
     mark: "pending", markedBy: null, markedAt: null,
   });
+  lockIfAllIn(w);   // auto-run: everyone's in, so it locks now
   return { ok: true, result: { receivedAt: now } };
 }
 

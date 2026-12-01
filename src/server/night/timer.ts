@@ -5,7 +5,7 @@ import type { CommandResult } from "../ws.ts";
 import { timerSecondsOf } from "./quiz.ts";
 import type { Scheduler } from "./scheduler.ts";
 import { autoMarkAtLock } from "./marking.ts";
-import { scheduleNext } from "./auto.ts";
+import { autoRunOf, scheduleNext } from "./auto.ts";
 import { fail, OK, type Work } from "./work.ts";
 
 export function timerStart(w: Work): CommandResult {
@@ -84,6 +84,36 @@ export function lockOpen(w: Work, at: number): void {
   } else if (s.phase === "sudden_death" && s.sd?.current) {
     s.sd.current.status = "locked";
   }
+}
+
+/**
+ * Auto-run lockWhenAllAnswered: after an answer, locks whatever is open once every team that may
+ * answer it has (per-round mode: every question of the round, once the last is shown). Never
+ * while a paper team is among them: its answers are on a sheet the host types in later.
+ */
+export function lockIfAllIn(w: Work): void {
+  const s = w.s;
+  const a = autoRunOf(w.quiz, s);
+  if (!a.on || !a.allIn) return;
+  const r = w.read;
+  let ids: string[];
+  if (s.phase === "sudden_death") ids = s.sd?.current?.status === "open" ? [s.sd.current.questionId] : [];
+  else if (s.phase !== "asking") return;
+  else if (w.quiz.settings.lockMode === "round") {
+    const qs = r.roundQuestions();
+    if (s.shown < qs.length) return;
+    ids = qs.filter((q) => s.questions[q.id]?.status === "open").map((q) => q.id);
+  } else {
+    const cur = r.currentQuestionId();
+    ids = cur && s.questions[cur]?.status === "open" ? [cur] : [];
+  }
+  if (ids.length === 0) return;
+  for (const qid of ids) {
+    const teams = r.participants(qid);
+    if (teams.length === 0 || teams.some((t) => r.isPaper(t))) return;
+    if (teams.some((t) => !r.answer(t, qid)?.value)) return;
+  }
+  lockOpen(w, w.now());
 }
 
 /**

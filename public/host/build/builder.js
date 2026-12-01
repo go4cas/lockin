@@ -487,6 +487,14 @@ export function mountBuilder(root, quizId) {
         <p class="hint">${() => (d().settings.lockMode === "round"
           ? "Not used while answers lock at the end of each round."
           : "3 to 60. Stops at the last question of each round: marking and the reveal stay yours. On Run night you can hold it, or switch auto-run off for the night.")}</p></div></div>
+      <div class="field"><span class="l">Lock early</span>
+        <div class="ctl">${seg("Lock early", [["false", "When the timer ends"], ["true", "Once every team has answered"]], () => d().settings.lockWhenAllAnswered === true, (v) => { d().settings.lockWhenAllAnswered = v === "true"; })}
+        <p class="hint">${() => (d().settings.lockMode === "round"
+          ? "Once the last question is shown and every phone has answered them all, the round locks."
+          : "The question locks the moment the last phone answers.")} Not while a paper team is playing.</p></div></div>
+      <div class="field"><span class="l">Sudden-death timer</span>
+        <div class="ctl">${seg("Sudden-death timer", [["false", "When I press Start"], ["true", "When the question is asked"]], () => d().settings.suddenDeathAutoTimer === true, (v) => { d().settings.suddenDeathAutoTimer = v === "true"; })}
+        <p class="hint">A question with a sound or video clip waits for you.</p></div></div>
     </section>
     <section class="card form-card cols">
       <h2>Rounds and teams</h2>

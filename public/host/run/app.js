@@ -124,7 +124,9 @@ function autoTitle() {
   const parts = [];
   if (a.timer) parts.push("starts the timer when a question shows");
   if (a.nextSeconds > 0) parts.push(`shows the next question ${a.nextSeconds} s after a lock`);
-  return `This quiz ${parts.join(" and ")}. Switch it off to do every step yourself tonight.`;
+  if (a.allIn) parts.push("locks once every phone has answered");
+  if (a.sdTimer) parts.push("starts the sudden-death timer");
+  return `This quiz ${parts.join(", ")}. Switch it off to do every step yourself tonight.`;
 }
 
 function confirmEndDialog() {

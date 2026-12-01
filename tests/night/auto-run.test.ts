@@ -58,7 +58,7 @@ describe("start timer when the question shows", () => {
     const { r, qs } = setup({ autoStartTimer: true });
     host(r, "question.next");
     expect(r.engine.state.timer).toMatchObject({ state: "running", durationMs: 30_000 });
-    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 0, on: true, nextAt: null });
+    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 0, sdTimer: false, allIn: false, on: true, nextAt: null });
     host(r, "timer.pause");
     r.advance(60_000);
     expect(status(r, qs[0]!.id)).toBe("open");
@@ -153,7 +153,7 @@ describe("show the next question after a lock", () => {
     host(r, "question.next");
     host(r, "lock");
     host(r, "night.update", { autoRun: false });
-    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 5, on: false, nextAt: null });
+    expect(hostView(r.engine).auto).toEqual({ timer: true, nextSeconds: 5, sdTimer: false, allIn: false, on: false, nextAt: null });
     r.advance(60_000);
     expect(r.engine.state.shown).toBe(1);
     host(r, "question.next");
@@ -195,5 +195,106 @@ describe("show the next question after a lock", () => {
     expect(r2.engine.state.nextAt).toBe(r2.clock.now() + 5_000);
     r2.advance(5_000);
     expect(r2.engine.state.shown).toBe(2);
+  });
+});
+
+describe("sudden death timer and lock when everyone has answered (Cas, 2026-12-01)", () => {
+  /** Two phone teams tie on a one-question round; returns the rig at the last leaderboard. */
+  function tied(settings: Partial<QuizSettings>, sdClip = false) {
+    const r = rig();
+    rigs.push(r);
+    const q1 = q(choice(0));
+    const sd = [sdClip ? q(text("Queen"), { media: { kind: "audio", file: "queen.mp3" } }) : q(text("Bern")), q(text("Oslo"))];
+    writeQuiz(r.dataDir, makeQuiz("tie", [[q1]], { timerSeconds: 30, ...settings }, sd), { "queen.mp3": MP3 });
+    host(r, "night.open", { quizId: "tie" });
+    const a = joinTeam(r, "Alpha");
+    const b = joinTeam(r, "Bravo");
+    host(r, "quiz.start");
+    host(r, "round.start");
+    host(r, "question.next");
+    r.engine.command(a, "answer.submit", { questionId: q1.id, value: { type: "choice", index: 0 } });
+    r.engine.command(b, "answer.submit", { questionId: q1.id, value: { type: "choice", index: 0 } });
+    host(r, "lock");
+    host(r, "round.finish");
+    host(r, "leaderboard.show");
+    host(r, "sd.start");
+    return { r, a, b, sd };
+  }
+
+  test("suddenDeathAutoTimer: the timer starts as the sudden-death question is asked; off: it waits", () => {
+    const on = tied({ suddenDeathAutoTimer: true });
+    host(on.r, "sd.ask");
+    expect(on.r.engine.state.timer).toMatchObject({ state: "running", durationMs: 30_000 });
+    on.r.advance(30_000);
+    expect(on.r.engine.state.sd!.current!.status).toBe("locked");
+    const off = tied({});
+    host(off.r, "sd.ask");
+    expect(off.r.engine.state.timer.state).toBe("idle");
+  });
+
+  test("suddenDeathAutoTimer: a clip question waits for the host; switched off tonight: it waits too", () => {
+    const clip = tied({ suddenDeathAutoTimer: true }, true);
+    host(clip.r, "sd.ask");
+    expect(clip.r.engine.state.timer.state).toBe("idle");
+    const night = tied({ suddenDeathAutoTimer: true });
+    host(night.r, "night.update", { autoRun: false });
+    host(night.r, "sd.ask");
+    expect(night.r.engine.state.timer.state).toBe("idle");
+  });
+
+  test("lockWhenAllAnswered in sudden death: it locks when the last tied team answers", () => {
+    const { r, a, b, sd } = tied({ lockWhenAllAnswered: true });
+    host(r, "sd.ask");
+    r.engine.command(a, "answer.submit", { questionId: sd[0]!.id, value: { type: "text", text: "Bern" } });
+    expect(r.engine.state.sd!.current!.status).toBe("open");
+    r.engine.command(b, "answer.submit", { questionId: sd[0]!.id, value: { type: "text", text: "Zurich" } });
+    expect(r.engine.state.sd!.current!.status).toBe("locked");
+  });
+
+  test("lockWhenAllAnswered per question: the last phone answer locks it and the timer stops; auto-next follows", () => {
+    const r = rig();
+    rigs.push(r);
+    const qs = [q(choice(0)), q(choice(1))];
+    writeQuiz(r.dataDir, makeQuiz("allin", [qs], { autoStartTimer: true, autoNextSeconds: 3, lockWhenAllAnswered: true }));
+    host(r, "night.open", { quizId: "allin" });
+    const a = joinTeam(r, "Alpha");
+    const b = joinTeam(r, "Bravo");
+    host(r, "quiz.start");
+    host(r, "round.start");
+    host(r, "question.next");
+    r.engine.command(a, "answer.submit", { questionId: qs[0]!.id, value: { type: "choice", index: 0 } });
+    expect(status(r, qs[0]!.id)).toBe("open");
+    r.engine.command(b, "answer.submit", { questionId: qs[0]!.id, value: { type: "choice", index: 2 } });
+    expect(status(r, qs[0]!.id)).toBe("locked");
+    expect(r.engine.state.timer.state).toBe("done");
+    expect(code(r.engine.command(a, "answer.submit", { questionId: qs[0]!.id, value: { type: "choice", index: 1 } }))).toBe("too_late");
+    r.advance(3_000);
+    expect(status(r, qs[1]!.id)).toBe("open");
+  });
+
+  test("lockWhenAllAnswered per round: only once the last question is shown and every phone has answered all", () => {
+    const r = rig();
+    rigs.push(r);
+    const qs = [q(choice(0)), q(choice(1))];
+    writeQuiz(r.dataDir, makeQuiz("allin-round", [qs], { lockMode: "round", lockWhenAllAnswered: true }));
+    host(r, "night.open", { quizId: "allin-round" });
+    const a = joinTeam(r, "Alpha");
+    host(r, "quiz.start");
+    host(r, "round.start");
+    host(r, "question.next");
+    r.engine.command(a, "answer.submit", { questionId: qs[0]!.id, value: { type: "choice", index: 0 } });
+    expect(status(r, qs[0]!.id)).toBe("open");        // question 2 not shown yet
+    host(r, "question.next");
+    expect(status(r, qs[0]!.id)).toBe("open");
+    r.engine.command(a, "answer.submit", { questionId: qs[1]!.id, value: { type: "choice", index: 1 } });
+    expect(status(r, qs[0]!.id)).toBe("locked");
+    expect(status(r, qs[1]!.id)).toBe("locked");
+  });
+
+  test("lockWhenAllAnswered never locks early while a paper team plays", () => {
+    const { r, qs, team } = setup({ lockWhenAllAnswered: true });   // setup() adds a paper team
+    host(r, "question.next");
+    r.engine.command(team, "answer.submit", { questionId: qs[0]!.id, value: { type: "choice", index: 0 } });
+    expect(status(r, qs[0]!.id)).toBe("open");
   });
 });

@@ -1072,6 +1072,11 @@ optional setting that automates them.
   "Auto-run tonight" (`night.update { autoRun }`, kept in `nights.state` as `autoRun: false`).
 - **Data.** Quiz file: two settings (old files load with both off). `nights.state`: `nextAt`,
   `autoRun`. No SQLite migration (state is JSON). Protocol: command `question.hold`, HostView `auto`.
+- **Added the same day (Cas: "yes, but as a config option").** `suddenDeathAutoTimer` (sd.ask
+  starts the timer, not for a clip) and `lockWhenAllAnswered` (locks on the last phone answer;
+  per-round once the last question is shown; never while a paper team plays; no grace period).
+  Both quiz settings, off by default, in the same "Running the night" card; the tonight switch
+  covers them too.
 - **Tests.** `tests/night/auto-run.test.ts` (fake time): defaults and checks, off = as before,
   pause/resume with auto-start, clip waits, per-round, auto-next to the round's end, hold, the
   host's own Show question, tonight's switch, paper team + clip question, restart.

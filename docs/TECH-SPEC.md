@@ -296,6 +296,8 @@ export interface QuizSettings {
   closestScoring: "closest" | "range";         // default "closest"
   autoStartTimer: boolean;                     // default false. Auto-run (2026-12-01): the timer starts when a question shows; per-round mode: when the last question shows; never for a question with a sound or video clip
   autoNextSeconds: number;                     // 0 = off (default), 3..60. Auto-run: the next question shows this long after a lock; per-question mode only; never past the round's last question
+  suddenDeathAutoTimer: boolean;               // default false. Auto-run: a sudden-death question's timer starts when it is asked; never for a clip
+  lockWhenAllAnswered: boolean;                // default false. Auto-run: lock as soon as every phone team has answered (per-round: all questions, once the last is shown); never while a paper team plays
 }
 
 export interface Round {
@@ -738,10 +740,12 @@ interface EngineState {
 
 ### 7.5a Auto-run (Cas, 2026-12-01)
 
-Two quiz settings, both off by default, take the host's routine clicks off a night. They live in the quiz (`settings.autoStartTimer`, `settings.autoNextSeconds`), so Venue settings > Quiz defaults sets them for new quizzes and each quiz's Settings tab changes its own; a night snapshots them with its quiz.
+Four quiz settings, all off by default, take the host's routine clicks off a night. They live in the quiz (`settings.autoStartTimer`, `settings.autoNextSeconds`), so Venue settings > Quiz defaults sets them for new quizzes and each quiz's Settings tab changes its own; a night snapshots them with its quiz.
 
 - **Start the timer when a question shows.** `question.next` starts the timer at once (as `timer.start`). Per-round mode: only when the round's last question shows (the round timer). A question with a sound or video clip never starts by itself: the host plays the clip, then presses Start timer.
 - **Next question by itself.** Per-question mode only. After a question locks (timer or Lock now), `nextAt` = now + `autoNextSeconds`; at `nextAt` the engine runs `question.next` (a scheduled job, like the lock; it survives a restart). Never past the round's last question: Finish the round, marking, the reveal, the leaderboard and sudden death stay manual. The first question of each round is shown by the host.
+- **Sudden-death timer** (`suddenDeathAutoTimer`). `sd.ask` starts the timer at once; not for a clip question.
+- **Lock when everyone has answered** (`lockWhenAllAnswered`). After an `answer.submit`, if every team that may answer the open question has (per-round mode: every question of the round, once the last is shown; sudden death: the tied teams), the engine locks as the timer would (strict lock; auto-next follows). Never while a paper team is among them, as its answers are on a sheet. Locks on the last answer, with no grace period.
 - **The host steps in.** Pause, +15 s and Lock now work as before. `question.hold` cancels a pending next question; pressing Show question during the pause shows it at once. The night menu's "Auto-run tonight" (`night.update { autoRun }`) switches both off for the rest of the night. HostView `auto` (only when the quiz has auto-run) carries the settings, tonight's switch and `nextAt`. Paper teams are unaffected: their answers are typed in after the lock as before.
 
 ### 7.6 Restart recovery

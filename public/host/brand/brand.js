@@ -114,6 +114,8 @@ const venue = reactive({
   /** @type {"first" | "all"} */ qdScope: "first",
   qdAutoTimer: false,
   qdAutoNextOn: false,
+  qdAllIn: false,
+  qdSdTimer: false,
   /** seconds, as typed; used while qdAutoNextOn */ qdAutoNext: "5",
   minutesBefore: "30",
   panelSeconds: "12",
@@ -209,6 +211,8 @@ function draftFromVenue(v) {
   venue.qdScope = qd.settings.suddenDeathScope;
   venue.qdAutoTimer = qd.settings.autoStartTimer === true;
   venue.qdAutoNextOn = (qd.settings.autoNextSeconds || 0) > 0;
+  venue.qdAllIn = qd.settings.lockWhenAllAnswered === true;
+  venue.qdSdTimer = qd.settings.suddenDeathAutoTimer === true;
   venue.qdAutoNext = venue.qdAutoNextOn ? String(qd.settings.autoNextSeconds) : "5";
 }
 
@@ -247,6 +251,8 @@ function venueFromDraft() {
         closestScoring: venue.qdClosest,
         autoStartTimer: venue.qdAutoTimer,
         autoNextSeconds: venue.qdAutoNextOn ? typed(venue.qdAutoNext) : 0,
+        suddenDeathAutoTimer: venue.qdSdTimer,
+        lockWhenAllAnswered: venue.qdAllIn,
       },
     },
     joinApproval: venue.joinApproval,
@@ -714,6 +720,12 @@ function quizDefaultsTab() {
         <div class="ctl"><div class="unit"><input id="qd-autonext" class="input short" type="number" min="3" max="60" inputmode="numeric"
           value="${() => venue.qdAutoNext}" @input="${(/** @type {Event} */ e) => { venue.qdAutoNext = /** @type {HTMLInputElement} */ (e.target).value; }}"><span>seconds after the lock</span></div>
         <p class="hint">3 to 60. Only when answers lock after each question. Stops at the last question of each round: marking and the reveal stay the host's.</p></div></div>
+      <div class="field"><span class="l">Lock early</span>
+        <div class="ctl">${seg("Lock early", [["false", "When the timer ends"], ["true", "Once every team has answered"]], () => String(venue.qdAllIn), (v) => { venue.qdAllIn = v === "true"; })}
+        <p class="hint">Locks the moment the last phone answers (a round: once its last question is shown). Not while a paper team is playing.</p></div></div>
+      <div class="field"><span class="l">Sudden-death timer</span>
+        <div class="ctl">${seg("Sudden-death timer", [["false", "When I press Start"], ["true", "When the question is asked"]], () => String(venue.qdSdTimer), (v) => { venue.qdSdTimer = v === "true"; })}
+        <p class="hint">A question with a sound or video clip waits for the host.</p></div></div>
     </section>
     <section class="card form-card cols">
       <h2>Rounds and teams</h2>

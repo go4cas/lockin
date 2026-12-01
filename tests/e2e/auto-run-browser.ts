@@ -65,10 +65,14 @@ async function main() {
     await host.click('[aria-label="Start the timer"] >> text=When the question shows');
     await host.click('[aria-label="Next question"] >> text=By itself after a lock');
     await host.fill("#qd-autonext", "7");
+    await host.click('[aria-label="Lock early"] >> text=Once every team has answered');
+    await host.click('[aria-label="Sudden-death timer"] >> text=When the question is asked');
     await host.screenshot({ path: join(OUT, "01-quiz-defaults-running-the-night.png"), fullPage: true });
     await host.click('form:visible button[type=submit]');
     await host.waitForFunction(() => !/Not saved yet/.test(document.body.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
     const venue = await api("/api/venue");
+    check(venue.quizDefaults.settings.lockWhenAllAnswered === true && venue.quizDefaults.settings.suddenDeathAutoTimer === true,
+      "the venue file's quiz defaults have Lock early and the sudden-death timer on");
     check(venue.quizDefaults.settings.autoStartTimer === true && venue.quizDefaults.settings.autoNextSeconds === 7,
       `the venue file's quiz defaults have both on (${JSON.stringify([venue.quizDefaults.settings.autoStartTimer, venue.quizDefaults.settings.autoNextSeconds])})`);
 

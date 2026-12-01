@@ -5,7 +5,9 @@
 // Both are off by default. The host can always step in: pause or lock as usual, hold a pending
 // next question (question.hold), or switch auto-run off for tonight (night.update autoRun).
 // A question with a sound or video clip never starts its timer by itself, so the host plays the
-// clip first. Marking, the reveal and sudden death stay manual.
+// clip first. Two more (Cas, 2026-12-01): suddenDeathAutoTimer starts a sudden-death question's
+// timer when it is asked, and lockWhenAllAnswered locks as soon as every phone team has answered
+// (not while a paper team plays: its answers are on a sheet). Marking and the reveal stay manual.
 
 import type { QuizFile } from "../../shared/formats.ts";
 import type { CommandResult } from "../ws.ts";
@@ -17,6 +19,10 @@ export interface AutoRun {
   timer: boolean;
   /** Seconds between a lock and the next question; 0 when off (or per-round lock mode). */
   nextSeconds: number;
+  /** Start a sudden-death question's timer when it is asked. */
+  sdTimer: boolean;
+  /** Lock as soon as every phone team has answered. */
+  allIn: boolean;
   /** False when the host switched auto-run off for tonight. */
   on: boolean;
 }
@@ -25,7 +31,15 @@ export interface AutoRun {
 export function autoRunOf(quiz: QuizFile, s: EngineState): AutoRun {
   const st = quiz.settings;
   const next = st.lockMode === "question" && typeof st.autoNextSeconds === "number" ? st.autoNextSeconds : 0;
-  return { timer: st.autoStartTimer === true, nextSeconds: next > 0 ? next : 0, on: s.autoRun !== false };
+  return {
+    timer: st.autoStartTimer === true, nextSeconds: next > 0 ? next : 0,
+    sdTimer: st.suddenDeathAutoTimer === true, allIn: st.lockWhenAllAnswered === true, on: s.autoRun !== false,
+  };
+}
+
+/** True when any auto-run setting is on in the quiz. */
+export function anyAuto(a: AutoRun): boolean {
+  return a.timer || a.nextSeconds > 0 || a.sdTimer || a.allIn;
 }
 
 /** True when the question has a sound or video clip, so the host starts its timer after playing it. */
