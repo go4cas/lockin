@@ -69,6 +69,11 @@ export function assetUrl(asset: string): string {
   return "/theme/" + asset;
 }
 
+/** The venue logo's URL, if the theme names an image in its assets folder (display page and views). */
+export function logoUrl(theme: Pick<ThemeFile, "logo"> | null): string | null {
+  return theme?.logo && /^assets\/[A-Za-z0-9._-]+\.(png|svg|jpe?g)$/i.test(theme.logo) ? assetUrl(theme.logo) : null;
+}
+
 export function inputsFromTheme(theme: ThemeFile): BrandInputs {
   const bg = theme.displayBackground;
   return {

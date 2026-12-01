@@ -152,6 +152,7 @@ Method: `tests/e2e/ui-audit.ts` opens 22 screens on a real server (home, Quizzes
 |---|---|---|---|
 | UI-67 | Builder, Import from Open Trivia DB | With no round title and one category picked (Geography), the questions came in but the round stayed "Round 5". (Brewmaster needs a title first, so only the import did this.) | Fixed: when every added question is from one category and the round has no title, the category names it. Mixed categories ("Any category") leave it alone. |
 | UI-68 | Phone, after answering | "The quizmaster has Atlantic" could read as the quizmaster's own answer. | Reworded: "Your answer is in: Atlantic", and "Changed, not sent yet. Your answer is still …". Same in the Branding preview. "quizmaster" stays one lowercase word elsewhere unless Cas prefers "Quiz Master". |
+| UI-69 | Display, team phones | The venue logo on the holding page was far too small (5% of the screen height, 54 px on a 1080p TV); phones showed no venue logo at all. | Display: on the lobby and holding page (with a logo) the header grows and the logo is 11% of the height (119 px on 1080p, a wide logo up to 36% of the width); question and other screens keep a modest 6.2% (was 5%) so the question leads. Phones (Cas chose "Yes, on join and lobby"): the logo leads the join screen in place of the Lock-In mark and tops the lobby, 96 px tall. The views' `venue` now carries `logo` (protocol and TECH-SPEC). Checked with a square and a wide logo at 1920x1080 and 1280x720: nothing is pushed off the screen. |
 
 Kept as they are, on purpose:
 

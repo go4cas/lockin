@@ -12,7 +12,7 @@ import type { MarkingGroup } from "../../../src/shared/protocol.ts";
 export const NOW = Date.UTC(2026, 10, 20, 20, 0, 0);
 const MIN = 60_000;
 
-export const VENUE = { name: "The Example Arms", themeVersion: "fixture", teamColours: 8, countdown: "ring" as const };
+export const VENUE = { name: "The Example Arms", themeVersion: "fixture", logo: null as string | null, teamColours: 8, countdown: "ring" as const };
 
 export const TEAM_NAMES = [
   "Quizteama Aguilera", "Les Quizerables", "Agatha Quiztie", "The Quizzly Bears", "Universally Challenged",

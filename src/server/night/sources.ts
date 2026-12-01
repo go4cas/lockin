@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_COUNTDOWN, validateQuiz, type CountdownStyle, type QuizFile, type Problem, type VenueFile } from "../../shared/formats.ts";
 import type { BrandingStore } from "../branding/store.ts";
+import { logoUrl } from "../branding/derive.ts";
 
 export type QuizLoad = { ok: true; quiz: QuizFile } | { ok: false; code: "not_found" | "quiz_not_ready"; problems: Problem[] };
 
@@ -15,6 +16,7 @@ export const DEFAULT_VENUE_NAME = "Lock-In";
 export interface VenueInfo {
   name: string;
   themeVersion: string;
+  logo: string | null;             // "/theme/assets/<file>", or null (UI-69: phones show it)
   countdown: CountdownStyle;
   venue: VenueFile;
 }
@@ -34,7 +36,7 @@ const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 /** The venue as the engine sees it, from the branding store (the store's name is null when unset). */
 export function venueFrom(branding: Pick<BrandingStore, "venueName" | "themeVersion" | "venue" | "theme">): () => VenueInfo {
   return () => ({
-    name: branding.venueName() ?? DEFAULT_VENUE_NAME, themeVersion: branding.themeVersion(),
+    name: branding.venueName() ?? DEFAULT_VENUE_NAME, themeVersion: branding.themeVersion(), logo: logoUrl(branding.theme()),
     countdown: branding.theme().countdown ?? DEFAULT_COUNTDOWN, venue: branding.venue(),
   });
 }

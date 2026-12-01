@@ -6,7 +6,7 @@
 // reloads itself when venue.themeVersion changes, so a new logo shows (see NOTES).
 
 import type { App } from "../app.ts";
-import { assetUrl } from "../branding/derive.ts";
+import { logoUrl } from "../branding/derive.ts";
 import type { ThemeFile } from "../../shared/formats.ts";
 import type { HostView } from "../../shared/protocol.ts";
 import type { CommandResult } from "../ws.ts";
@@ -23,10 +23,7 @@ function attr(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-/** The venue logo's URL, if the theme names an image in its assets folder. */
-export function logoUrl(theme: ThemeFile | null): string | null {
-  return theme?.logo && /^assets\/[A-Za-z0-9._-]+\.(png|svg|jpe?g)$/i.test(theme.logo) ? assetUrl(theme.logo) : null;
-}
+export { logoUrl } from "../branding/derive.ts";   // moved there: the views need it too (UI-69)
 
 /** The display page with the venue logo and a tagline filled in. */
 export function personalise(page: string, logo: string | null, tagline: string | null): string {
