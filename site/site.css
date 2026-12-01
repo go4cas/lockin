@@ -553,3 +553,37 @@ kbd { display: inline-block; background: var(--venue); color: var(--on-venue); f
   .ph-shackle .sh { transition: none; }
   .js .reveal, .js .hero-art, .js .hero-title .ln > span { opacity: 1; transform: none; transition: none; }
 }
+
+/* ================================================================ how it connects
+   The connections diagram from the console's "How Lock-In works" page (public/host/how),
+   kept generic: one web address, no hosting specifics. */
+.how { padding: calc(var(--sec) * .6) 0 calc(var(--sec) * .4); }
+.how-diagram { max-width: calc(var(--max) + 2 * var(--gut)); margin: 56px auto 0; padding: 32px var(--gut) 8px; border-top: 1px solid var(--line); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.how-diagram svg { width: 100%; max-width: 1080px; margin: 0 auto; min-width: 720px; height: auto; }
+.how-diagram text { font-family: var(--f-body); }
+.hw-title { font-family: var(--f-display); font-weight: 500; font-size: 22px; letter-spacing: -0.02em; fill: var(--bone); }
+.hw-big { font-family: var(--f-display); font-weight: 300; font-size: 30px; letter-spacing: -0.04em; fill: var(--bone); }
+.hw-sub { font-size: 13.5px; fill: var(--fog); }
+.hw-meta { font-size: 13px; fill: var(--ash); }
+.hw-over { font-size: 11.5px; letter-spacing: 0.14em; fill: var(--ash); }
+.hw-path { font-size: 13.5px; font-weight: 600; fill: var(--venue); transition: fill .6s; }
+.hw-voice { font-size: 14px; font-style: italic; fill: var(--fog); }
+.hw-pill { font-size: 12px; fill: var(--fog); }
+.hw-bub { font-size: 9px; font-weight: 600; fill: var(--ink); }
+.hw-tv-num { font-family: var(--f-display); font-weight: 300; font-size: 17px; fill: var(--bone); }
+.hw-net { fill: none; stroke: var(--venue); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 2 9; transition: stroke .6s; }
+.hw-net-base { fill: none; stroke: var(--venue-tint); stroke-width: 6; stroke-linecap: round; transition: stroke .6s; }
+.hw-cable { fill: none; stroke: var(--ash); stroke-width: 1.6; stroke-dasharray: 6 6; }
+.how-diagram [fill="var(--venue)"], .how-diagram [stroke="var(--venue)"] { transition: fill .6s, stroke .6s; }
+@media (prefers-reduced-motion: no-preference) {
+  .hw-net.hw-flow { animation: hw-flow 1.6s linear infinite; }
+}
+@keyframes hw-flow { to { stroke-dashoffset: -22; } }
+.how-swipe { display: none; max-width: calc(var(--max) + 2 * var(--gut)); margin: 8px auto 0; padding: 0 var(--gut); font-size: 13px; color: var(--ash); }
+@media (max-width: 760px) { .how-swipe { display: block; } }
+.how-notes { list-style: none; max-width: calc(var(--max) + 2 * var(--gut)); margin: 40px auto 0; padding: 0 var(--gut); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 48px; }
+.how-notes li { border-top: 1px solid var(--line); padding: 26px 0 30px; display: grid; gap: 8px; align-content: start; }
+.how-notes h3 { font-size: 22px; letter-spacing: -0.025em; line-height: 1.15; }
+.how-notes li > p:last-child { color: var(--ash); font-size: 16px; }
+@media (max-width: 900px) { .how-notes { grid-template-columns: 1fr 1fr; column-gap: 32px; } }
+@media (max-width: 600px) { .how-notes { grid-template-columns: 1fr; } }
