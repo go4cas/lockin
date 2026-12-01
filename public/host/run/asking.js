@@ -52,6 +52,20 @@ function questionWhere(q) {
   return `Round ${r.index + 1} — ${r.title} · ${pad(q.number)} / ${pad(r.questionCount)}${pointsNote(q.points)}`;
 }
 
+/** Auto-run: whole seconds until the next question shows by itself, or null when none is pending. */
+export function nextIn() {
+  const at = page.view?.auto?.nextAt;
+  return typeof at === "number" ? Math.max(0, Math.round((at - page.now) / 1000)) : null;
+}
+
+/** Auto-run starts timers, but not this one: a clip question waits for the host. @param {QuestionHost | null | undefined} q */
+function clipWaits(q) {
+  const a = page.view?.auto;
+  const v = page.view;
+  const last = v?.night?.lockMode !== "round" || (!!v?.round && v.round.shown === v.round.questions.length);
+  return !!(a && a.on && a.timer && last && q && q.status === "open" && q.timer?.state === "idle" && q.clip);
+}
+
 /**
  * The timer row: the countdown in the venue's style (phone size), start, pause or resume,
  * +15 s, lock now, and the answered count.
@@ -80,6 +94,9 @@ export function timerBox(q, perRound = () => false) {
       ${cmdButton("timer.add", "+15 s", { args: { seconds: 15 }, show: open })}
       ${cmdButton("lock", () => (perRound() ? "Lock the round" : "Lock now"), { cls: "danger", show: () => open() || perRound() })}
     </div>
+    <p class="auto-next" role="status" hidden="${() => nextIn() === null}"><span>${() => `Question ${(page.view?.round?.shown ?? 0) + 1} shows by itself in ${nextIn() ?? 0} s.`}</span>
+      ${cmdButton("question.hold", "Hold", { cls: "ghost small" })}</p>
+    <p class="auto-next muted s" hidden="${() => !clipWaits(q())}">This question has a clip, so its timer waits for you: play the clip, then press Start timer.</p>
     <p class="answered"><b>${() => String(q()?.answered ?? 0)}</b> of ${() => String(q()?.of ?? 0)} in
       <span class="pill ok" hidden="${() => !(q() && q()?.of && q()?.answered === q()?.of && q()?.status !== "locked")}"><i></i>Everyone has answered</span></p>
   </div>`;

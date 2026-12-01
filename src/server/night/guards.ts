@@ -50,6 +50,7 @@ export function blocked(r: GuardReader, name: EngineCommand): ErrorCode | null {
       if (p !== "asking" || s.shown >= qs.length) return "wrong_phase";
       if (!perRound && s.shown > 0 && curStatus !== "locked") return "wrong_phase";
       return null;
+    case "question.hold": return p === "asking" && s.nextAt != null ? null : "wrong_phase";
     case "timer.start":
       if (t.state !== "idle") return "wrong_phase";
       if (p === "sudden_death") return curStatus === "open" ? null : "wrong_phase";

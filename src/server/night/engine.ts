@@ -25,7 +25,7 @@ import type { CommandResult } from "../ws.ts";
 import { upcomingRound } from "./answers.ts";
 import { settleClip } from "./clip.ts";
 import { ENGINE_COMMANDS, isEngineCommand, type PrecheckContext } from "./commands.ts";
-import { LOBBY_LINE_MS, naturalEnd } from "./flow.ts";
+import { LOBBY_LINE_MS, naturalEnd, questionNext } from "./flow.ts";
 import { HOST_COMMANDS, blocked, type GuardReader } from "./guards.ts";
 import { answerText as specAnswerText, indexQuestions, joinNames, type QuestionRef } from "./quiz.ts";
 import type { Scheduler } from "./scheduler.ts";
@@ -464,6 +464,7 @@ export class Engine implements GuardReader {
     s.phase = phase;
     const keep = LINE_KEEP[phase] ?? [];
     for (const k of Object.keys(s.lines)) if (!keep.includes(k as keyof Lines)) s.lines[k] = null;
+    delete s.nextAt;   // auto-run never carries a pending next question into another phase
   }
 
   // --- AI help: the Ref (H-38) -------------------------------------------------------------------
@@ -649,6 +650,9 @@ export class Engine implements GuardReader {
       () => this.fireLastSeconds(lastKey!));
     const lobby = s?.phase === "lobby";
     this.timers.ensure("lobby", lobby ? `lobby:${this.lobbyLineAt}` : null, this.lobbyLineAt, () => this.fireLobbyLine());
+    // Auto-run: the next question shows by itself after a lock.
+    const next = s?.phase === "asking" ? s.nextAt ?? null : null;
+    this.timers.ensure("next", next !== null ? `next:${next}` : null, next ?? 0, () => this.fireNext(next!));
     // Ended on a timer: send fresh views when the final standings show, so the host's `can` stays true.
     const fin = s?.phase === "ended" ? s.finalStandingsAt ?? null : null;
     this.timers.ensure("final", fin !== null && fin > this.now() ? `final:${fin}` : null, fin ?? 0, () => this.fireFinal());
@@ -670,6 +674,21 @@ export class Engine implements GuardReader {
       // SA-09: for example the disk is full or the database stayed busy. Memory went back to the
       // last saved state (the timer still running), so the lock is tried again until it saves.
       this.d.log?.(`The lock could not be saved; trying again in ${TIMER_RETRY_MS / 1000} s: ${e instanceof Error ? e.message : String(e)}`);
+      this.timers.once(this.now() + TIMER_RETRY_MS, () => this.syncTimers());
+    }
+  }
+
+  private fireNext(at: number): void {
+    this.timers.fired("next");
+    if (!this.model || this.state.phase !== "asking" || this.state.nextAt !== at) return;
+    try {
+      this.run(() => {
+        if (blocked(this, "question.next") !== null) { delete this.state.nextAt; return OK; }
+        return questionNext(this.work);
+      });
+    } catch (e) {
+      // As for the lock (SA-09): memory went back, so the next question is tried again until it saves.
+      this.d.log?.(`The next question could not be saved; trying again in ${TIMER_RETRY_MS / 1000} s: ${e instanceof Error ? e.message : String(e)}`);
       this.timers.once(this.now() + TIMER_RETRY_MS, () => this.syncTimers());
     }
   }

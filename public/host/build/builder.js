@@ -471,6 +471,24 @@ export function mountBuilder(root, quizId) {
         <div class="ctl"><div class="unit"><input id="set-timer" class="input short" type="number" min="10" max="300" step="5" value="${() => d().settings.timerSeconds}"
           @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) d().settings.timerSeconds = n; }}"><span>seconds</span></div>
         <p class="hint">10 to 300. A question can set its own.</p></div></div>
+      <div class="field"><span class="l">Start the timer</span>
+        <div class="ctl">${seg("Start the timer", [["false", "When I press Start"], ["true", "When the question shows"]], () => d().settings.autoStartTimer === true, (v) => { d().settings.autoStartTimer = v === "true"; })}
+        <p class="hint">${() => (d().settings.lockMode === "round"
+          ? "Answers lock at the end of each round, so the round timer starts when the last question shows."
+          : "Saves a click on every question.")} A question with a sound or video clip waits for you: play it, then press Start timer.</p></div></div>
+      <div class="field"><span class="l">Next question</span>
+        <div class="ctl">${seg("Next question", [["off", "When I press Show"], ["on", "By itself after a lock"]], () => ((d().settings.autoNextSeconds || 0) > 0 ? "on" : "off"),
+          (v) => { d().settings.autoNextSeconds = v === "on" ? ((d().settings.autoNextSeconds || 0) > 0 ? d().settings.autoNextSeconds : 5) : 0; })}
+        <div class="unit auto-next" hidden="${() => !((d().settings.autoNextSeconds || 0) > 0)}"><input id="set-autonext" class="input short" type="number" min="3" max="60" aria-label="Seconds before the next question"
+          value="${() => d().settings.autoNextSeconds || 5}" @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) d().settings.autoNextSeconds = n; }}"><span>seconds after the lock</span></div>
+        <p class="hint">${() => (d().settings.lockMode === "round"
+          ? "Not used while answers lock at the end of each round."
+          : "3 to 60. Stops at the last question of each round: marking and the reveal stay yours. On Run night you can hold it, or switch auto-run off for the night.")}</p></div></div>
+      <div class="field"><span class="l">Lock early</span>
+        <div class="ctl">${seg("Lock early", [["false", "When the timer ends"], ["true", "Once every team has answered"]], () => d().settings.lockWhenAllAnswered === true, (v) => { d().settings.lockWhenAllAnswered = v === "true"; })}
+        <p class="hint">${() => (d().settings.lockMode === "round"
+          ? "Once the last question is shown and every phone has answered them all, the round locks."
+          : "The question locks the moment the last phone answers.")} Not while a paper team is playing.</p></div></div>
     </section>
     <section class="card form-card cols">
       <h2>Rounds and teams</h2>
@@ -500,6 +518,9 @@ export function mountBuilder(root, quizId) {
         <div class="ctl"><div class="unit"><input id="set-sdmax" class="input short" type="number" min="1" max="10" value="${() => d().settings.suddenDeathMax}"
           @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) d().settings.suddenDeathMax = n; }}"><span>per place, at most</span></div>
         <p class="hint">1 to 10. After that the place is shared.</p></div></div>
+      <div class="field"><span class="l">Sudden-death timer</span>
+        <div class="ctl">${seg("Sudden-death timer", [["false", "When I press Start"], ["true", "When the question is asked"]], () => d().settings.suddenDeathAutoTimer === true, (v) => { d().settings.suddenDeathAutoTimer = v === "true"; })}
+        <p class="hint">A question with a sound or video clip waits for you.</p></div></div>
     </section>
   </div>`;
 

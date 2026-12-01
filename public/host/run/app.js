@@ -105,6 +105,8 @@ function menuDialog() {
       <button type="button" role="menuitem" hidden="${() => !(page.view?.night && enabled("night.update"))}" @click="${() => openDialog("prizes", { prizes: prizeRowsFrom(page.view?.night?.prizes || []) })}">Prizes tonight</button>
       <button type="button" role="menuitemcheckbox" hidden="${() => !(page.view?.regular && enabled("night.update"))}" aria-checked="${() => (page.view?.regular?.on ? "true" : "false")}"
         title="The Regular writes about half the leaderboard lines. Team names and scores go to Anthropic." @click="${() => send("night.update", { aiLines: !page.view?.regular?.on })}">AI leaderboard lines tonight<span class="${() => (page.view?.regular?.on ? "mini-switch on" : "mini-switch")}" aria-hidden="true"></span></button>
+      <button type="button" role="menuitemcheckbox" hidden="${() => !(page.view?.auto && enabled("night.update"))}" aria-checked="${() => (page.view?.auto?.on ? "true" : "false")}"
+        title="${() => autoTitle()}" @click="${() => send("night.update", { autoRun: !page.view?.auto?.on })}">Auto-run tonight<span class="${() => (page.view?.auto?.on ? "mini-switch on" : "mini-switch")}" aria-hidden="true"></span></button>
       <button type="button" role="menuitemcheckbox" aria-checked="${() => (ui.hideAnswers ? "true" : "false")}" @click="${toggleHideAnswers}">Hide answers on this screen<span class="${() => (ui.hideAnswers ? "mini-switch on" : "mini-switch")}" aria-hidden="true"></span></button>
       <hr>
       <button type="button" role="menuitem" class="${() => (endAction(page.view)?.tone === "danger" ? "danger-text" : "")}" hidden="${() => !endAction(page.view)}"
@@ -113,6 +115,18 @@ function menuDialog() {
       <a role="menuitem" class="muted" href="/host">Back to the console menu</a>
     </div>
   </div>`;
+}
+
+/** What auto-run does tonight, from the quiz's settings. */
+function autoTitle() {
+  const a = page.view?.auto;
+  if (!a) return "";
+  const parts = [];
+  if (a.timer) parts.push("starts the timer when a question shows");
+  if (a.nextSeconds > 0) parts.push(`shows the next question ${a.nextSeconds} s after a lock`);
+  if (a.allIn) parts.push("locks once every phone has answered");
+  if (a.sdTimer) parts.push("starts the sudden-death timer");
+  return `This quiz ${parts.join(", ")}. Switch it off to do every step yourself tonight.`;
 }
 
 function confirmEndDialog() {
