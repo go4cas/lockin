@@ -398,6 +398,7 @@ export interface VenueFile {
     panels: HoldingPanel[];                    // shown in this order; default all seven
     panelSeconds: number;                      // 5..60, default 12: each panel's time on screen (UI-23)
     poster: string | null;                     // "assets/<file>" shown by the poster panel, JPEG/PNG/WebP <= 5 MB; null = the Lock-In mark (UI-22)
+    atHalftime: boolean;                       // H-17 halftime (Cas 2026-12-01): the panels also take turns with the standings at halftime; default false
   };
   afterWinner: {                               // Quiz End: winner screen, then final standings (T-12; added by B6, Cas 2026-11-24)
     mode: "timer" | "host";                    // timer: standings after `seconds`; host: on the host's Next (final.show). Default "timer"
@@ -424,6 +425,8 @@ export type HoldingPanel = "countdown" | "teams" | "join" | "install" | "poster"
 ```
 
 A venue file saved before the hall of fame panel existed keeps its own panel list, so the panel is off there until the host ticks it on the Holding page tab.
+
+`holding.atHalftime` is set on the Holding page tab ("Also show the panels at halftime"). A venue file without it is off, so halftime looks as it always did. With it on, the halftime screen takes turns: the standings (title, line, "Playing for" and the leaderboard, as before), then one panel, then the standings again, then the next panel, each for `panelSeconds`, so the standings are on screen half the time. Only the panels that make sense once the quiz has started take part: install, poster, prizes and hall of fame, in the venue's order and only when ticked (countdown, teams and join are left out, since joining is closed by halftime). With none of those to show, halftime stays the plain standings. The engine reads the setting at each view, so a change shows at the next halftime (or at once, if it is halftime now).
 
 `joinApproval` is set on the Teams tab ("Ask me before a new team joins"). The engine reads it at each join, so a change applies to the next team that joins, not only to new nights; a venue file without it is off.
 
@@ -1025,9 +1028,10 @@ export interface NightInfo {
   holdingFrom: number | null;      // 7.4
   holdingPanels: HoldingPanel[];
   holdingSeconds: number;          // venue holding.panelSeconds
+  halftimePanels: boolean;         // H-17: venue holding.atHalftime
   poster: string | null;           // the poster's URL, or null for the Lock-In mark
   prizes: PrizeInfo[];             // Prize plus imageUrl: the picture's URL, or null (UI-47)
-  fame: FameSummary | null;        // H-21: { mostWins: { name, wins }[] (top 5), recent: { date, winners }[] (last 3) } in the lobby when the venue shows the fame panel and a night has reached Quiz End; else null
+  fame: FameSummary | null;        // H-21: { mostWins: { name, wins }[] (top 5), recent: { date, winners }[] (last 3) } in the lobby (and at halftime with halftimePanels, H-17) when the venue shows the fame panel and a night has reached Quiz End; else null
   roundCount: number;
   round: RoundInfo | null;         // current or upcoming round; null in lobby and ended
   joker: boolean;                  // quiz has the joker on

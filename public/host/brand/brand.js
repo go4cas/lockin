@@ -119,6 +119,8 @@ const venue = reactive({
   /** seconds, as typed; used while qdAutoNextOn */ qdAutoNext: "5",
   minutesBefore: "30",
   panelSeconds: "12",
+  /** H-17 halftime: the panels also take turns with the standings at halftime */
+  atHalftime: false,
   /** @type {string | null} "assets/<file>" */
   poster: null,
   /** every panel, in order, with on/off */
@@ -185,6 +187,7 @@ function draftFromVenue(v) {
   venue.minutesBefore = String(v.holding.minutesBefore);
   venue.panelSeconds = String(v.holding.panelSeconds);
   venue.poster = v.holding.poster;
+  venue.atHalftime = v.holding.atHalftime === true;
   const on = v.holding.panels;
   venue.panels = [
     ...on.map((id) => ({ id, on: true })),
@@ -232,6 +235,7 @@ function venueFromDraft() {
       panels: venue.panels.filter((p) => p.on).map((p) => p.id),
       panelSeconds: venue.panelSeconds.trim() === "" || !Number.isFinite(every) ? venue.panelSeconds : every,
       poster: venue.poster,
+      atHalftime: venue.atHalftime,
     },
     afterWinner: {
       mode: venue.afterMode,
@@ -626,6 +630,14 @@ function holdingTab() {
           <button type="button" class="btn ghost small" aria-label="${"Move " + p.id + " down"}" disabled="${i === venue.panels.length - 1}" @click="${() => movePanel(i, 1)}">↓</button>
         </div>`.key(p.id))}
       <p class="hint" style="margin-top:8px">Panels that are on are shown in this order.</p>
+    </div>
+    <div class="card">
+      <h2>Halftime</h2>
+      <div class="panel-row">
+        <input type="checkbox" class="switch" id="panels-halftime" checked="${() => venue.atHalftime}" @change="${(/** @type {Event} */ e) => { venue.atHalftime = /** @type {HTMLInputElement} */ (e.target).checked; }}">
+        <label class="name" for="panels-halftime">Also show the panels at halftime</label>
+      </div>
+      <p class="hint" style="margin-top:6px">The standings take turns with your panels: standings, a panel, standings, the next panel, each for the time set above. Only the panels that still make sense once the quiz has started are used (home screen, poster, prizes, hall of fame); countdown, teams and how to join are skipped. Off, halftime shows the standings only.</p>
     </div>
     <div class="card">
       <h2>Poster</h2>

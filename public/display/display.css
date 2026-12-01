@@ -416,3 +416,8 @@ img.idle-mark.small { height: 14vh; }
 .clip-unblock:focus { outline: 0.6vh solid var(--bone); outline-offset: 0.6vh; }
 .sound-hint { position: absolute; right: var(--display-safe-x); bottom: calc(var(--display-safe-y) + 14vh); z-index: 5; max-width: 34vw; padding: 1.4vh 2.4vh; border: 0.3vh solid var(--venue); border-radius: var(--radius-l); background: var(--ink); color: var(--bone); font-family: var(--font-body); font-size: 2.4vh; line-height: 1.35; text-align: left; cursor: pointer; }
 .sound-hint:focus { outline: 0.5vh solid var(--venue); outline-offset: 0.5vh; }
+
+/* Halftime with the holding panels taking turns (H-17 halftime, Cas 2026-12-01) */
+.halftime-wrap { min-height: 0; }
+.halftime-panel { padding-top: 4vh; min-height: 0; }
+.ht-slots { flex: none; margin: 1.5vh 0 1.5vh; }
