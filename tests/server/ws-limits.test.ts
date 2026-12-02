@@ -7,7 +7,9 @@ import { join } from "node:path";
 import type { DisplayView, HostView, ServerMsg } from "../../src/shared/protocol.ts";
 import { DisplayPairing, MAX_WAITING, MAX_WAITING_PER_IP, PAIR_CODE_TTL_MS } from "../../src/server/display/pairing.ts";
 import { sweepPairing } from "../../src/server/display/index.ts";
-import { BACKPRESSURE_LIMIT, FLOOD_CUTOFF, MAX_MESSAGE_BYTES, MAX_SOCKETS_PER_IP, MESSAGE_BURST, TokenBucket } from "../../src/server/ws.ts";
+import { BACKPRESSURE_LIMIT, FLOOD_CUTOFF, Hub, MAX_GUESTS_PER_IP, MAX_MESSAGE_BYTES, MAX_PENDING_PER_IP, MAX_SOCKETS_PER_IP, MESSAGE_BURST, TokenBucket } from "../../src/server/ws.ts";
+import { PROTOCOL } from "../../src/shared/protocol.ts";
+import { makeQuiz, q, text, writeQuiz } from "../night/fakes.ts";
 import { connectClient, type TestClient } from "../helpers/client.ts";
 import { FakeClock } from "../helpers/fake-clock.ts";
 import { TEST_PUBLIC_URL, startTestServer, type TestServer } from "../helpers/server.ts";
@@ -32,26 +34,74 @@ async function client(s: TestServer, role: "host" | "display" | "team" | null, o
   if (role) await c.hello({ role, ...(opts.token ? { token: opts.token } : {}) });
   return c;
 }
+function bareHub() {
+  const clock = new FakeClock();
+  return { hub: new Hub({ clock, sessionAlive: () => true }), clock };
+}
 const states = (c: TestClient) => c.received.filter((m): m is Extract<ServerMsg, { t: "state" }> => m.t === "state");
 const lastView = <T>(c: TestClient) => states(c).at(-1)!.view as T;
 const pairCode = (c: TestClient) => lastView<DisplayView>(c).pairing?.code ?? null;
 
 describe("socket caps (SA-04)", () => {
-  test("the 121st socket from one IP is refused at upgrade; other IPs still connect", async () => {
-    const { s } = await server();
+  test("the 121st socket from one IP is refused at upgrade; a closed one gives its place back (Hub)", () => {
+    const { hub } = bareHub();
     const ip = "203.0.113.20";
-    for (let i = 0; i < MAX_SOCKETS_PER_IP; i++) await client(s, null, { ip });
-    const refused = await fetch(`${s.base}/ws`, { headers: { Origin: TEST_PUBLIC_URL, "CF-Connecting-IP": ip, Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==" } });
-    expect(refused.status).toBe(429);
+    const held = [];
+    for (let i = 0; i < MAX_SOCKETS_PER_IP; i++) {
+      const d = hub.admit(ip, null)!;
+      expect(d).not.toBeNull();
+      hub["unpend"](d);   // as if it said hello and joined: no longer pending
+      held.push(d);
+    }
+    expect(hub.admit(ip, null)).toBeNull();
+    expect(hub.admit("203.0.113.21", null)).not.toBeNull();
+    expect(hub.admit(ip, "host-session-hash")).not.toBeNull();   // LI-SEC-03: the console still gets in
+    hub.release(held[0]!);
+    hub.release(held[0]!);   // twice is safe
+    expect(hub.socketsOpen(ip)).toBe(MAX_SOCKETS_PER_IP - 1);
+    expect(hub.admit(ip, null)).not.toBeNull();
+  });
+
+  test("LI-SEC-03: strangers from the venue's IP can't lock out the host, a paired TV or a team", async () => {
+    const { s } = await server();
+    writeQuiz(s.dataDir, makeQuiz("caps", [[q(text("x"))]]));
+    const cookie = await s.signIn();
+    const ip = "203.0.113.30";
+    const h = await client(s, "host", { cookie, ip });
+    const { roomCode } = (await h.cmd("night.open", { quizId: "caps" }) as { result: { roomCode: string } }).result;
+    const phone = await client(s, "team", { ip });
+    const { token } = (await phone.cmd("team.join", { roomCode, name: "Regulars" }) as { result: { token: string } }).result;
+    phone.close();
+    // 30 sockets that never say hello: the 31st is refused at upgrade
+    const silent: TestClient[] = [];
+    for (let i = 0; i < MAX_PENDING_PER_IP; i++) silent.push(await client(s, null, { ip }));
     await expect(client(s, null, { ip })).rejects.toThrow();
-    expect(s.app.ws.socketsOpen(ip)).toBe(MAX_SOCKETS_PER_IP);
-    await client(s, "team", { ip: "203.0.113.21" });
-    // a closed socket gives its place back
-    open.shift()!.close();
+    for (const c of silent) c.close();
     await Bun.sleep(100);
-    expect(s.app.ws.socketsOpen(ip)).toBe(MAX_SOCKETS_PER_IP - 1);
-    await client(s, null, { ip });
-  }, 20_000);
+    // 60 guests (phones on the join page): the 61st is closed after hello
+    const guests: TestClient[] = [];
+    for (let i = 0; i < MAX_GUESTS_PER_IP; i++) guests.push(await client(s, "team", { ip }));
+    expect(s.app.ws.guestsOpen(ip)).toBe(MAX_GUESTS_PER_IP);
+    const extra = await connectClient(s, { headers: { "CF-Connecting-IP": ip } });
+    open.push(extra);
+    extra.ws.send(JSON.stringify({ t: "hello", protocol: PROTOCOL, role: "team" }));
+    expect(await extra.closed).toBe(1013);
+    expect(s.app.ws.guestsOpen(ip)).toBe(MAX_GUESTS_PER_IP);
+    // ... and still: the team with its key, a signed-in console, and a display opened from it
+    const back = await client(s, "team", { ip, token });
+    expect(back.received.find((m) => m.t === "welcome")).toMatchObject({ teamId: expect.any(String) });
+    expect(back.ws.readyState).toBe(WebSocket.OPEN);
+    const h2 = await client(s, "host", { cookie, ip });
+    expect(h2.ws.readyState).toBe(WebSocket.OPEN);
+    const tv = await client(s, "display", { cookie, ip });
+    expect(tv.ws.readyState).toBe(WebSocket.OPEN);
+    // a guest that leaves frees its place for the next phone
+    guests[0]!.close();
+    await Bun.sleep(100);
+    const next = await client(s, "team", { ip });
+    await Bun.sleep(50);
+    expect(next.ws.readyState).toBe(WebSocket.OPEN);
+  }, 30_000);
 
   test("100 messages in one second: the extra ones are dropped quietly and the socket stays open", async () => {
     const { s } = await server();

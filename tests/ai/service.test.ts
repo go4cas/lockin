@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDb } from "../../src/server/db.ts";
-import { AiService, monthOf } from "../../src/server/ai/service.ts";
+import { AiService, monthOf, reserveMicros } from "../../src/server/ai/service.ts";
 import { costMicros, DEFAULT_PLANS, plansFromEnv, UNKNOWN_PRICE } from "../../src/server/ai/models.ts";
 import { AiError } from "../../src/server/ai/provider.ts";
 import { defaultAiSettings, defaultVenue, validateVenue, type AiSettings } from "../../src/shared/formats.ts";
@@ -149,6 +149,35 @@ describe("ask(): the switches, the key and the cap", () => {
     expect(monthOf(clock.t)).toBe("2026-12");
     expect(ai.canUse("ref")).toBe(true);
     expect(ai.spend().totalUsd).toBe(0);
+  });
+
+  test("LI-SEC-07: a call reserves its worst case first, so two features at once can't pass the cap together", async () => {
+    const { ai, fake, db } = setup({ settings: { ...allOn(), monthlyCapUsd: 1 } });
+    // $0.75 already spent this month
+    db.query("INSERT INTO ai_usage (month, feature, calls, cost_micros) VALUES ('2026-11', 'bouncer', 1, 750000)").run();
+    const brew = reserveMicros("claude-sonnet-5-5", { system: "s", prompt: "p" }, DEFAULT_PLANS.brewmaster.maxTokens);
+    expect(brew).toBeGreaterThan(160_000);   // 16,000 output tokens on Sonnet ($10/M)
+    fake.reply({ usage: { inputTokens: 100, outputTokens: 100 }, delayMs: 50 }).reply({ usage: { inputTokens: 100, outputTokens: 100 } });
+    const first = ai.ask("brewmaster", { system: "s", prompt: "p" });   // reserves about $0.16: fits ($0.91)
+    const second = await failure(ai.ask("bouncer", { system: "s", prompt: "p" }));   // the same again would not fit beside it
+    expect(second.kind).toBe("over_cap");
+    expect(fake.calls).toHaveLength(1);   // the refused call never reached the provider
+    await first;
+    // the reservation is gone; only the real (tiny) cost counts now
+    expect(ai.spend().totalUsd).toBeLessThan(0.76);
+    await ai.ask("bouncer", { system: "s", prompt: "p" });
+    expect(fake.calls).toHaveLength(2);
+  });
+
+  test("LI-SEC-07: a failed call releases its reservation; web searches reserve their results too", async () => {
+    const { ai, fake } = setup({ settings: { ...allOn(), monthlyCapUsd: 1 } });
+    fake.fail("overloaded");
+    await failure(ai.ask("ref", { system: "s", prompt: "p" }));
+    expect(ai.spend().totalUsd).toBe(0);
+    expect(ai.canUse("ref")).toBe(true);
+    const plain = reserveMicros("claude-sonnet-5-5", { system: "s", prompt: "p" }, 1000);
+    const searching = reserveMicros("claude-sonnet-5-5", { system: "s", prompt: "p", webSearch: { maxUses: 5 } }, 1000);
+    expect(searching - plain).toBe(5 * (10_000 * 2 + 10_000));   // 5 x (10,000 input tokens at $2/M + $0.01)
   });
 
   test("R03: usage the database refuses still counts towards the cap, and is saved once later, in its own month", async () => {

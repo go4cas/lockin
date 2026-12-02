@@ -48,7 +48,7 @@ Releases are built by GitHub, not on a laptop, so every binary can be tied to a 
 2. **Set the version.** In a pull request, change `"version"` in `package.json` to the new number (for example `1.0.0`). Merge it.
 3. **Wait for the release.** The merge starts the Release workflow (Actions tab). After about two minutes it has tagged the merge commit `v1.0.0` and published the release. If that tag already exists, it does nothing.
 
-   A tag pushed by hand (`git tag v1.0.0 && git push origin v1.0.0`) still releases, but only tag a commit whose `package.json` already has that version: the workflow refuses a tag that does not match.
+   **Only `main` releases** (security audit LI-SEC-04): a tag pushed by hand starts nothing, and the workflow builds the exact commit `main` was at, checking the tag points there. So every release went through a reviewed pull request with green checks.
 4. **Check the release.** The release page should have six files:
 
    | File | For |
@@ -65,10 +65,18 @@ Releases are built by GitHub, not on a laptop, so every binary can be tied to a 
    ```sh
    gh release download v1.0.0 -R go4cas/lockin -p 'lockin-linux-x64*'
    sha256sum -c lockin-linux-x64.sha256
-   gh attestation verify lockin-linux-x64 -R go4cas/lockin
+   gh attestation verify lockin-linux-x64 -R go4cas/lockin \
+     --signer-workflow go4cas/lockin/.github/workflows/release.yml --source-ref refs/heads/main
    ```
 
-   If the workflow fails, fix it on a branch, delete the tag if it was made (`git push --delete origin v1.0.0`, and `git tag -d v1.0.0` if you have it locally), then merge the fix and tag that commit by hand, or bump the version again. Only do that before any server has installed the release.
+   <a id="check-a-release"></a>The checksum only catches a broken download, because it comes from the same release. The attestation proves the file was built by this repository's release workflow from `main`; a changed file, another workflow, or a build from any other branch or tag fails. The setup kit is checked the same way before it runs (below), and `setup.sh --version` checks the binary it downloads when the server's GitHub CLI is signed in (`--provenance require` makes that compulsory, `--provenance skip` turns it off for an offline or own build).
+
+   If the release job fails for a passing reason (a network blip), use "Re-run failed jobs" on that workflow run. If it needs a fix, fix it on a branch and bump the version again in a pull request (the tag ruleset below keeps the failed tag; that number is simply skipped).
+
+   **GitHub settings for releases** (repository owner, once):
+   - **A tag ruleset** (Settings, Rules, Rulesets, New ruleset, New tag ruleset), target `refs/tags/v*`, enforcement Active, with **Restrict updates** and **Restrict deletions** on and **no bypass**, so a published version tag can never be moved or removed. Leave **Restrict creations** off: the release workflow creates each tag with its own `GITHUB_TOKEN`, and a creation rule would stop it unless GitHub Actions is in the bypass list. A tag someone else creates releases nothing (only `main` releases, and the workflow checks the tag is `main`'s commit); at worst that version number is used up, so bump again. If the bypass list offers **GitHub Actions** (it may list it as an app), you can also turn on Restrict creations with GitHub Actions as the only bypass; then check the next version-bump merge still tags and releases.
+   - **Immutable releases** (Settings, General, Releases), so a published release's files and tag can't be changed afterwards.
+
 
 ## 2. Set up the server
 
@@ -96,9 +104,13 @@ Releases are built by GitHub, not on a laptop, so every binary can be tied to a 
    ```sh
    v=v1.0.0
    cd ~ && curl -fsSLO "https://github.com/go4cas/lockin/releases/download/$v/lockin-deploy.tar.gz{,.sha256}"
-   sha256sum -c lockin-deploy.tar.gz.sha256 && rm -rf lockin-deploy && tar xzf lockin-deploy.tar.gz
-   sudo lockin-deploy/setup.sh --public-url https://quiz.example.com --version $v
+   sha256sum -c lockin-deploy.tar.gz.sha256
+   gh attestation verify lockin-deploy.tar.gz -R go4cas/lockin --signer-workflow go4cas/lockin/.github/workflows/release.yml --source-ref refs/heads/main
+   rm -rf lockin-deploy && tar xzf lockin-deploy.tar.gz
+   sudo lockin-deploy/setup.sh --public-url https://quiz.example.com --version $v --provenance require
    ```
+
+   The `gh attestation verify` line needs the GitHub CLI signed in (`sudo apt install gh`, then `gh auth login`; any account will do). Without it, leave that line and `--provenance require` out, and check the kit on your own computer instead ([Check a release](#check-a-release)).
 
    (v0.2.0 and older releases have no kit: use `curl -fsSL https://github.com/go4cas/lockin/archive/refs/tags/$v.tar.gz | tar xz` and run `lockin-${v#v}/deploy/setup.sh`.) The kit can be deleted after setup; the installed scripts live in `/opt/lockin/scripts/`.
 
@@ -311,7 +323,13 @@ Treat backup files like passwords: they hold the password hash, team rejoin code
 sudo /opt/lockin/scripts/restore.sh /var/lib/lockin/backups/lockin-backup-20261128-050312.tar.gz
 ```
 
-`restore.sh` checks the archive (one `lockin-backup-*` folder, nothing outside it, a database that passes its integrity check), stops Lock-In and the backup timer, moves what is in the data folder now to `/var/lib/lockin.before-restore-<time>` (nothing is deleted; `backups/` stays where it is), unpacks the backup with its modes, gives the files to `lockin`, and starts Lock-In again. Delete the `before-restore` folder once you are happy.
+`restore.sh` checks the archive before it touches anything (one `lockin-backup-*` folder, nothing outside it, only plain files and folders with no links, devices or setuid bits, no name twice, no database side files, at most 200,000 entries and 20 GB, a database that passes its integrity check; security audit LI-SEC-06). Then it stops Lock-In and the backup timer, moves what is in the data folder now to `/var/lib/lockin.before-restore-<time>` (nothing is deleted; `backups/` stays where it is), unpacks the backup with private modes (folders 700, files 600), gives the files to `lockin`, and starts Lock-In again.
+
+**Everyone signs in to the console again** after a restore: the backup's console sign-ins are removed (LI-SEC-05). The password, display pairings and team keys come back as they were.
+
+**After a leak** (a password, a laptop or a display got into the wrong hands), restore with `--incident`. It also removes the host password, unpairs every display and drops every team's phone key. Then set a new password with the setup code (`sudo -u lockin /opt/lockin/lockin setup-code --data /var/lib/lockin`), pair each display again, and give tonight's teams a move code from the console; returning teams join by name.
+
+Delete the `before-restore` folder once you are happy.
 
 **Try a restore once before the pilot**, so you know the backups work. To try one without touching the live server, unpack into a spare folder as yourself:
 
@@ -327,9 +345,13 @@ sudo cp /var/lib/lockin/backups/<newest>.tar.gz /tmp/ && sudo chown $USER /tmp/<
 ```sh
 v=v1.0.1
 cd ~ && curl -fsSLO "https://github.com/go4cas/lockin/releases/download/$v/lockin-deploy.tar.gz{,.sha256}"
-sha256sum -c lockin-deploy.tar.gz.sha256 && rm -rf lockin-deploy && tar xzf lockin-deploy.tar.gz
-sudo lockin-deploy/setup.sh --version $v
+sha256sum -c lockin-deploy.tar.gz.sha256
+gh attestation verify lockin-deploy.tar.gz -R go4cas/lockin --signer-workflow go4cas/lockin/.github/workflows/release.yml --source-ref refs/heads/main
+rm -rf lockin-deploy && tar xzf lockin-deploy.tar.gz
+sudo lockin-deploy/setup.sh --version $v --provenance require
 ```
+
+(Without a signed-in GitHub CLI on the server, leave out the `gh attestation verify` line and `--provenance require`; see [Check a release](#check-a-release).)
 
 `setup.sh` backs up the data first, keeps the old binary as `/opt/lockin/lockin.previous`, restarts Lock-In and checks it answers. Avoid updating during a night: the restart is quick and the night carries on, but phones and the display reconnect.
 
@@ -369,7 +391,7 @@ Everything Lock-In knows is in the data folder, and the public address lives in 
    sudo /opt/lockin/scripts/restore.sh ./lockin-backup-<time>.tar.gz
    ```
 
-   The `lockin` user can have a different number on the new server; `restore.sh` gives every file to the new server's `lockin` and keeps the modes.
+   The `lockin` user can have a different number on the new server; `restore.sh` gives every file to the new server's `lockin` with private modes. Sign in to the console again afterwards.
 5. **Point Lock-In's hostname at the new server.** Move only Lock-In's public hostname; the hostname stays the same, so QR codes, saved phones and paired displays keep working.
    - **If the old server's tunnel also carries other apps** (the usual case): leave `cloudflared` on the old server alone; uninstalling it would take the other apps offline. If the new server already has a tunnel, add Lock-In's hostname to it with Lock-In's port; if not, make a new tunnel for the new server ([section 3](#the-tunnel)) and add the hostname there. Then delete Lock-In's hostname from the old tunnel.
    - **If the old tunnel served only Lock-In:** install `cloudflared` on the new server with the same tunnel's token (Zero Trust, Networks, Tunnels, the tunnel, its install command), then remove it from the old one (`sudo cloudflared service uninstall`).

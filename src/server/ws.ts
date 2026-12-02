@@ -24,6 +24,24 @@ export const BACKPRESSURE_LIMIT = 1024 * 1024;
 export const MAX_SOCKETS = 600;
 export const MAX_SOCKETS_PER_IP = 120;
 /**
+ * Room kept for the venue's own screens (security audit LI-SEC-03). Strangers can't fill the
+ * caps above and lock out the host, the TV or the teams:
+ * - Sockets whose upgrade carried a valid host session (the console, a display opened from it)
+ *   don't count under the caps above; they have their own cap.
+ * - Sockets that have not said hello yet ("pending", at most 5 s each) are capped on their own.
+ * - After hello, a phone with no team and a display that is not paired are guests, capped on
+ *   their own; over it, the socket is closed (the page tries again a little later). A team
+ *   phone with its key and a paired display are never guests.
+ * So from one IP, strangers can hold at most 30 pending + 60 guests of its 120 places, and the
+ * rest stays free for the venue's teams and displays. A full pub on one address is about 30
+ * team phones, 30 more phones on the join page, a few displays and a console.
+ */
+export const MAX_HOST_SOCKETS = 40;
+export const MAX_PENDING = 150;
+export const MAX_PENDING_PER_IP = 30;
+export const MAX_GUESTS = 300;
+export const MAX_GUESTS_PER_IP = 60;
+/**
  * Messages per socket (SA-04), pings included: a burst of 20, then 10 a second. Hosts are trusted
  * and not limited. A message over the budget is dropped quietly (not read, not answered); only a
  * socket that keeps flooding, FLOOD_CUTOFF messages dropped in a row, is closed.
@@ -53,6 +71,8 @@ export interface SocketData {
   hostSession: string | null;
   /** True while this socket holds a place under the socket caps (SA-04). */
   admitted?: boolean;
+  /** LI-SEC-03: "host" holds a host place (outside the caps above); "pending" until hello. */
+  place?: "host" | "pending" | "open";
 }
 
 export interface Conn {
@@ -215,6 +235,10 @@ export class Hub {
   /** Sockets admitted (upgrade accepted, not yet closed), in total and by client IP (SA-04). */
   private socketCount = 0;
   private socketsByIp = new Map<string, number>();
+  /** LI-SEC-03: host-session sockets, and sockets that have not said hello yet (in total and by IP). */
+  private hostSockets = 0;
+  private pendingCount = 0;
+  private pendingByIp = new Map<string, number>();
   private hostTimer: ReturnType<typeof setTimeout> | null = null;
   private hostPending = false;
   private hostLastAt = -Infinity;
@@ -355,20 +379,57 @@ export class Hub {
    * data; its place is held until it closes, or until `release` if the upgrade fails.
    */
   admit(ip: string, hostSession: string | null): SocketData | null {
+    if (hostSession !== null) {
+      // LI-SEC-03: a signed-in console always has room, whatever strangers hold.
+      if (this.hostSockets >= MAX_HOST_SOCKETS) return null;
+      this.hostSockets++;
+      return { connId: this.nextId++, ip, hostSession, admitted: true, place: "host" };
+    }
     const mine = this.socketsByIp.get(ip) ?? 0;
     if (this.socketCount >= MAX_SOCKETS || mine >= MAX_SOCKETS_PER_IP) return null;
+    const pending = this.pendingByIp.get(ip) ?? 0;
+    if (this.pendingCount >= MAX_PENDING || pending >= MAX_PENDING_PER_IP) return null;
     this.socketCount++;
     this.socketsByIp.set(ip, mine + 1);
-    return { connId: this.nextId++, ip, hostSession, admitted: true };
+    this.pendingCount++;
+    this.pendingByIp.set(ip, pending + 1);
+    return { connId: this.nextId++, ip, hostSession, admitted: true, place: "pending" };
+  }
+
+  /** A pending socket said hello (or closed): it no longer holds a pending place. */
+  private unpend(data: SocketData): void {
+    if (data.place !== "pending") return;
+    data.place = "open";
+    this.pendingCount = Math.max(0, this.pendingCount - 1);
+    const n = (this.pendingByIp.get(data.ip) ?? 1) - 1;
+    if (n > 0) this.pendingByIp.set(data.ip, n); else this.pendingByIp.delete(data.ip);
   }
 
   /** Gives back a place taken by `admit` (the socket closed, or the upgrade failed). Safe to call twice. */
   release(data: SocketData): void {
     if (!data.admitted) return;
     data.admitted = false;
+    if (data.place === "host") {
+      this.hostSockets = Math.max(0, this.hostSockets - 1);
+      return;
+    }
+    this.unpend(data);
     this.socketCount = Math.max(0, this.socketCount - 1);
     const n = (this.socketsByIp.get(data.ip) ?? 1) - 1;
     if (n > 0) this.socketsByIp.set(data.ip, n); else this.socketsByIp.delete(data.ip);
+  }
+
+  /** LI-SEC-03: is this connection a guest (said hello, but no team and not a paired display)? */
+  private isGuest(c: Connection): boolean {
+    if (c.ws.data.place === "host" || c.closed) return false;
+    return (c.role === "team" && !c.teamId) || (c.role === "display" && !c.paired);
+  }
+
+  /** Guests now, in total and from one IP. */
+  guestsOpen(ip?: string): number {
+    let n = 0;
+    for (const c of this.conns.values()) if (this.isGuest(c) && (ip === undefined || c.ip === ip)) n++;
+    return n;
   }
 
   /** Sockets open (or being opened) now, in total or from one IP. */
@@ -459,6 +520,15 @@ export class Hub {
         conn.paired = false;
         const token = typeof msg.token === "string" && msg.token.length > 0 && msg.token.length <= 100 ? msg.token : null;
         this.wired(this.displayAuthoriser)(conn, token);
+      }
+      this.unpend(conn.ws.data);
+      // LI-SEC-03: a guest over the guest caps is closed, so strangers can't fill the places the
+      // venue's teams and displays need. No bye: the page simply tries again later.
+      if (this.isGuest(conn) && (this.guestsOpen(conn.ip) > MAX_GUESTS_PER_IP || this.guestsOpen() > MAX_GUESTS)) {
+        this.opts.security?.event("connection_refused", conn.ip, "too many guests");
+        conn.closed = true;
+        conn.ws.close(1013, "busy");
+        return;
       }
       this.sendState(conn);
       for (const fn of this.connectListeners) fn(conn);

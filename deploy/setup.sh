@@ -13,6 +13,9 @@
 #   --port <number>     Port on 127.0.0.1 for the Cloudflare tunnel (default 8080).
 #   --repo <owner/name> Where releases are downloaded from (default go4cas/lockin).
 #   --no-journald       Do not install Lock-In's own log retention file.
+#   --provenance <how>  auto (default): with --version, also check the binary's GitHub build
+#                       attestation when the GitHub CLI (gh) is installed and signed in.
+#                       require: refuse to install without that check. skip: checksum only.
 #
 # What it does: installs sqlite3 if missing, makes the lockin system user, installs the
 # binary to /opt/lockin/lockin (the old one stays as lockin.previous), writes the
@@ -32,6 +35,7 @@ version=""
 binary=""
 port=""
 journald=1
+provenance=auto
 
 OPT=/opt/lockin
 BIN=$OPT/lockin
@@ -55,7 +59,8 @@ while [ $# -gt 0 ]; do
     --port) port="${2:?--port needs a number}"; shift 2 ;;
     --repo) repo="${2:?--repo needs owner/name}"; shift 2 ;;
     --no-journald) journald=0; shift ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    --provenance) provenance="${2:?--provenance needs auto, require or skip}"; shift 2 ;;
+    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
 done
@@ -69,6 +74,7 @@ cd /
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then die "Lock-In's server binary is for Linux on x86-64 only"; fi
 command -v systemctl >/dev/null || die "this server has no systemd"
 [ -z "$version" ] || [ -z "$binary" ] || die "give --version or --binary, not both"
+case "$provenance" in auto|require|skip) ;; *) die "--provenance is auto, require or skip" ;; esac
 for f in systemd/lockin.service systemd/lockin-backup.service systemd/lockin-backup.timer systemd/lockin-offsite.service backup.sh restore.sh offsite.sh journald-lockin.conf; do
   [ -f "$here/$f" ] || die "missing $here/$f; run setup.sh from a full copy of the repository's deploy/ folder"
 done
@@ -124,6 +130,31 @@ if ! id lockin >/dev/null 2>&1; then
 fi
 
 # 3. The binary.
+# Security audit LI-SEC-04: the checksum comes from the same release as the binary, so it
+# only catches a broken download. The build attestation ties the file to this repository's
+# release workflow run from protected main. gh needs to be signed in (any account); under
+# sudo the signed-in user's gh is used, else root's.
+check_provenance() {
+  local file=$1 out
+  [ "$provenance" = skip ] && { say "provenance check skipped (--provenance skip)"; return 0; }
+  local -a gh_as=()
+  if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && sudo -u "$SUDO_USER" -H gh auth status >/dev/null 2>&1; then
+    gh_as=(sudo -u "$SUDO_USER" -H)
+    chmod 755 "$(dirname "$file")"; chmod 644 "$file"   # a public release file; read-only for the check
+  elif ! { command -v gh >/dev/null && gh auth status >/dev/null 2>&1; }; then
+    if [ "$provenance" = require ]; then
+      die "--provenance require: install the GitHub CLI (gh) and run 'gh auth login' first; not installing"
+    fi
+    say "warning: build attestation not checked (no signed-in GitHub CLI). See docs/RELEASE.md, 'Check a release'."
+    return 0
+  fi
+  out=$("${gh_as[@]}" gh attestation verify "$file" -R "$repo" \
+    --signer-workflow "$repo/.github/workflows/release.yml" --source-ref refs/heads/main 2>&1) \
+    || die "the download's build attestation does not check out; not installing it:
+$out"
+  say "build attestation checked (release workflow on main of $repo)"
+}
+
 cpu_flavour() { grep -qw avx2 /proc/cpuinfo && echo "lockin-linux-x64" || echo "lockin-linux-x64-baseline"; }
 new=""
 tmp=$(mktemp -d)
@@ -137,6 +168,7 @@ if [ -n "$version" ]; then
   curl -fsSL --proto '=https' -o "$tmp/$asset.sha256" "$base/$asset.sha256" || die "could not download $base/$asset.sha256"
   (cd "$tmp" && sha256sum -c --quiet "$asset.sha256") || die "the download does not match its SHA-256; not installing it"
   say "SHA-256 checked"
+  check_provenance "$tmp/$asset"
   new="$tmp/$asset"
 elif [ -n "$binary" ]; then
   [ -f "$binary" ] || die "no file at $binary"

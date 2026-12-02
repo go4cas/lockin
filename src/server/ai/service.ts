@@ -53,6 +53,21 @@ export interface AiServiceDeps {
 
 interface UnsavedUsage { month: string; use: AiUse; inputTokens: number; outputTokens: number; webSearches: number; micros: number }
 
+/** Input tokens a web search may add (its results): a generous guess, so the cap errs early. */
+export const SEARCH_INPUT_TOKENS = 10_000;
+/** Searches assumed when a request asks for web search without a limit. */
+const DEFAULT_SEARCHES = 20;
+
+/**
+ * The most one call may cost, in micro-dollars (LI-SEC-07): its prompt at about 3 characters
+ * a token, each allowed web search with its results, and the whole answer limit.
+ */
+export function reserveMicros(model: string, req: AskRequest, maxTokens: number): number {
+  const searches = !req.webSearch ? 0 : req.webSearch === true ? DEFAULT_SEARCHES : req.webSearch.maxUses ?? DEFAULT_SEARCHES;
+  const inputTokens = Math.ceil((req.system.length + req.prompt.length) / 3) + searches * SEARCH_INPUT_TOKENS;
+  return costMicros(model, { inputTokens, outputTokens: maxTokens, webSearches: searches });
+}
+
 /** The month a time falls in, UTC: the provider bills by calendar month. */
 export function monthOf(ms: number): string {
   return new Date(ms).toISOString().slice(0, 7);
@@ -70,6 +85,8 @@ export class AiService {
   private lastOkAt: number | null = null;
   /** Usage the database refused so far, oldest first (R03). */
   private readonly unsaved: UnsavedUsage[] = [];
+  /** Calls on their way and what each may cost at most (LI-SEC-07). In memory: a restart ends them. */
+  private readonly reserved = new Set<{ month: string; micros: number }>();
   private lastSaveTry = 0;
   private readonly addUsage;
   private readonly monthRows;
@@ -121,8 +138,19 @@ export class AiService {
 
   private async run(use: AiUse, req: AskRequest): Promise<AskResult> {
     if (!this.provider) throw new AiError("no_key", "There is no AI key on the server. See RELEASE.md, \"AI help\".");
-    if (this.overCap(this.deps.settings())) throw new AiError("over_cap", "This month's AI limit is reached, so AI help is paused until next month. You can raise the limit in Venue settings.");
+    const settings = this.deps.settings();
+    if (this.overCap(settings)) throw new AiError("over_cap", "This month's AI limit is reached, so AI help is paused until next month. You can raise the limit in Venue settings.");
     const plan = this.plans[use];
+    // LI-SEC-07 (Cas, 2026-12-02: a hard stop): reserve the call's worst case before it goes, so
+    // calls running at the same time can't take spend past the cap together. The reservation
+    // goes once the call ends; what it really cost is recorded instead.
+    const month = monthOf(this.deps.clock.now());
+    const reserve = reserveMicros(plan.model, req, req.maxTokens ?? plan.maxTokens);
+    if (this.spentMicros(month) + reserve > settings.monthlyCapUsd * 1_000_000) {
+      throw new AiError("over_cap", "Not enough of this month's AI limit is left for this, so it was not sent. You can raise the limit in Venue settings.");
+    }
+    const held = { month, micros: reserve };
+    this.reserved.add(held);
     try {
       const result = await this.provider.ask({ ...req, maxTokens: req.maxTokens ?? plan.maxTokens, model: plan.model, effort: plan.effort, timeoutMs: plan.timeoutMs });
       this.record(use, result.model, result.usage);
@@ -135,6 +163,8 @@ export class AiService {
       this.lastError = { kind: err.kind, message: err.message, at: this.deps.clock.now() };
       this.deps.log(`AI (${use}) failed: ${err.kind}: ${err.message}`);
       throw err;
+    } finally {
+      this.reserved.delete(held);
     }
   }
 
@@ -187,8 +217,11 @@ export class AiService {
     return rows.sort((a, b) => a.feature.localeCompare(b.feature));
   }
 
+  /** Recorded spend plus calls on their way (their reservations), for the cap. */
   private spentMicros(month = monthOf(this.deps.clock.now())): number {
-    return this.monthUsage(month).reduce((n, r) => n + r.cost_micros, 0);
+    let n = this.monthUsage(month).reduce((sum, r) => sum + r.cost_micros, 0);
+    for (const r of this.reserved) if (r.month === month) n += r.micros;
+    return n;
   }
 
   private overCap(s: AiSettings): boolean {

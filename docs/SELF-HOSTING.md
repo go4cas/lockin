@@ -130,7 +130,7 @@ curl -s http://127.0.0.1:8080/api/ping     # {"app":"lockin","version":"..."}  (
 
 The kit folder can be deleted afterwards; the scripts are installed in `/opt/lockin/scripts/`.
 
-**Verifying a release more strictly** (optional): with the GitHub CLI on any computer, `gh attestation verify lockin-linux-x64 -R go4cas/lockin` checks the binary was built by the project's release workflow from a tagged commit.
+**Verifying a release more strictly** (recommended): the checksum only catches a broken download. With the GitHub CLI signed in (`sudo apt install gh`, `gh auth login`, any account), run `gh attestation verify lockin-deploy.tar.gz -R go4cas/lockin --signer-workflow go4cas/lockin/.github/workflows/release.yml --source-ref refs/heads/main` before unpacking the kit, and add `--provenance require` to `setup.sh`: it then refuses a binary that wasn't built by the project's release workflow from `main`. Releases are only ever made from `main`.
 
 **Sharing a server with other apps** is fine. Lock-In has its own user, its own folders (`/opt/lockin`, `/etc/lockin`, `/var/lib/lockin`), its own port on `127.0.0.1`, its own log namespace, and is capped at 1 GB of memory and 150% CPU. It does not install a global Bun or touch other apps' settings. See [RELEASE.md, Sharing a server](RELEASE.md#sharing-a-server-with-other-apps).
 
@@ -270,7 +270,7 @@ sudo ls -l /var/lib/lockin/backups       # what is there
 sudo /opt/lockin/scripts/restore.sh /var/lib/lockin/backups/lockin-backup-<time>.tar.gz
 ```
 
-It checks the archive, stops Lock-In, moves the current data aside to `/var/lib/lockin.before-restore-<time>` (nothing is deleted), unpacks the backup and starts Lock-In again. **Try a restore once before your first real night**; to try one without touching the live data, see [RELEASE.md, Restore a backup](RELEASE.md#restore-a-backup).
+It checks the archive, stops Lock-In, moves the current data aside to `/var/lib/lockin.before-restore-<time>` (nothing is deleted), unpacks the backup and starts Lock-In again. Everyone signs in to the console again afterwards. After a leak (a password, a laptop or a display in the wrong hands), add `--incident`: it also removes the password (set a new one with the setup code), unpairs every display and drops the teams' phone keys. **Try a restore once before your first real night**; to try one without touching the live data, see [RELEASE.md, Restore a backup](RELEASE.md#restore-a-backup).
 
 ## 9. Updating
 
@@ -374,7 +374,7 @@ The key never goes in the console, the venue files, backups or the repository, a
 
 **3. Turn on what you want.** In Venue settings, AI help: press **Test the key** (it costs a tiny fraction of a cent), switch on **Use AI help**, then each helper you want, and Save.
 
-**4. Set Lock-In's own limit.** The **Monthly limit** (default $5, 1 to 500 dollars) pauses AI help for the rest of the calendar month (UTC) once Lock-In's estimate gets there. The same page shows this month's total and each helper's share. It is an estimate from the token counts each answer reports, so keep the hard limit at Anthropic as well.
+**4. Set Lock-In's own limit.** The **Monthly limit** (default $5, 1 to 500 dollars) pauses AI help for the rest of the calendar month (UTC) once Lock-In's estimate gets there. It is a hard stop: before each call Lock-In sets aside the most that call could cost (its prompt, every web search it may make and its longest answer), and a call that would not fit under the limit is not sent, even when several helpers run at once. So AI help may pause a little before the limit. The same page shows this month's total and each helper's share. It is an estimate from the token counts each answer reports, so keep the hard limit at Anthropic as well.
 
 **The outbound network rule.** The service may talk to the server itself and to Anthropic's API, and nothing else. Its unit allows only the addresses Anthropic publishes for `api.anthropic.com` (`160.79.104.0/23`, `153.61.224.0/22`, `2607:6bc0::/48`, from [Anthropic's IP addresses page](https://platform.claude.com/docs/en/api/ip-addresses)) and drops everything else. Lock-In still listens on `127.0.0.1` only, so this opens nothing coming in, and your firewall needs no change. Lock-In also has to look up `api.anthropic.com`, through the server's local resolver:
 
