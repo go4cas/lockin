@@ -15,12 +15,16 @@ import { Engine, type Actor } from "../../src/server/night/engine.ts";
 import { ClockScheduler } from "../../src/server/night/scheduler.ts";
 import { fileSources, venueFrom } from "../../src/server/night/sources.ts";
 import { BrandingStore } from "../../src/server/branding/store.ts";
+import { rules as realRules } from "../../src/server/rules/index.ts";
 import { FakeClock } from "../helpers/fake-clock.ts";
 import { FakeAi } from "../helpers/fake-ai.ts";
 import type { NightAi } from "../../src/server/night/ref.ts";
 import type { AiFeature } from "../../src/shared/formats.ts";
 
 // --- Rules: a small, literal implementation of TECH-SPEC 8 -------------------------
+// Only for tests that check a rules service can be swapped in (services overrides). The engine
+// rig uses the real rules by default (code review R13): this copy differs in small ways (it drops
+// a tab instead of turning it into a space, and counts UTF-16 units, not code points).
 
 function normalise(text: string): string {
   let s = text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/&/g, "and");
@@ -227,7 +231,7 @@ export function rig(opts: { dataDir?: string; clock?: FakeClock; rules?: Rules; 
   const scheduler = new ClockScheduler(clock, opts.log);
   const copy = opts.copy ?? fakeCopy();
   const saved: [string, string, string][] = [];
-  const rules = opts.rules ?? fakeRules;
+  const rules = opts.rules ?? realRules;
   const engine = new Engine({
     db, clock, scheduler, sources: fileSources(dataDir, venueFrom(new BrandingStore(dataDir))), rules, copy,
     saveAcceptedAnswer: (quizId, qid, t) => { saved.push([quizId, qid, t]); }, publicUrl: "https://quiz.example.com",
