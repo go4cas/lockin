@@ -705,7 +705,7 @@ Quiz setting `noTimer` (off by default) runs a quiz with no countdown at all, fo
 - Every view's `TimerView` has `state: "off"` and `durationMs: 0` (`locksAt` = when it locked, once locked). The display hides its countdown, the phones say "No timer. Answers lock when the quizmaster says so." in its place, and the console shows "No timer: the question stays open until you lock it." with Lock now and no timer buttons. `NightInfo.noTimer` tells clients before a question shows (the round intro says "each stays open until you lock it").
 - Auto-run (7.5a): `autoStartTimer` and `suddenDeathAutoTimer` do nothing (HostView `auto.timer` and `auto.sdTimer` are false). `lockWhenAllAnswered` and `autoNextSeconds` work as before: a lock from the last phone answer or the host's Lock now schedules the next question.
 - Clips, paper teams, marking and the strict lock are unchanged: the strict lock only ever applied to a running timer, and `lock` still refuses late answers.
-- Builder Settings tab and Venue settings > Quiz defaults: "Timer: Count down / No timer". With No timer, the timer length, Start the timer, Sudden-death timer and each question's Timer field are hidden, and Lock early's off choice reads "When I lock".
+- Builder Settings tab and Venue settings > Quiz defaults: "Timer per question: Count down / No timer", with the seconds beside Count down (one field, to keep Quiz Settings within UI-42's height). With No timer, the seconds, Start the timer, Sudden-death timer and each question's Timer field are hidden, and Lock early's off choice reads "When I lock".
 
 ### 7.4 Lobby and holding page
 
