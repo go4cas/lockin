@@ -70,8 +70,10 @@ export const isInt = (v: unknown): v is number => typeof v === "number" && Numbe
 export const len = (s: string) => [...s].length;
 
 /**
- * What handlers and views may read about the open night (readonly selectors). The engine
- * implements it; views and routes get only this, never the mutation side.
+ * What handlers may read about the open night (selectors). The engine implements it. The
+ * readonly here is shallow: the model's maps and records can still be changed through it, so
+ * mutations stay in Work by convention (code review R08, a deeper readonly type is after 1.0).
+ * Views take the Engine itself for now.
  */
 export interface NightReader {
   readonly m: Model | null;

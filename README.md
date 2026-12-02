@@ -1,6 +1,6 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/lockin-mark.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/lockin-mark-on-dark.svg">
     <img src="assets/logo/lockin-mark-on-light.svg" alt="Lock-In logo: a padlock with a question mark" width="100">
   </picture>
 </p>
