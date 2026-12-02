@@ -71,9 +71,12 @@ Releases are built by GitHub, not on a laptop, so every binary can be tied to a 
 
    <a id="check-a-release"></a>The checksum only catches a broken download, because it comes from the same release. The attestation proves the file was built by this repository's release workflow from `main`; a changed file, another workflow, or a build from any other branch or tag fails. The setup kit is checked the same way before it runs (below), and `setup.sh --version` checks the binary it downloads when the server's GitHub CLI is signed in (`--provenance require` makes that compulsory, `--provenance skip` turns it off for an offline or own build).
 
-   If the workflow fails, fix it on a branch, delete the tag if it was made (`git push --delete origin v1.0.0`, and `git tag -d v1.0.0` if you have it locally), then bump the version again in a pull request. Only do that before any server has installed the release.
+   If the release job fails for a passing reason (a network blip), use "Re-run failed jobs" on that workflow run. If it needs a fix, fix it on a branch and bump the version again in a pull request (the tag ruleset below keeps the failed tag; that number is simply skipped).
 
-   **GitHub settings for releases** (repository owner, once): a tag ruleset on `refs/tags/v*` that lets only the release workflow create, move or delete version tags (Settings, Rules, Rulesets, New tag ruleset: restrict creations, updates and deletions; bypass: none), and **immutable releases** (Settings, General, Releases), so a published release's files and tag can't be changed afterwards.
+   **GitHub settings for releases** (repository owner, once):
+   - **A tag ruleset** (Settings, Rules, Rulesets, New ruleset, New tag ruleset), target `refs/tags/v*`, enforcement Active, with **Restrict updates** and **Restrict deletions** on and **no bypass**, so a published version tag can never be moved or removed. Leave **Restrict creations** off: the release workflow creates each tag with its own `GITHUB_TOKEN`, and a creation rule would stop it unless GitHub Actions is in the bypass list. A tag someone else creates releases nothing (only `main` releases, and the workflow checks the tag is `main`'s commit); at worst that version number is used up, so bump again. If the bypass list offers **GitHub Actions** (it may list it as an app), you can also turn on Restrict creations with GitHub Actions as the only bypass; then check the next version-bump merge still tags and releases.
+   - **Immutable releases** (Settings, General, Releases), so a published release's files and tag can't be changed afterwards.
+
 
 ## 2. Set up the server
 
