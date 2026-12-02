@@ -30,6 +30,24 @@ function problemsResponse(problems: { path: string; message: string }[]): Respon
   return Response.json({ error: { code: "invalid", message: problems[0]?.message ?? "Those settings are not valid.", problems } }, { status: 400 });
 }
 
+// Code review R04: theme and venue reads carry their version as an ETag; a save may send it back
+// as If-Match, and is refused if the file changed since (another tab or device saved, or the
+// Themes tab switched theme). Without If-Match a save goes through as before (older consoles).
+const versioned = (version: string): ResponseInit => ({ headers: { ETag: `"${version}"`, "Cache-Control": "no-store" } });
+
+function stale(req: Request, current: string): boolean {
+  const want = req.headers.get("if-match");
+  if (want === null) return false;
+  return want.trim().replace(/^W\//, "").replace(/^"|"$/g, "") !== current;
+}
+
+function staleResponse(what: "theme" | "venue"): Response {
+  const message = what === "theme"
+    ? "The look was changed somewhere else (another tab or device, or a theme switch) since this page loaded, so your changes are not saved. Reload the page to see the latest, then make them again."
+    : "These settings were changed somewhere else (another tab or device) since this page loaded, so your changes are not saved. Reload the page to see the latest, then make them again.";
+  return errorResponse(409, "edited_elsewhere", message);
+}
+
 export function register(app: App): void {
   const store = app.services.branding;
 
@@ -55,14 +73,15 @@ export function register(app: App): void {
 
   // --- host API (9.2) ---------------------------------------------------------
 
-  app.route("GET", "/api/theme", () => json({ theme: store.theme(), version: store.themeVersion(), countdownStyles: COUNTDOWN_STYLES, problems: store.themeProblems() }), { host: true });
+  app.route("GET", "/api/theme", () => json({ theme: store.theme(), version: store.themeVersion(), countdownStyles: COUNTDOWN_STYLES, problems: store.themeProblems() }, versioned(store.themeVersion())), { host: true });
 
   app.route("PUT", "/api/theme", async (req) => {
     const body = await readJsonBody(req);
     if (!body || !("theme" in body)) return errorResponse(400, "bad_request", "Send the theme as { \"theme\": ... }.");
+    if (stale(req, store.themeVersion())) return staleResponse("theme");
     const v = store.saveTheme(body.theme);
     if (!v.ok) return problemsResponse(v.problems);
-    return json({ theme: v.value, version: store.themeVersion() });
+    return json({ theme: v.value, version: store.themeVersion() }, versioned(store.themeVersion()));
   }, { host: true });
 
   app.route("POST", "/api/theme/assets", async (req) => {
@@ -92,14 +111,15 @@ export function register(app: App): void {
     return json({ file: saved.file });
   }, { host: true });
 
-  app.route("GET", "/api/venue", () => json(store.venue()), { host: true });
+  app.route("GET", "/api/venue", () => json(store.venue(), versioned(store.venueVersion())), { host: true });
 
   app.route("PUT", "/api/venue", async (req) => {
     const body = await readJsonBody(req);
     if (!body) return errorResponse(400, "bad_request", "Send the venue settings as JSON.");
+    if (stale(req, store.venueVersion())) return staleResponse("venue");
     const v = store.saveVenue(body);
     if (!v.ok) return problemsResponse(v.problems);
-    return json(v.value);
+    return json(v.value, versioned(store.venueVersion()));
   }, { host: true });
 
   // --- saved themes, switcher, export and import (H-22) ---------------------
