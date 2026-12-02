@@ -1161,11 +1161,11 @@ An independent code review of main `411014f` (v0.4.4), commissioned by Cas befor
 | R06 | Finished AI jobs never expire unless another job starts | **Confirmed** | **Fixed.** `get()` drops a job finished more than 15 minutes ago. |
 | R07 | Display recovery (after a render error) keeps the old Arrow tree's expression slots | **Confirmed by reading** (no Arrow unmount on the remount path) | See its own PR, or after 1.0 if the fix is risky for the device review. Bounded today: recovery runs only after a render error, at most 3 times a minute. |
 | R08 | `NightReader` readonly is shallow; views take `Engine` | Confirmed (type-level only; no out-of-bounds write found) | After 1.0 (refactor). The misleading comment in `work.ts` now says so. |
-| R09 | Runtime import cycle marking → answers → timer → marking | Confirmed | Small extraction, no behaviour change (own PR). |
+| R09 | Runtime import cycle marking → answers → timer → marking | Confirmed | **Fixed.** `validValue` moved to `night/answer-value.ts` (pure); `tests/server/import-cycles.test.ts` fails on any runtime import cycle in `src/`. |
 | R10 | Large client closures (display, builder, branding, phone screens) | Confirmed (known debt, deferred in the first review) | After 1.0, one client area per PR. |
 | R11 | `formats.ts` owns many validation domains | Confirmed | After 1.0 (refactor). |
 | R12 | Each command clones the whole night; sync file work on the timer's event loop | Confirmed as a scaling risk, not a measured problem (30-team load test passes) | After 1.0, benchmark first. |
-| R13 | Engine tests use a fake rules copy that differs from production (tabs, code points) | Confirmed (`fakes.ts` strips tabs before turning whitespace to spaces) | Test-only change, own PR. |
+| R13 | Engine tests use a fake rules copy that differs from production (tabs, code points) | Confirmed (`fakes.ts` strips tabs before turning whitespace to spaces) | **Fixed** (tests only). The engine rig now uses the real rules by default; `fakeRules` stays for the service-override tests. All 162 night tests passed unchanged; `tests/night/real-rules.test.ts` pins the tab case. |
 | R14 | Test lists duplicated; Linux-only tests fail on macOS | Confirmed | After 1.0 (tests run on Linux in CI and in the cloud). |
 | R15 | REST responses typed through `any` in the console | Confirmed | After 1.0 (refactor). |
 | R16 | Browser copies of shared limits | Confirmed; equality tests already catch drift | After 1.0 (optional). |
