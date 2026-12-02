@@ -30,7 +30,8 @@ describe("every host fixture", () => {
       const a = primaryAction(v);
       if (a) {
         expect(COMMAND_NAMES).toContain(a.name);
-        if (!(v.phase === "marking" && a.name === "reveal.start")) expect(v.can[a.name]).toBe(true);
+        const shownBlocked = (v.phase === "marking" && a.name === "reveal.start") || (v.phase === "lobby" && v.teams.length === 0);
+        if (!shownBlocked) expect(v.can[a.name]).toBe(true);
         expect(a.label.length).toBeGreaterThan(0);
       }
     });
@@ -46,6 +47,11 @@ describe("primaryAction picks the obvious next step", () => {
   for (const [name, cmd] of Object.entries(expected)) {
     test(`${name} -> ${cmd}`, () => expect(primaryAction(view(name))?.name ?? null).toBe(cmd));
   }
+
+  test("lobby with no teams shows Start the quiz, blocked, with a hint (UI-70)", () => {
+    const v = { ...view("lobby"), teams: [], can: { ...view("lobby").can, "quiz.start": false } };
+    expect(primaryAction(v)).toMatchObject({ name: "quiz.start", label: "Start the quiz", hint: "You can start once the first team joins." });
+  });
 
   test("marking with answers left shows Reveal, blocked, with the count", () => {
     const a = primaryAction(view("marking"));
