@@ -748,10 +748,9 @@ const qdRoundCount = () => { const n = Math.round(Number(venue.qdRounds)); retur
  * A short number input with its unit, in the two-column card layout.
  * @param {string} id @param {string} label @param {"qdRounds" | "qdQuestions" | "qdTimer" | "qdTeams" | "qdSdMax"} key
  * @param {number} min @param {number} max @param {string} unit @param {string} hint @param {number} [step]
- * @param {() => boolean} [hide] hides the field while true
  */
-const numberField = (id, label, key, min, max, unit, hint, step = 1, hide = () => false) => html`
-  <div class="field" hidden="${hide}"><label class="l" for="${id}">${label}</label>
+const numberField = (id, label, key, min, max, unit, hint, step = 1) => html`
+  <div class="field"><label class="l" for="${id}">${label}</label>
     <div class="ctl"><div class="unit"><input id="${id}" class="input short" type="number" min="${String(min)}" max="${String(max)}" step="${String(step)}" inputmode="numeric"
       value="${() => venue[key]}" @input="${(/** @type {Event} */ e) => { venue[key] = /** @type {HTMLInputElement} */ (e.target).value; }}"><span>${unit}</span></div>
     <p class="hint">${hint}</p></div></div>`;
@@ -772,10 +771,13 @@ function quizDefaultsTab() {
       <h2>Answers</h2>
       <div class="field"><span class="l">Lock answers</span>
         <div class="ctl">${seg("Lock answers", [["question", "After each question"], ["round", "At the end of each round"]], () => venue.qdLock, (v) => { venue.qdLock = /** @type {any} */ (v); })}</div></div>
-      <div class="field"><span class="l">Timer</span>
-        <div class="ctl">${seg("Timer", [["false", "Count down"], ["true", "No timer"]], () => String(venue.qdNoTimer), (v) => { venue.qdNoTimer = v === "true"; })}
-        <p class="hint">No timer: no countdown on the display or the phones, and answers stay open until the host locks them (or every team has answered, with Lock early on).</p></div></div>
-      ${numberField("qd-timer", "Timer per question", "qdTimer", 10, 300, "seconds", "10 to 300. A question can set its own.", 5, () => venue.qdNoTimer)}
+      <div class="field"><span class="l">Timer per question</span>
+        <div class="ctl"><div class="row wrap">${seg("Timer", [["false", "Count down"], ["true", "No timer"]], () => String(venue.qdNoTimer), (v) => { venue.qdNoTimer = v === "true"; })}
+          <div class="unit" hidden="${() => venue.qdNoTimer}"><input id="qd-timer" class="input short" type="number" min="10" max="300" step="5" inputmode="numeric" aria-label="Seconds per question"
+            value="${() => venue.qdTimer}" @input="${(/** @type {Event} */ e) => { venue.qdTimer = /** @type {HTMLInputElement} */ (e.target).value; }}"><span>seconds</span></div></div>
+        <p class="hint">${() => (venue.qdNoTimer
+          ? "No countdown on the display or phones: answers stay open until the host locks them (or everyone has answered, with Lock early)."
+          : "10 to 300. A question can set its own.")}</p></div></div>
       <div class="field" hidden="${() => venue.qdNoTimer}"><span class="l">Start the timer</span>
         <div class="ctl">${seg("Start the timer", [["false", "When I press Start"], ["true", "When the question shows"]], () => String(venue.qdAutoTimer), (v) => { venue.qdAutoTimer = v === "true"; })}
         <p class="hint">With answers locking at the end of each round, the round timer starts when the last question shows. A question with a sound or video clip waits for the host.</p></div></div>

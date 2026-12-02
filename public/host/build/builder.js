@@ -470,15 +470,13 @@ export function mountBuilder(root, quizId) {
       <h2>Answers</h2>
       <div class="field"><span class="l">Lock answers</span>
         <div class="ctl">${seg("Lock answers", [["question", "After each question"], ["round", "At the end of each round"]], () => d().settings.lockMode, (v) => { d().settings.lockMode = /** @type {any} */ (v); })}</div></div>
-      <div class="field"><span class="l">Timer</span>
-        <div class="ctl">${seg("Timer", [["false", "Count down"], ["true", "No timer"]], () => d().settings.noTimer === true, (v) => { d().settings.noTimer = v === "true"; })}
+      <div class="field"><span class="l">Timer per question</span>
+        <div class="ctl"><div class="row wrap">${seg("Timer", [["false", "Count down"], ["true", "No timer"]], () => d().settings.noTimer === true, (v) => { d().settings.noTimer = v === "true"; })}
+          <div class="unit" hidden="${() => d().settings.noTimer === true}"><input id="set-timer" class="input short" type="number" min="10" max="300" step="5" aria-label="Seconds per question" value="${() => d().settings.timerSeconds}"
+            @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) d().settings.timerSeconds = n; }}"><span>seconds</span></div></div>
         <p class="hint">${() => (d().settings.noTimer === true
-          ? "No countdown on the display or the phones. Answers stay open until you lock them, or until every team has answered if Lock early is on."
-          : "A countdown on the display and the phones. Answers lock when it ends.")}</p></div></div>
-      <div class="field" hidden="${() => d().settings.noTimer === true}"><label class="l" for="set-timer">Timer per question</label>
-        <div class="ctl"><div class="unit"><input id="set-timer" class="input short" type="number" min="10" max="300" step="5" value="${() => d().settings.timerSeconds}"
-          @input="${(/** @type {Event} */ e) => { const n = num(val(e)); if (n !== null) d().settings.timerSeconds = n; }}"><span>seconds</span></div>
-        <p class="hint">10 to 300. A question can set its own.</p></div></div>
+          ? "No countdown on the display or phones: answers stay open until you lock them (or everyone has answered, with Lock early)."
+          : "10 to 300. A question can set its own.")}</p></div></div>
       <div class="field" hidden="${() => d().settings.noTimer === true}"><span class="l">Start the timer</span>
         <div class="ctl">${seg("Start the timer", [["false", "When I press Start"], ["true", "When the question shows"]], () => d().settings.autoStartTimer === true, (v) => { d().settings.autoStartTimer = v === "true"; })}
         <p class="hint">${() => (d().settings.lockMode === "round"
