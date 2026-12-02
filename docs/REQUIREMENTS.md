@@ -42,6 +42,7 @@ A non-technical host must be able to run a night without opening a settings scre
 | Halftime | After any round, or none | After round 3 (after round ⌈rounds ÷ 2⌉ for other lengths) | N2 |
 | Lock mode | Per question, per round | Per question | N2 |
 | Timer length | 10 to 300 seconds, per quiz, overridable per question | 60 seconds | N2, R |
+| No timer | Per quiz: no countdown; answers stay open until the host locks (Cas, 2026-12-02) | Off (timer on) | N2 |
 | Joker | On, off | Off | N7, C |
 | Maximum teams | 2 to 30 | 30 | N2 |
 | Sudden death applies to | First place only, every tied place | First place only | N7 |
@@ -359,6 +360,7 @@ Done when:
 - In per-question lock mode, the host starts the timer when ready; when it ends, that question locks (S-04). The host can also lock early.
 - The host can pause and resume the timer and add 15 seconds, and the display and phones follow within 1 second (plus display lag).
 - When every team has answered, the console says so; the timer keeps running until it ends or the host locks.
+- A quiz can have no timer at all (Cas, 2026-12-02): no countdown on the display or phones, and each question (or round) stays open until the host locks it. Off by default.
 - "Hide answers on this screen" (added with Cas's yes, 2026-11-24): a switch next to the answer and in the Night menu blurs every answer on the console (the answer, other accepted answers, the host note, the round script and the marking "Accepted" line) until the host taps one to see it for a few seconds. The choice is remembered on that device. It guards against a console that is mirrored or faces the room; nothing changes on the display or phones.
 
 #### H-09 Run a per-round lock (MVP · N2)

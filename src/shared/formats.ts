@@ -21,6 +21,7 @@ export interface QuizFile {
 export interface QuizSettings {
   lockMode: "question" | "round";              // default "question"
   timerSeconds: number;                        // 10..300, default 60
+  noTimer: boolean;                            // default false: no countdown at all; answers stay open until the host locks (or lockWhenAllAnswered). Question timers, autoStartTimer and suddenDeathAutoTimer are then unused
   halftimeAfterRound: "auto" | "none" | number; // default "auto" = after round ceil(rounds/2); number is 1-based
   joker: boolean;                              // default false
   maxTeams: number;                            // 2..30, default 30
@@ -44,7 +45,7 @@ export interface Question {
   id: string;                      // "q-" + 8 chars [a-z0-9], stable across reordering
   text: string;                    // 1..300 chars
   note?: string;                   // host-only, 0..300 chars
-  timerSeconds?: number;           // 10..300, overrides settings.timerSeconds
+  timerSeconds?: number;           // 10..300, overrides settings.timerSeconds (unused when settings.noTimer)
   points?: number;                 // H-28 bonus points: 1..10 for a right answer, default 1; ignored on sudden-death questions (they are not scored)
   media?: Media;
   source?: QuestionSource;         // where the question came from, when it was not written here (Open Trivia DB import); credited on the display
@@ -263,6 +264,7 @@ export const VENUE_FORMAT = "lockin.venue/1";
 export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
   lockMode: "question",
   timerSeconds: 60,
+  noTimer: false,
   halftimeAfterRound: "auto",
   joker: false,
   maxTeams: 30,
@@ -555,7 +557,7 @@ export function validateSettings(v: unknown, add: (p: string, m: string) => void
     if (isInt(n) && (n === 0 || (n >= AUTO_NEXT_LIMITS.min && n <= AUTO_NEXT_LIMITS.max))) s.autoNextSeconds = n;
     else add(p("autoNextSeconds"), `The pause before the next question must be 0 (off) or a whole number of seconds from ${AUTO_NEXT_LIMITS.min} to ${AUTO_NEXT_LIMITS.max}.`);
   }
-  for (const k of ["suddenDeathAutoTimer", "lockWhenAllAnswered", "autoStartAtPlanned"] as const) {
+  for (const k of ["noTimer", "suddenDeathAutoTimer", "lockWhenAllAnswered", "autoStartAtPlanned"] as const) {
     if (v[k] === undefined) continue;
     if (typeof v[k] === "boolean") s[k] = v[k];
     else add(p(k), "This setting must be on or off (true or false).");

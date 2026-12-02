@@ -22,6 +22,8 @@
 // 6b. tests/e2e/auto-run-browser.ts: auto-run (2026-12-01): the auto-run fields in Quiz
 //    defaults and a quiz's Settings, the timer starting by itself, the next-question countdown
 //    with Hold, and the night menu's "Auto-run tonight".
+// 6c. tests/e2e/no-timer-browser.ts: no timer (2026-12-02): the Timer choice in Quiz defaults and
+//    a quiz's Settings, and a night with no countdown on the console, display and phone.
 // 7. tests/e2e/console-controls-browser.ts: the Run night "display connected" pill, the
 //    Displays dialog mid-quiz, and changing the host password from the console.
 // 8. tests/e2e/quiz-dates-browser.ts: a quiz's planned date in the builder, and the Quizzes
@@ -67,6 +69,7 @@ results.push(["returning teams", await step("returning teams", ["bun", "tests/e2
 results.push(["paper teams", await step("paper teams", ["bun", "tests/e2e/paper-browser.ts", join(OUT, "paper")])]);
 results.push(["host approval", await step("host approval", ["bun", "tests/e2e/approval-browser.ts", join(OUT, "approval")])]);
 results.push(["auto-run", await step("auto-run", ["bun", "tests/e2e/auto-run-browser.ts", join(OUT, "auto-run")])]);
+results.push(["no timer", await step("no timer", ["bun", "tests/e2e/no-timer-browser.ts", join(OUT, "no-timer")])]);
 results.push(["console controls", await step("console controls", ["bun", "tests/e2e/console-controls-browser.ts", join(OUT, "console-controls")])]);
 results.push(["quiz dates", await step("quiz dates", ["bun", "tests/e2e/quiz-dates-browser.ts", join(OUT, "quiz-dates")])]);
 results.push(["AI help", await step("AI help", ["bun", "tests/e2e/ai-browser.ts", join(OUT, "ai")])]);

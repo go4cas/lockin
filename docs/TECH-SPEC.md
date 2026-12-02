@@ -288,6 +288,7 @@ export interface QuizFile {
 export interface QuizSettings {
   lockMode: "question" | "round";              // default "question"
   timerSeconds: number;                        // 10..300, default 60
+  noTimer: boolean;                            // default false. No timer (Cas, 2026-12-02): no countdown at all; answers stay open until the host locks (or lockWhenAllAnswered); question timers, autoStartTimer and suddenDeathAutoTimer are unused (7.3a)
   halftimeAfterRound: "auto" | "none" | number; // default "auto" = after round ceil(rounds/2); number is 1-based
   joker: boolean;                              // default false
   maxTeams: number;                            // 2..30, default 30
@@ -311,7 +312,7 @@ export interface Question {
   id: string;                      // "q-" + 8 chars [a-z0-9], stable across reordering
   text: string;                    // 1..300 chars
   note?: string;                   // host-only, 0..300 chars
-  timerSeconds?: number;           // 10..300, overrides settings.timerSeconds
+  timerSeconds?: number;           // 10..300, overrides settings.timerSeconds (unused with settings.noTimer)
   points?: number;                 // H-28 bonus points: 1..10 for a right answer, default 1; ignored on sudden-death questions (they are not scored)
   media?: Media;
   source?: QuestionSource;         // H-30: where an imported question came from; kept when the QM edits it
@@ -697,6 +698,16 @@ In the engine (`src/server/night/`), `commands.ts` has one entry per engine comm
 - The engine schedules a `last_seconds` line at `locksAt - 10 s`.
 - The engine takes a `Clock` (`now()`) and a `Scheduler` (`at(time, fn)`, `cancel`) so tests run on fake time (13.1).
 
+### 7.3a No timer (Cas, 2026-12-02)
+
+Quiz setting `noTimer` (off by default) runs a quiz with no countdown at all, for quizmasters who read at their own pace and call time themselves. It is quiz-wide: it covers every round, every question (a question's own `timerSeconds` is ignored, and kept in the file for when the timer comes back on) and sudden death. A night snapshots it with its quiz, so changing it never affects a night that is open.
+
+- The engine's timer stays `idle`; `timer.start`, `timer.pause`, `timer.resume` and `timer.add` are refused (`wrong_phase`), so HostView `can` reports them false. A question stays open until the host presses `lock` (per-round mode: Lock the round, once the last question is shown).
+- Every view's `TimerView` has `state: "off"` and `durationMs: 0` (`locksAt` = when it locked, once locked). The display hides its countdown, the phones say "No timer. Answers lock when the quizmaster says so." in its place, and the console shows "No timer: the question stays open until you lock it." with Lock now and no timer buttons. `NightInfo.noTimer` tells clients before a question shows (the round intro says "each stays open until you lock it").
+- Auto-run (7.5a): `autoStartTimer` and `suddenDeathAutoTimer` do nothing (HostView `auto.timer` and `auto.sdTimer` are false). `lockWhenAllAnswered` and `autoNextSeconds` work as before: a lock from the last phone answer or the host's Lock now schedules the next question.
+- Clips, paper teams, marking and the strict lock are unchanged: the strict lock only ever applied to a running timer, and `lock` still refuses late answers.
+- Builder Settings tab and Venue settings > Quiz defaults: "Timer per question: Count down / No timer", with the seconds beside Count down (one field, to keep Quiz Settings within UI-42's height). With No timer, the seconds, Start the timer, Sudden-death timer and each question's Timer field are hidden, and Lock early's off choice reads "When I lock".
+
 ### 7.4 Lobby and holding page
 
 The lobby has a sub-state the clients work out from the view: `holdingFrom = plannedStart - venue.holding.minutesBefore` minutes. Before `holdingFrom` (or with no planned start) the display shows the plain lobby (T-02); from `holdingFrom` until Quiz Start it shows the holding page (T-12). The countdown uses the client's server-time offset (10.6). A night opened after `holdingFrom` goes straight to the holding page.
@@ -1044,6 +1055,7 @@ export interface NightInfo {
   round: RoundInfo | null;         // current or upcoming round; null in lobby and ended
   joker: boolean;                  // quiz has the joker on
   lockMode: "question" | "round";
+  noTimer: boolean;                // the quiz has no timer (7.3a)
   teamCount: number;
   started: boolean;                // after Quiz Start
   credits: string[];               // H-30: one entry per source of tonight's imported questions, "Open Trivia DB (CC BY-SA 4.0)"; phones list them under "Powered by Lock-In"
@@ -1079,7 +1091,7 @@ export interface QuestionPublic {
   of: number;                      // teams that can answer
 }
 export interface TimerView {
-  state: "idle" | "running" | "paused" | "done";
+  state: "idle" | "running" | "paused" | "done" | "off";   // "off": the quiz has no timer (7.3a), durationMs 0
   durationMs: number;
   locksAt: number | null;          // server time; clients convert with their offset (10.6)
   remainingMs: number | null;      // when paused

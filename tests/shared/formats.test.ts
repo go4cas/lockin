@@ -55,7 +55,7 @@ describe("validateQuiz", () => {
 
   test("defaults are the spec's", () => {
     expect(DEFAULT_QUIZ_SETTINGS).toEqual({
-      lockMode: "question", timerSeconds: 60, halftimeAfterRound: "auto", joker: false,
+      lockMode: "question", timerSeconds: 60, noTimer: false, halftimeAfterRound: "auto", joker: false,
       maxTeams: 30, suddenDeathScope: "first", suddenDeathMax: 3, closestScoring: "closest", autoStartTimer: false, autoNextSeconds: 0, suddenDeathAutoTimer: false, lockWhenAllAnswered: false, autoStartAtPlanned: false,
     });
   });

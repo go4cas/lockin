@@ -237,6 +237,7 @@ export interface NightInfo {
   round: RoundInfo | null;         // current or upcoming round; null in lobby and ended
   joker: boolean;                  // quiz has the joker on
   lockMode: "question" | "round";
+  noTimer: boolean;                // quiz setting noTimer: no countdown anywhere, the host locks (TimerView state "off")
   teamCount: number;
   started: boolean;                // after Quiz Start
   credits: string[];               // sources of tonight's imported questions, "Open Trivia DB (CC BY-SA 4.0)" (one each); phones list them under their credit
@@ -279,7 +280,7 @@ export interface ClipPublic {
 export interface ClipPlay { state: "stopped" | "playing" | "paused"; positionMs: number; at: number | null }
 
 export interface TimerView {
-  state: "idle" | "running" | "paused" | "done";
+  state: "idle" | "running" | "paused" | "done" | "off";   // "off": the quiz has no timer (settings.noTimer); durationMs is 0 and no countdown shows
   durationMs: number;
   locksAt: number | null;          // server time; clients convert with their offset (10.6)
   remainingMs: number | null;      // when paused

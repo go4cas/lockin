@@ -107,7 +107,7 @@ function checkSettings(v: unknown, add: (p: string, m: string) => void): QuizSet
   const s = validateSettings(v, add);
   // Field order of QuizSettings in formats.ts
   return {
-    lockMode: s.lockMode, timerSeconds: s.timerSeconds, halftimeAfterRound: s.halftimeAfterRound, joker: s.joker,
+    lockMode: s.lockMode, timerSeconds: s.timerSeconds, noTimer: s.noTimer, halftimeAfterRound: s.halftimeAfterRound, joker: s.joker,
     maxTeams: s.maxTeams, suddenDeathScope: s.suddenDeathScope, suddenDeathMax: s.suddenDeathMax, closestScoring: s.closestScoring,
     autoStartTimer: s.autoStartTimer, autoNextSeconds: s.autoNextSeconds,
     suddenDeathAutoTimer: s.suddenDeathAutoTimer, lockWhenAllAnswered: s.lockWhenAllAnswered,

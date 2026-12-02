@@ -6,6 +6,7 @@ import type { CommandName, ErrorCode, Phase } from "../../shared/protocol.ts";
 import { COMMANDS } from "../../shared/protocol.ts";
 import type { DisplayCommand } from "../display/index.ts";
 import { clipQuestionOnScreen } from "./clip.ts";
+import { untimed } from "./quiz.ts";
 import { live as sdLive } from "./sudden-death.ts";
 import type { NightReader } from "./work.ts";
 
@@ -52,6 +53,7 @@ export function blocked(r: GuardReader, name: EngineCommand): ErrorCode | null {
       return null;
     case "question.hold": return p === "asking" && s.nextAt != null ? null : "wrong_phase";
     case "timer.start":
+      if (untimed(r.quiz)) return "wrong_phase";   // a quiz with no timer (settings.noTimer)
       if (t.state !== "idle") return "wrong_phase";
       if (p === "sudden_death") return curStatus === "open" ? null : "wrong_phase";
       if (p !== "asking") return "wrong_phase";
