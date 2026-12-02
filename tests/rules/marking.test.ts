@@ -105,6 +105,19 @@ describe("markClosest: closest scoring", () => {
   test("one team answered: it is closest", () => {
     expect(marks(CLOSEST, { a: num(1e6) }, "closest")).toEqual({ a: "correct" });
   });
+  test("R05: huge numbers of opposite sign don't overflow, so the nearer one still wins", () => {
+    const spec: AnswerSpec = { type: "closest", value: -1e308 };
+    expect(marks(spec, { a: num(9e307), b: num(1e308) }, "closest")).toEqual({ a: "correct", b: "wrong" });
+    expect(marks(spec, { a: num(-Number.MAX_VALUE), b: num(Number.MAX_VALUE) }, "closest")).toEqual({ a: "correct", b: "wrong" });
+    expect(marks({ type: "closest", value: Number.MAX_VALUE }, { a: num(-Number.MAX_VALUE), b: num(-Number.MAX_VALUE) }, "closest"))
+      .toEqual({ a: "correct", b: "correct" });   // same distance: a tie
+  });
+  test("negatives keep their order; differences under 1e-9 still tie", () => {
+    const spec: AnswerSpec = { type: "closest", value: -5 };
+    expect(marks(spec, { a: num(-4.5), b: num(-5.6), c: num(5) }, "closest")).toEqual({ a: "correct", b: "wrong", c: "wrong" });
+    expect(marks({ type: "closest", value: 1e-300 }, { a: num(2e-300), b: num(1e-12) }, "closest")).toEqual({ a: "correct", b: "correct" });
+    expect(marks({ type: "closest", value: 0 }, { a: num(1e-10), b: num(1e-8) }, "closest")).toEqual({ a: "correct", b: "wrong" });
+  });
 });
 
 describe("markClosest: range scoring", () => {
@@ -121,6 +134,10 @@ describe("markClosest: range scoring", () => {
   });
   test("missing answers are wrong", () => {
     expect(marks(CLOSEST, { a: null, b: num(100) }, "range")).toEqual({ a: "wrong", b: "correct" });
+  });
+  test("R05: a huge answer far outside the range is wrong, not overflowed", () => {
+    const spec: AnswerSpec = { type: "closest", value: -1e308, range: 1e307 };
+    expect(marks(spec, { a: num(1e308), b: num(-1.05e308) }, "range")).toEqual({ a: "wrong", b: "correct" });
   });
 });
 
