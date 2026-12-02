@@ -1117,3 +1117,9 @@ once they are uploaded (drag and drop). A full venue media library stays after 1
   the limit), `tests/branding/routes.test.ts` (missing upload refused per poster, order kept),
   `tests/display/logic.test.ts` (one turn each, halftime). Browser: `tests/e2e/posters-browser.ts`
   (three uploads, drag, keyboard move, save, the display shows each in order, remove, phone width).
+
+## Answers already right: a marking setting (Cas, 2026-12-02, UI-71)
+- Cas asked whether the quizmaster has to mark every answer, even when it is right. They don't: exact matches (and every multiple-choice or number answer) are marked right at the lock, and the reveal only waits for pending answers. But Accept and Reject still showed on those rows, so it looked like they needed a tap.
+- Cas asked for it to be a setting. **Venue setting** `venue.json` `checkAutoMarked` (default true, the old look), on Venue settings, Quiz defaults, card "Marking, every night": "Show Accept and Reject" / "Just mark them right". It is a venue setting, not a quiz setting, because it is about how this host likes to mark, not about the quiz.
+- Off: a group marked right shows a Right badge and a **Change** link; Change opens Accept and Reject for that one group. Groups the host accepted collapse the same way.
+- **Schema:** `VenueFile.checkAutoMarked` (formats.ts, TECH-SPEC 5.4), `HostView.checkAutoMarked` (protocol.ts, TECH-SPEC 10.3). No database change: marks are stored as before.

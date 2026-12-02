@@ -211,6 +211,42 @@ async function main() {
     await answerAll("q-ui400000", "Paris", 1);
     await night.cmd("round.finish");
     await Bun.sleep(300);
+
+    // UI-71: answers already right show Accept and Reject by default; with the venue's
+    // checkAutoMarked off they show a Right badge and Change, and Change brings the buttons back.
+    const putVenue = async (patch: Record<string, unknown>) => {
+      const v = await (await fetch(`${PUBLIC}/api/venue`, { headers: { cookie: night.cookie } })).json() as Record<string, unknown>;
+      const r = await fetch(`${PUBLIC}/api/venue`, { method: "PUT", headers: { cookie: night.cookie, origin: PUBLIC, "Content-Type": "application/json" }, body: JSON.stringify({ ...v, ...patch }) });
+      if (!r.ok) throw new Error(`PUT /api/venue ${r.status}`);
+    };
+    const parisRow = () => host.evaluate(() => {
+      const li = [...document.querySelectorAll<HTMLElement>(".mark-q .group")].find((x) => x.offsetParent !== null && x.querySelector(".a")?.textContent?.trim() === "Paris");
+      const shown = (sel: string) => { const b = li?.querySelector<HTMLElement>(sel); return !!b && !b.hidden && b.offsetParent !== null; };
+      const btn = (t: string) => [...(li?.querySelectorAll<HTMLButtonElement>("button.btn") ?? [])].find((b) => b.textContent?.includes(t));
+      return { found: !!li, accept: !!btn("Accept") && !btn("Accept")!.hidden, reject: !!btn("Reject") && !btn("Reject")!.hidden, change: shown(".change-mark"), right: shown(".pill.ok") };
+    });
+    await host.locator(".q-tab:visible", { hasText: "Q2" }).first().click();
+    await host.waitForTimeout(300);
+    const before71 = await parisRow();
+    check(before71.found && before71.accept && before71.reject && !before71.change, `UI-71 default: Paris (already right) shows Accept and Reject, no Change: ${JSON.stringify(before71)}`);
+    await putVenue({ checkAutoMarked: false });
+    await Bun.sleep(2100); // the engine reads the venue file at most every 2 s
+    await night.cmd("night.update", { plannedStart: null }); // any change sends the host a fresh view
+    await host.waitForTimeout(500);
+    const off71 = await parisRow();
+    await host.screenshot({ path: join(OUT, "ui-71-marking-just-right.png"), fullPage: true });
+    check(off71.found && !off71.accept && !off71.reject && off71.change && off71.right, `UI-71 "Just mark them right": Paris shows Right and Change, no buttons: ${JSON.stringify(off71)}`);
+    const nopeButtons = await host.evaluate(() => {
+      const li = [...document.querySelectorAll<HTMLElement>(".mark-q .group")].find((x) => x.offsetParent !== null && x.querySelector(".a")?.textContent?.trim() === "Nope");
+      return [...(li?.querySelectorAll<HTMLButtonElement>("button.btn") ?? [])].filter((b) => !b.hidden).length;
+    });
+    check(nopeButtons === 2, `UI-71 a pending answer still has Accept and Reject: ${nopeButtons} buttons`);
+    await host.locator(".mark-q .group .change-mark:visible").first().click();
+    await host.waitForTimeout(200);
+    const opened71 = await parisRow();
+    check(opened71.accept && opened71.reject && !opened71.change, `UI-71 Change brings Accept and Reject back for that answer: ${JSON.stringify(opened71)}`);
+    await putVenue({ checkAutoMarked: true });
+
     for (const m of night.hostView().marking!.questions) for (const g of m.groups.filter((x) => x.mark === "pending")) {
       await ok(night.host, "mark.group", { questionId: m.question.id, key: g.key, mark: "wrong" });
     }

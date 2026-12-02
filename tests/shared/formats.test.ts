@@ -219,6 +219,15 @@ describe("validateTheme", () => {
 });
 
 describe("validateVenue", () => {
+  test("checkAutoMarked (UI-71): on by default, a boolean, anything else is a problem", () => {
+    const def = validateVenue({ format: "lockin.venue/1" });
+    expect(def.ok && def.value.checkAutoMarked).toBe(true);
+    const off = validateVenue({ format: "lockin.venue/1", checkAutoMarked: false });
+    expect(off.ok && off.value.checkAutoMarked).toBe(false);
+    const bad = validateVenue({ format: "lockin.venue/1", checkAutoMarked: "no" });
+    expect(!bad.ok && bad.problems.map((p) => p.path)).toContain("checkAutoMarked");
+  });
+
   test("an empty venue file means every default", () => {
     const r = validateVenue({ format: "lockin.venue/1" });
     expect(r.ok && r.value).toEqual(defaultVenue());

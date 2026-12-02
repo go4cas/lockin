@@ -49,8 +49,8 @@ export function markQuestion(get) {
     <p class="q-text">${() => get()?.question.text || ""}</p>
     <p class="s">Accepted: <b class="accepted secret">${() => { const x = get(); return x ? acceptedList(x.question).join(", ") : ""; }}</b></p>
     <p class="muted s">${() => (get()?.question.answer.type === "text"
-      ? "Exact matches are already marked right. Each answer below is marked once for every team that gave it. Accepting adds it to this question's accepted answers in the quiz, so it is right next time too."
-      : "Marked automatically. Change a group if the quiz's answer was wrong.")}</p>
+      ? `Exact matches are already marked right${checkAutoMarked() ? "" : ": you only need to mark the rest"}. Each answer below is marked once for every team that gave it. Accepting adds it to this question's accepted answers in the quiz, so it is right next time too.`
+      : `Marked automatically. ${checkAutoMarked() ? "Change a group" : "Press Change on a group"} if the quiz's answer was wrong.`)}</p>
     <p class="ref-note s" role="status" hidden="${() => !refNote(get())}">${() => refNote(get())}</p>
     <ul class="groups">${pool(() => { const x = get(); return x ? sortGroups(x.groups) : []; }, (g) => groupRow(() => get()?.question.id || "", g))}</ul>
     <div class="group none" hidden="${() => !get()?.noAnswer.length}">
@@ -58,6 +58,11 @@ export function markQuestion(get) {
       <span class="pill">Scores 0</span></div>
     ${paperMarks(get)}
   </div>`;
+}
+
+/** UI-71: the venue's "show Accept and Reject on answers already marked right" (on unless turned off). */
+function checkAutoMarked() {
+  return page.view?.checkAutoMarked !== false;
 }
 
 /**
@@ -69,7 +74,11 @@ function groupRow(questionId, g) {
   const mark = (/** @type {"correct" | "wrong"} */ value) => {
     const x = g();
     if (x) send("mark.group", { questionId: questionId(), key: x.key, mark: value });
+    ui.markOpen = "";
   };
+  const rowKey = () => `${questionId()}\n${g()?.key ?? ""}`;
+  /** UI-71: with the venue setting off, a group already marked right shows "Right" and Change, not the buttons. */
+  const settled = () => !checkAutoMarked() && g()?.mark === "correct" && ui.markOpen !== rowKey();
   const near = () => {
     const x = g();
     // Only a real near miss gets the hint; a distant "nearest" would mislead.
@@ -90,9 +99,11 @@ function groupRow(questionId, g) {
     </div>
     <div class="row">
       <span class="pill ok" hidden="${() => g()?.mark !== "correct"}"><i></i>Right</span><span class="pill" hidden="${() => g()?.mark !== "wrong"}">Wrong</span>
-      <button type="button" class="${() => `btn ${g()?.mark === "wrong" ? "ghost" : "ok"}`}" aria-pressed="${() => (g()?.mark === "correct" ? "true" : "false")}"
+      <button type="button" class="link change-mark" hidden="${() => !settled()}" disabled="${() => !enabled("mark.group")}"
+        @click="${() => { ui.markOpen = rowKey(); }}">Change</button>
+      <button type="button" class="${() => `btn ${g()?.mark === "wrong" ? "ghost" : "ok"}`}" aria-pressed="${() => (g()?.mark === "correct" ? "true" : "false")}" hidden="${settled}"
         disabled="${() => !enabled("mark.group")}" @click="${() => mark("correct")}">✓ Accept</button>
-      <button type="button" class="${() => `btn ${g()?.mark === "wrong" ? "on-wrong" : "ghost"}`}" aria-pressed="${() => (g()?.mark === "wrong" ? "true" : "false")}"
+      <button type="button" class="${() => `btn ${g()?.mark === "wrong" ? "on-wrong" : "ghost"}`}" aria-pressed="${() => (g()?.mark === "wrong" ? "true" : "false")}" hidden="${settled}"
         disabled="${() => !enabled("mark.group")}" @click="${() => mark("wrong")}">✕ Reject</button>
     </div>
   </li>`;

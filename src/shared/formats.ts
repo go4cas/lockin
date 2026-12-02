@@ -220,6 +220,7 @@ export interface VenueFile {
   quizDefaults: QuizDefaults;                  // what a new quiz starts with (UI-33); missing = the built-in defaults
   joinApproval: boolean;                       // H-37: a team joining by phone waits until the host lets it in; default false
   regularsStraightIn: boolean;                 // H-37: with joinApproval on, a phone joining with its team key (played here before) skips the wait; default true
+  checkAutoMarked: boolean;                    // UI-71 (Cas 2026-12-02): marking shows Accept and Reject on answers already marked right; false = a "Right" badge and a Change link; default true
   ai: AiSettings;                              // AI help (H-32, H-33, H-38, T-24); missing = everything off
 }
 
@@ -305,7 +306,7 @@ export function defaultAiSettings(): AiSettings {
 }
 
 export function defaultVenue(): VenueFile {
-  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, posters: [], atHalftime: false }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true, ai: defaultAiSettings() };
+  return { format: VENUE_FORMAT, prizes: [], holding: { minutesBefore: 30, panels: [...HOLDING_PANELS], panelSeconds: 12, posters: [], atHalftime: false }, afterWinner: { mode: "timer", seconds: 15 }, quizDefaults: defaultQuizDefaults(), joinApproval: false, regularsStraightIn: true, checkAutoMarked: true, ai: defaultAiSettings() };
 }
 
 // ---------------------------------------------------------------------------
@@ -923,6 +924,10 @@ export function validateVenue(json: unknown): Validated<VenueFile> {
   if (json.regularsStraightIn !== undefined) {
     if (typeof json.regularsStraightIn === "boolean") v.regularsStraightIn = json.regularsStraightIn;
     else add("regularsStraightIn", "Letting returning teams straight in must be on or off.");
+  }
+  if (json.checkAutoMarked !== undefined) {
+    if (typeof json.checkAutoMarked === "boolean") v.checkAutoMarked = json.checkAutoMarked;
+    else add("checkAutoMarked", "Showing Accept and Reject on answers already marked right must be on or off.");
   }
 
   if (json.ai !== undefined) {

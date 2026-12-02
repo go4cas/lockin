@@ -36,6 +36,8 @@ export const ui = reactive({
   d: /** @type {Record<string, any>} */ ({}),
   /** Marking: the question the host picked. */
   markQ: "",
+  /** UI-71: the answer group (questionId + key) whose Accept and Reject the host opened with Change. */
+  markOpen: "",
   /** Lobby: planned start being typed. */
   planned: "",
   plannedDirty: false,

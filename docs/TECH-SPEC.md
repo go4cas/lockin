@@ -408,6 +408,7 @@ export interface VenueFile {
   quizDefaults: QuizDefaults;                  // what a new quiz starts with (UI-33, Cas 2026-11-27)
   joinApproval: boolean;                       // H-37 (Cas 2026-11-29): a team joining by phone waits until the host lets it in (11.2b); default false
   regularsStraightIn: boolean;                 // H-37: with joinApproval on, a phone joining with its team key (S-23) skips the wait; default true
+  checkAutoMarked: boolean;                    // UI-71 (Cas 2026-12-02): marking shows Accept and Reject on groups already marked right; false = a "Right" badge and a Change link; default true
   ai: AiSettings;                              // AI help (12.7, Cas 2026-11-30); missing = everything off
 }
 export type AiFeature = "brewmaster" | "bouncer" | "ref" | "regular";   // H-32, H-33, H-38, T-24
@@ -837,6 +838,8 @@ Marking runs when a question locks. Text answers that stay `pending` go to the r
 
 After `mark.group` with `correct`, the group's `display` is added to `accepted`, and any other pending answers on that question whose normalised form now matches are marked too.
 
+**Answers already right (UI-71).** Exact matches (and every non-text answer) are marked at the lock, so the reveal never waits for them. By default the console still shows Accept and Reject on those groups. With the venue's `checkAutoMarked` off ("Just mark them right" in Venue settings, Quiz defaults), a group marked right shows a Right badge and a Change link instead; Change brings back Accept and Reject for that group. Console only: marking, scoring and the protocol's commands are the same either way.
+
 **The Ref (H-38, AI marking help).** When a question locks and the Ref may run (`ai.canUse("ref")`), the engine sends the pending phone groups of each newly locked text question (at most 12 questions and 40 groups each, closest first) to the AI in one call, after the lock is written: question text, accepted answers, the host's note and the typed answers, never team names (`src/server/night/ref.ts`). The reply names the groups that are likely right, each with a reason of at most 60 characters; it is saved in `questions[id].ref` (7.5) in a unit of work of its own, so it survives a restart. The host view shows it as `MarkingGroup.likely` and `MarkingQuestion.ref` (10.3), and the console puts those groups first among the pending ones. Nothing is marked: the host still taps Accept or Reject (`mark.group`). Off, no key, over the cap, slow, failed or an unreadable reply: no badges, and marking is as above. A night never waits on it.
 
 ### 8.3 Scoring (S-06)
@@ -1199,6 +1202,7 @@ export interface HostView extends Common {
   auto?: { timer: boolean; nextSeconds: number; on: boolean; nextAt: number | null };   // auto-run (7.5a): only when the quiz has it on; on = tonight's switch; nextAt = when the next question shows by itself
   waiting?: HostTeam[];            // H-37: teams waiting for the host to let them in (11.2b)
   joinApproval?: boolean;          // H-37: venue joinApproval is on
+  checkAutoMarked?: boolean;       // UI-71: venue checkAutoMarked (false: groups already right show Right + Change, not Accept/Reject)
 }
 ```
 
