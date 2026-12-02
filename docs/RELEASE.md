@@ -311,7 +311,13 @@ Treat backup files like passwords: they hold the password hash, team rejoin code
 sudo /opt/lockin/scripts/restore.sh /var/lib/lockin/backups/lockin-backup-20261128-050312.tar.gz
 ```
 
-`restore.sh` checks the archive (one `lockin-backup-*` folder, nothing outside it, a database that passes its integrity check), stops Lock-In and the backup timer, moves what is in the data folder now to `/var/lib/lockin.before-restore-<time>` (nothing is deleted; `backups/` stays where it is), unpacks the backup with its modes, gives the files to `lockin`, and starts Lock-In again. Delete the `before-restore` folder once you are happy.
+`restore.sh` checks the archive before it touches anything (one `lockin-backup-*` folder, nothing outside it, only plain files and folders with no links, devices or setuid bits, no name twice, no database side files, at most 200,000 entries and 20 GB, a database that passes its integrity check; security audit LI-SEC-06). Then it stops Lock-In and the backup timer, moves what is in the data folder now to `/var/lib/lockin.before-restore-<time>` (nothing is deleted; `backups/` stays where it is), unpacks the backup with private modes (folders 700, files 600), gives the files to `lockin`, and starts Lock-In again.
+
+**Everyone signs in to the console again** after a restore: the backup's console sign-ins are removed (LI-SEC-05). The password, display pairings and team keys come back as they were.
+
+**After a leak** (a password, a laptop or a display got into the wrong hands), restore with `--incident`. It also removes the host password, unpairs every display and drops every team's phone key. Then set a new password with the setup code (`sudo -u lockin /opt/lockin/lockin setup-code --data /var/lib/lockin`), pair each display again, and give tonight's teams a move code from the console; returning teams join by name.
+
+Delete the `before-restore` folder once you are happy.
 
 **Try a restore once before the pilot**, so you know the backups work. To try one without touching the live server, unpack into a spare folder as yourself:
 
@@ -369,7 +375,7 @@ Everything Lock-In knows is in the data folder, and the public address lives in 
    sudo /opt/lockin/scripts/restore.sh ./lockin-backup-<time>.tar.gz
    ```
 
-   The `lockin` user can have a different number on the new server; `restore.sh` gives every file to the new server's `lockin` and keeps the modes.
+   The `lockin` user can have a different number on the new server; `restore.sh` gives every file to the new server's `lockin` with private modes. Sign in to the console again afterwards.
 5. **Point Lock-In's hostname at the new server.** Move only Lock-In's public hostname; the hostname stays the same, so QR codes, saved phones and paired displays keep working.
    - **If the old server's tunnel also carries other apps** (the usual case): leave `cloudflared` on the old server alone; uninstalling it would take the other apps offline. If the new server already has a tunnel, add Lock-In's hostname to it with Lock-In's port; if not, make a new tunnel for the new server ([section 3](#the-tunnel)) and add the hostname there. Then delete Lock-In's hostname from the old tunnel.
    - **If the old tunnel served only Lock-In:** install `cloudflared` on the new server with the same tunnel's token (Zero Trust, Networks, Tunnels, the tunnel, its install command), then remove it from the old one (`sudo cloudflared service uninstall`).

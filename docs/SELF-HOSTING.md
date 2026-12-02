@@ -270,7 +270,7 @@ sudo ls -l /var/lib/lockin/backups       # what is there
 sudo /opt/lockin/scripts/restore.sh /var/lib/lockin/backups/lockin-backup-<time>.tar.gz
 ```
 
-It checks the archive, stops Lock-In, moves the current data aside to `/var/lib/lockin.before-restore-<time>` (nothing is deleted), unpacks the backup and starts Lock-In again. **Try a restore once before your first real night**; to try one without touching the live data, see [RELEASE.md, Restore a backup](RELEASE.md#restore-a-backup).
+It checks the archive, stops Lock-In, moves the current data aside to `/var/lib/lockin.before-restore-<time>` (nothing is deleted), unpacks the backup and starts Lock-In again. Everyone signs in to the console again afterwards. After a leak (a password, a laptop or a display in the wrong hands), add `--incident`: it also removes the password (set a new one with the setup code), unpairs every display and drops the teams' phone keys. **Try a restore once before your first real night**; to try one without touching the live data, see [RELEASE.md, Restore a backup](RELEASE.md#restore-a-backup).
 
 ## 9. Updating
 

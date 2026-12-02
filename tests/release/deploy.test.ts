@@ -4,7 +4,7 @@
 
 import { describe, expect, test, afterAll } from "bun:test";
 import { Database } from "bun:sqlite";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -140,6 +140,14 @@ describe.skipIf(!HAS_SQLITE)("backup and restore", () => {
     db.exec("PRAGMA wal_autocheckpoint = 0");
     db.exec("CREATE TABLE answers (team TEXT, answer TEXT)");
     db.exec("INSERT INTO answers VALUES ('Quizzy Rascals', 'Paris')");
+    // The tables restore.sh touches (LI-SEC-05), as in the real schema.
+    db.exec("CREATE TABLE host_sessions (token_hash TEXT PRIMARY KEY, created_at INTEGER, last_seen_at INTEGER, expires_at INTEGER)");
+    db.exec("INSERT INTO host_sessions VALUES ('old-session', 1, 1, 9999999999999)");
+    db.exec("CREATE TABLE teams (id TEXT, token_hash TEXT)");
+    db.exec("INSERT INTO teams VALUES ('t1', 'phone-token-hash')");
+    db.exec("CREATE TABLE venue_teams (id TEXT, key_hash TEXT)");
+    db.exec("INSERT INTO venue_teams VALUES ('v1', 'team-key-hash')");
+    writeFileSync(join(data, "displays.json"), '{"tokens":[]}\n', { mode: 0o600 });
     chmodSync(join(data, "lockin.db"), 0o600);
     return { data, db };
   }
@@ -173,7 +181,13 @@ describe.skipIf(!HAS_SQLITE)("backup and restore", () => {
       expect(rr.code).toBe(0);
       const restored = new Database(join(target, "lockin.db"), { readonly: true });
       expect(restored.query("SELECT answer FROM answers").all()).toEqual([{ answer: "Paris" }]);
+      // LI-SEC-05: console sign-ins don't come back; team keys and pairings do (standard restore)
+      expect(restored.query("SELECT COUNT(*) AS n FROM host_sessions").get()).toEqual({ n: 0 });
+      expect(restored.query("SELECT token_hash FROM teams").get()).toEqual({ token_hash: "phone-token-hash" });
+      expect(restored.query("SELECT key_hash FROM venue_teams").get()).toEqual({ key_hash: "team-key-hash" });
       restored.close();
+      expect(existsSync(join(target, "displays.json"))).toBe(true);
+      expect(rr.out).toContain("sign in again");
       expect(readFileSync(join(target, "quizzes/pilot/quiz.json"), "utf8")).toContain("Pilot");
       expect(mode(target)).toBe("700");
       expect(mode(join(target, "auth.json"))).toBe("600");
@@ -187,6 +201,75 @@ describe.skipIf(!HAS_SQLITE)("backup and restore", () => {
     } finally {
       db.close();
     }
+  });
+
+  test("LI-SEC-05: restore --incident also drops the password, display pairings and team keys", () => {
+    const { data, db } = dataFolder();
+    try {
+      expect(run([join(DEPLOY, "backup.sh"), "--data", data]).code).toBe(0);
+      const archive = join(data, "backups", readdirSync(join(data, "backups")).filter((f) => f.endsWith(".tar.gz"))[0]!);
+      const target = join(temp(), "data");
+      const rr = run([join(DEPLOY, "restore.sh"), archive, "--incident", "--data", target, "--no-service"]);
+      expect(rr.code).toBe(0);
+      expect(rr.out).toContain("setup-code");
+      expect(existsSync(join(target, "auth.json"))).toBe(false);
+      expect(existsSync(join(target, "displays.json"))).toBe(false);
+      const restored = new Database(join(target, "lockin.db"), { readonly: true });
+      expect(restored.query("SELECT COUNT(*) AS n FROM host_sessions").get()).toEqual({ n: 0 });
+      expect(restored.query("SELECT token_hash FROM teams").get()).toEqual({ token_hash: null });
+      expect(restored.query("SELECT key_hash FROM venue_teams").get()).toEqual({ key_hash: null });
+      expect(restored.query("SELECT answer FROM answers").all()).toEqual([{ answer: "Paris" }]);   // data stays
+      restored.close();
+      expect(readFileSync(join(target, "quizzes/pilot/quiz.json"), "utf8")).toContain("Pilot");
+    } finally {
+      db.close();
+    }
+  });
+
+  /** A tar.gz with one lockin-backup-* folder holding an empty lockin.db, plus `extra` done in that folder first. */
+  function craft(extra: (dir: string, top: string) => string[]): { archive: string; target: string } {
+    const dir = temp();
+    const top = "lockin-backup-20260101-000000";
+    mkdirSync(join(dir, top), { mode: 0o700 });
+    new Database(join(dir, top, "lockin.db")).close();
+    const args = extra(dir, top);
+    const archive = join(dir, "crafted.tar.gz");
+    expect(run(["tar", "-C", dir, "-czf", archive, ...args]).code).toBe(0);
+    const target = join(temp(), "data");
+    mkdirSync(target, { recursive: true, mode: 0o700 });
+    writeFileSync(join(target, "keep.txt"), "current data");
+    return { archive, target };
+  }
+
+  test("LI-SEC-06: restore refuses links, special bits, duplicates and database side files, before touching the data", () => {
+    const cases: [string, (dir: string, top: string) => string[], string][] = [
+      ["a symlink", (dir, top) => { symlinkSync("/etc/passwd", join(dir, top, "theme")); return [top]; }, "links or special files"],
+      ["a hard link", (dir, top) => { writeFileSync(join(dir, top, "a.txt"), "x"); linkSync(join(dir, top, "a.txt"), join(dir, top, "b.txt")); return [top]; }, "links or special files"],
+      ["a setuid file", (dir, top) => { writeFileSync(join(dir, top, "s.sh"), "x"); chmodSync(join(dir, top, "s.sh"), 0o4755); return [top]; }, "setuid"],
+      ["a name twice", (_dir, top) => ["--hard-dereference", top, `${top}/lockin.db`], "same name twice"],
+      ["a WAL file", (dir, top) => { writeFileSync(join(dir, top, "lockin.db-wal"), "x"); return [top]; }, "side files"],
+    ];
+    for (const [what, extra, says] of cases) {
+      const { archive, target } = craft(extra);
+      const r = run([join(DEPLOY, "restore.sh"), archive, "--data", target, "--no-service"]);
+      expect(r.code, what).not.toBe(0);
+      expect(r.out, what).toContain(says);
+      expect(readFileSync(join(target, "keep.txt"), "utf8"), what).toBe("current data");   // nothing moved
+      expect(readdirSync(join(target, "..")).some((f) => f.startsWith("data.before-restore-")), what).toBe(false);
+    }
+  });
+
+  test("LI-SEC-06: restored files get private modes, whatever the archive said", () => {
+    const { archive, target } = craft((dir, top) => {
+      mkdirSync(join(dir, top, "quizzes"), { mode: 0o777 });
+      writeFileSync(join(dir, top, "quizzes/q.json"), "{}");
+      chmodSync(join(dir, top, "quizzes/q.json"), 0o666);
+      return [top];
+    });
+    const r = run([join(DEPLOY, "restore.sh"), archive, "--data", target, "--no-service"]);
+    expect(r.code).toBe(0);
+    expect(mode(join(target, "quizzes"))).toBe("700");
+    expect(mode(join(target, "quizzes/q.json"))).toBe("600");
   });
 
   test("restore refuses an archive with paths outside its folder", () => {
