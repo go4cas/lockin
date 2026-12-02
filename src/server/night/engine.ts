@@ -295,6 +295,7 @@ export class Engine implements GuardReader {
   command(actor: Actor, name: CommandName, args: Record<string, unknown>): CommandResult {
     this.ensureRecovered();
     if (!isEngineCommand(name)) return fail("wrong_phase");
+    this.settleOverdueLock(actor);
     const b = blocked(this, name);
     if (b) return fail(b);
     const spec = ENGINE_COMMANDS[name];
@@ -626,6 +627,22 @@ export class Engine implements GuardReader {
       }
     }
     this.syncTimers();
+  }
+
+  /**
+   * Code review R01: a running timer whose locksAt has passed is locked (at locksAt) before any
+   * command is looked at, in its own write, even if its scheduled job has not run yet (a busy event
+   * loop, or a lock waiting to be saved again). Otherwise Pause or Add time could reopen a question
+   * that already refuses answers. If the lock cannot be saved, the error goes to the caller as for
+   * any failed write; the scheduled lock (or its retry) stays in place, and answers stay refused
+   * meanwhile (answerCheck). Phones' commands skip this: they cannot move the timer.
+   */
+  private settleOverdueLock(actor: Actor): void {
+    if (actor.role === "team") return;   // a phone can't move the timer; answerCheck refuses late answers
+    const t = this.model?.state.timer;
+    if (!t || t.state !== "running" || t.locksAt === null || this.now() < t.locksAt) return;
+    const at = t.locksAt;
+    this.run(() => { lockOpen(this.work, at); return OK; });
   }
 
   /** Finishes restart recovery if it could not finish at start. */
