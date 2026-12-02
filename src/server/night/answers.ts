@@ -2,14 +2,14 @@
 // the joker. Checks that change nothing run before the unit of work (SA-04). Split from the
 // engine (code review LI-016).
 
-import { validDatetime } from "../../shared/formats.ts";
 import type { AnswerValue } from "../../shared/rules-api.ts";
 import type { CommandResult } from "../ws.ts";
 import type { QuestionRef } from "./quiz.ts";
 import type { AnswerRec, TeamRec } from "./store.ts";
+import { validValue } from "./answer-value.ts";
 import { activeTeam } from "./teams.ts";
 import { lockIfAllIn } from "./timer.ts";
-import { fail, isInt, isObj, len, OK, type NightReader, type Refusal, type TeamActor, type Work } from "./work.ts";
+import { fail, isInt, OK, type NightReader, type Refusal, type TeamActor, type Work } from "./work.ts";
 
 /** The round a joker can go on now, or null (P-04). */
 export function upcomingRound(r: NightReader): number | null {
@@ -40,24 +40,6 @@ export function jokerPlay(w: Work, actor: TeamActor, a: Record<string, unknown>)
   w.dirty.teams.add(team.id);
   w.s.flash = w.flash("joker_played", team.id, { team: team.name, round: up + 1 });
   return OK;
-}
-
-export function validValue(v: unknown, ref: QuestionRef): AnswerValue | null {
-  if (!isObj(v)) return null;
-  const spec = ref.q.answer;
-  switch (spec.type) {
-    case "text": {
-      if (v.type !== "text" || typeof v.text !== "string") return null;
-      const text = v.text.trim();
-      return len(text) >= 1 && len(text) <= 100 ? { type: "text", text } : null;
-    }
-    case "choice":
-      return v.type === "choice" && isInt(v.index) && v.index >= 0 && v.index < spec.options.length ? { type: "choice", index: v.index } : null;
-    case "number": case "closest":
-      return v.type === "number" && typeof v.value === "number" && Number.isFinite(v.value) ? { type: "number", value: v.value } : null;
-    case "datetime":
-      return v.type === "datetime" && typeof v.value === "string" && validDatetime(spec.precision, v.value) ? { type: "datetime", value: v.value } : null;
-  }
 }
 
 export type AnswerCheck = Refusal | { ok: true; team: TeamRec; ref: QuestionRef; value: AnswerValue; prev: AnswerRec | undefined; now: number };
