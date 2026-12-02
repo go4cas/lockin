@@ -29,13 +29,24 @@ export class AiJobs {
     return false;
   }
 
-  /** Starts `run` and returns the job's id at once. */
-  start<T>(feature: AiFeature, run: () => Promise<T>): string {
+  /**
+   * Starts `run` and returns the job's id at once, or null while a job for this feature runs.
+   * The check and the start happen together, with no await between them, so two requests whose
+   * bodies arrive at the same time can't both start one (code review R02).
+   */
+  start<T>(feature: AiFeature, run: () => Promise<T>): string | null {
     this.prune();
+    if (this.busy(feature)) return null;
     const id = crypto.randomUUID();
     const entry: Entry = { feature, job: { id, state: "running" }, finishedAt: null };
     this.jobs.set(id, entry);
-    run().then(
+    let p: Promise<T>;
+    try {
+      p = run();
+    } catch (e) {
+      p = Promise.reject(e);   // a run that throws straight away fails its job, not the request
+    }
+    p.then(
       (result) => { entry.job = { id, state: "done", result }; },
       (e) => {
         const err = e instanceof AiError ? { kind: e.kind, message: e.message } : { kind: "server_error", message: "Something went wrong on the server. Try again." };
@@ -46,8 +57,15 @@ export class AiJobs {
     return id;
   }
 
+  /** A job, or null once it is unknown or was finished longer ago than KEEP_MS (code review R06). */
   get(id: string): AiJob<unknown> | null {
-    return this.jobs.get(id)?.job ?? null;
+    const e = this.jobs.get(id);
+    if (!e) return null;
+    if (e.finishedAt !== null && this.now() - e.finishedAt > KEEP_MS) {
+      this.jobs.delete(id);
+      return null;
+    }
+    return e.job;
   }
 
   private prune(): void {

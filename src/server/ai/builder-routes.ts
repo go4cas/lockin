@@ -45,11 +45,13 @@ export function registerBuilderAi(app: App): void {
   async function start<R>(req: Request, f: AiFeature, parse: (v: unknown) => { ok: true; req: R } | { ok: false; message: string }, run: (r: R) => Promise<unknown>): Promise<Response> {
     const why = whyNot(f);
     if (why) return errorResponse(409, "ai_off", why);
-    if (jobs.busy(f)) return errorResponse(429, "busy", `${NAMES[f]} is already working on something. Wait for it to finish.`);
+    const busy = () => errorResponse(429, "busy", `${NAMES[f]} is already working on something. Wait for it to finish.`);
+    if (jobs.busy(f)) return busy();   // early answer only; start() decides (R02)
     const body = await readJsonBody(req, MAX_BODY);
     const p = parse(body);
     if (!p.ok) return errorResponse(400, "bad_request", p.message);
-    return json({ job: jobs.start(f, () => run(p.req)) });
+    const job = jobs.start(f, () => run(p.req));
+    return job === null ? busy() : json({ job });
   }
 
   app.route("POST", "/api/ai/bouncer", (req) => start(req, "bouncer", parseBouncerRequest, (r) => runBouncer(ai, "bouncer", r, today())), host);

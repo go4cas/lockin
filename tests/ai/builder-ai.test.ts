@@ -162,20 +162,52 @@ describe("jobs", () => {
     let t = 0;
     const jobs = new AiJobs(() => t, () => {});
     let release!: () => void;
-    const id = jobs.start("bouncer", () => new Promise<string>((r) => { release = () => r("done"); }));
+    const id = jobs.start("bouncer", () => new Promise<string>((r) => { release = () => r("done"); }))!;
     expect(jobs.busy("bouncer")).toBe(true);
     expect(jobs.busy("brewmaster")).toBe(false);
     expect(jobs.get(id)).toEqual({ id, state: "running" });
     release();
     await Bun.sleep(0);
     expect(jobs.get(id)).toEqual({ id, state: "done", result: "done" });
-    const bad = jobs.start("bouncer", async () => { throw new AiError("over_cap", "Limit reached."); });
+    const bad = jobs.start("bouncer", async () => { throw new AiError("over_cap", "Limit reached."); })!;
     await Bun.sleep(0);
     expect(jobs.get(bad)).toEqual({ id: bad, state: "failed", error: { kind: "over_cap", message: "Limit reached." } });
     t = 16 * 60_000;
     jobs.start("bouncer", async () => 1);
     expect(jobs.get(id)).toBeNull();
     expect(jobs.get("nope")).toBeNull();
+  });
+
+  test("R02: start refuses a second job for a busy feature itself; a run that throws at once fails its job", async () => {
+    const jobs = new AiJobs(() => 0, () => {});
+    const first = jobs.start("brewmaster", () => new Promise(() => {}));
+    expect(first).not.toBeNull();
+    expect(jobs.start("brewmaster", async () => 1)).toBeNull();
+    expect(jobs.start("bouncer", async () => 1)).not.toBeNull();   // another feature may run
+    const logged: string[] = [];
+    const j2 = new AiJobs(() => 0, (m) => logged.push(m));
+    const bad = j2.start("bouncer", () => { throw new Error("boom"); });
+    await Bun.sleep(0);
+    expect(j2.get(bad!)).toMatchObject({ state: "failed", error: { kind: "server_error" } });
+    expect(j2.busy("bouncer")).toBe(false);
+    expect(logged[0]).toContain("boom");
+  });
+
+  test("R06: a finished job expires after 15 minutes even if no other job starts", async () => {
+    let t = 0;
+    const jobs = new AiJobs(() => t, () => {});
+    const done = jobs.start("bouncer", async () => "ok")!;
+    const failed = jobs.start("brewmaster", async () => { throw new AiError("over_cap", "x"); })!;
+    await Bun.sleep(0);
+    t = 15 * 60_000;
+    expect(jobs.get(done)).toMatchObject({ state: "done" });   // exactly at the limit: still kept
+    expect(jobs.get(failed)).toMatchObject({ state: "failed" });
+    t = 15 * 60_000 + 1;
+    expect(jobs.get(done)).toBeNull();
+    expect(jobs.get(failed)).toBeNull();
+    const live = jobs.start("bouncer", () => new Promise(() => {}))!;
+    t += 60 * 60_000;
+    expect(jobs.get(live)).toEqual({ id: live, state: "running" });   // running jobs never expire
   });
 });
 
@@ -276,6 +308,38 @@ describe("routes", () => {
       expect((await result<BouncerResult>(s, cookie, first)).result).toEqual({ checked: 4, findings: [] });
       const failed = await result(s, cookie, await post(s, cookie, "/api/ai/bouncer", { questions: QS }));
       expect(failed).toMatchObject({ state: "failed", error: { kind: "over_cap", message: "This month's AI limit is reached." } });
+    } finally { await s.stop(); }
+  });
+
+  test("R02: two requests whose bodies arrive together start one job, not two", async () => {
+    const fake = new FakeAi().reply({ json: { findings: [] }, delayMs: 300 }).reply({ json: { findings: [] } });
+    const s = await startTestServer({ ai: { provider: fake } });
+    try {
+      const cookie = await s.signIn();
+      await aiOn(s, cookie);
+      const gates: (() => void)[] = [];
+      const slow = () => {
+        const bytes = new TextEncoder().encode(JSON.stringify({ questions: QS }));
+        let sent = false;
+        return new ReadableStream<Uint8Array>({
+          async pull(c) {
+            if (sent) { c.close(); return; }
+            await new Promise<void>((r) => gates.push(r));   // both handlers are waiting on their bodies
+            c.enqueue(bytes);
+            sent = true;
+          },
+        });
+      };
+      const send = () => s.fetch("/api/ai/bouncer", { method: "POST", cookie, headers: { "Content-Type": "application/json" }, body: slow(), duplex: "half" } as RequestInit);
+      const a = send();
+      const b = send();
+      for (let i = 0; i < 100 && gates.length < 2; i++) await Bun.sleep(10);
+      expect(gates.length).toBe(2);
+      for (const g of gates) g();
+      const statuses = (await Promise.all([a, b])).map((r) => r.status).sort();
+      expect(statuses).toEqual([200, 429]);
+      await Bun.sleep(20);
+      expect(fake.calls).toHaveLength(1);
     } finally { await s.stop(); }
   });
 

@@ -51,6 +51,8 @@ export interface AiServiceDeps {
   fetch?: typeof fetch;
 }
 
+interface UnsavedUsage { month: string; use: AiUse; inputTokens: number; outputTokens: number; webSearches: number; micros: number }
+
 /** The month a time falls in, UTC: the provider bills by calendar month. */
 export function monthOf(ms: number): string {
   return new Date(ms).toISOString().slice(0, 7);
@@ -66,6 +68,9 @@ export class AiService {
   readonly plans: Record<AiUse, UsePlan>;
   private lastError: AiStatus["lastError"] = null;
   private lastOkAt: number | null = null;
+  /** Usage the database refused so far, oldest first (R03). */
+  private readonly unsaved: UnsavedUsage[] = [];
+  private lastSaveTry = 0;
   private readonly addUsage;
   private readonly monthRows;
 
@@ -135,16 +140,55 @@ export class AiService {
 
   private record(use: AiUse, model: string, usage: AskUsage): void {
     const month = monthOf(this.deps.clock.now());
-    try {
-      this.addUsage.run(month, use, usage.inputTokens, usage.outputTokens, usage.webSearches, costMicros(model, usage));
-    } catch (e) {
-      // A busy database must not lose the AI's answer; the total is a little low until the next call.
-      this.deps.log(`AI usage could not be saved: ${e instanceof Error ? e.message : String(e)}`);
+    this.unsaved.push({ month, use, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, webSearches: usage.webSearches, micros: costMicros(model, usage) });
+    this.saveUnsaved();
+  }
+
+  /**
+   * Saves usage that could not be saved yet, oldest first, each once and in its own month
+   * (code review R03). A busy database must not lose the AI's answer, nor its cost: until a row
+   * is saved it still counts towards the month's spend and the cap. Kept in memory only, so a
+   * restart while the database is failing forgets it (and the log says so).
+   */
+  private saveUnsaved(): void {
+    this.lastSaveTry = this.deps.clock.now();
+    while (this.unsaved.length > 0) {
+      const u = this.unsaved[0]!;
+      try {
+        this.addUsage.run(u.month, u.use, u.inputTokens, u.outputTokens, u.webSearches, u.micros);
+      } catch (e) {
+        this.deps.log(`AI usage could not be saved (${this.unsaved.length} waiting, counted until saved): ${e instanceof Error ? e.message : String(e)}`);
+        return;
+      }
+      this.unsaved.shift();
     }
   }
 
+  /** Usage of `month` still waiting to be saved, by use. */
+  private unsavedOf(month: string): Map<string, UnsavedUsage[]> {
+    const out = new Map<string, UnsavedUsage[]>();
+    for (const u of this.unsaved) if (u.month === month) out.set(u.use, [...(out.get(u.use) ?? []), u]);
+    return out;
+  }
+
+  /** This month's rows, with usage that is not saved yet added in. */
+  private monthUsage(month: string) {
+    // Tried again at most every 10 s from here: canUse() runs with every host view.
+    if (this.unsaved.length > 0 && this.deps.clock.now() - this.lastSaveTry >= 10_000) this.saveUnsaved();
+    const rows = this.monthRows.all(month).map((r) => ({ ...r }));
+    for (const [use, list] of this.unsavedOf(month)) {
+      let row = rows.find((r) => r.feature === use);
+      if (!row) { row = { feature: use, calls: 0, input_tokens: 0, output_tokens: 0, web_searches: 0, cost_micros: 0 }; rows.push(row); }
+      for (const u of list) {
+        row.calls += 1; row.input_tokens += u.inputTokens; row.output_tokens += u.outputTokens;
+        row.web_searches += u.webSearches; row.cost_micros += u.micros;
+      }
+    }
+    return rows.sort((a, b) => a.feature.localeCompare(b.feature));
+  }
+
   private spentMicros(month = monthOf(this.deps.clock.now())): number {
-    return this.monthRows.all(month).reduce((n, r) => n + r.cost_micros, 0);
+    return this.monthUsage(month).reduce((n, r) => n + r.cost_micros, 0);
   }
 
   private overCap(s: AiSettings): boolean {
@@ -153,7 +197,7 @@ export class AiService {
 
   spend(): AiSpend {
     const month = monthOf(this.deps.clock.now());
-    const rows = this.monthRows.all(month);
+    const rows = this.monthUsage(month);
     const usd = (micros: number) => Math.round(micros / 10_000) / 100;
     return {
       month,

@@ -150,6 +150,32 @@ describe("ask(): the switches, the key and the cap", () => {
     expect(ai.canUse("ref")).toBe(true);
     expect(ai.spend().totalUsd).toBe(0);
   });
+
+  test("R03: usage the database refuses still counts towards the cap, and is saved once later, in its own month", async () => {
+    const { ai, fake, clock, db, logs } = setup({ settings: { ...allOn(), monthlyCapUsd: 1 } });
+    fake.reply({ usage: { inputTokens: 1_000_000, outputTokens: 0 } })   // $2.00 on Sonnet
+      .reply({ usage: { inputTokens: 1_000, outputTokens: 0 } });
+    db.exec("CREATE TRIGGER no_usage BEFORE INSERT ON ai_usage BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    const r = await ai.ask("brewmaster", { system: "s", prompt: "p" });
+    expect(r).toBeDefined();   // the answer is not lost
+    expect(logs.some((m) => m.includes("could not be saved"))).toBe(true);
+    expect(db.query("SELECT COUNT(*) AS n FROM ai_usage").get()).toEqual({ n: 0 });
+    expect(ai.spend()).toMatchObject({ month: "2026-11", totalUsd: 2 });
+    expect(ai.canUse("ref")).toBe(false);
+    expect((await failure(ai.ask("ref", { system: "s", prompt: "p" }))).kind).toBe("over_cap");
+    clock.t = DEC;   // a new month: November's unsaved usage stays November's
+    expect(ai.spend().totalUsd).toBe(0);
+    expect(ai.canUse("ref")).toBe(true);
+    db.exec("DROP TRIGGER no_usage");
+    await ai.ask("ref", { system: "s", prompt: "p" });   // saving works again: both rows go in, once each
+    const rows = db.query("SELECT month, feature, calls, cost_micros FROM ai_usage ORDER BY month").all();
+    expect(rows).toEqual([
+      { month: "2026-11", feature: "brewmaster", calls: 1, cost_micros: 2_000_000 },
+      { month: "2026-12", feature: "ref", calls: 1, cost_micros: expect.any(Number) },
+    ]);
+    clock.t = NOV;
+    expect(ai.spend().totalUsd).toBe(2);   // not counted twice
+  });
 });
 
 describe("status and the key test", () => {
