@@ -442,6 +442,8 @@ The [device review script](REVIEW-SCRIPT.md) walks through these with the two de
 - [ ] **A restore** from a backup has been tried ([section 5](#5-backups)).
 - [ ] **A short rehearsal** at the pub: one round with two or three phones, through the pub's Wi-Fi, with the display paired and the console on the host's laptop. Then pull the pub's internet cable for a minute: phones on mobile data carry on, the laptop and display reconnect when it is back.
 
+Before tagging `v1.0.0`, the [pre-1.0 re-check](RECHECK-1.0.md) repeats the server, Cloudflare, restore and security checks on the live install, step by step, with a pass/fail sheet.
+
 The host's checklist for every night is the [host run sheet](RUN-SHEET.md).
 
 ## 11. Release notes for v1.0.0
