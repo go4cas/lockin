@@ -75,8 +75,10 @@ function clipWaits(q) {
 export function timerBox(q, perRound = () => false) {
   const t = () => /** @type {TimerView | undefined} */ (q()?.timer);
   const open = () => q()?.status !== "locked";
+  const off = () => t()?.state === "off";   // the quiz has no timer (settings.noTimer)
   return html`<div class="timer-box">
-    <div class="timer-cd">${countdown(html, {
+    <p class="timer-off muted" hidden="${() => !off()}">${() => (q()?.status === "locked" ? "Locked." : perRound() ? "No timer: the round stays open until you lock it." : "No timer: the question stays open until you lock it.")}</p>
+    <div class="timer-cd" hidden="${off}">${countdown(html, {
       size: "small",
       style: () => page.view?.venue.countdown,
       timer: () => (q()?.status === "locked" ? { state: "done", durationMs: 1, locksAt: null, remainingMs: null } : t()),
@@ -90,8 +92,8 @@ export function timerBox(q, perRound = () => false) {
     <div class="timer-btns">
       ${cmdButton("timer.start", () => (perRound() ? "Start round timer" : "Start timer"), { show: () => t()?.state === "idle" && q()?.status !== "locked" })}
       ${cmdButton("timer.resume", "Resume", { show: () => t()?.state === "paused" })}
-      ${cmdButton("timer.pause", "Pause", { show: () => t()?.state !== "paused" && open() })}
-      ${cmdButton("timer.add", "+15 s", { args: { seconds: 15 }, show: open })}
+      ${cmdButton("timer.pause", "Pause", { show: () => t()?.state !== "paused" && open() && !off() })}
+      ${cmdButton("timer.add", "+15 s", { args: { seconds: 15 }, show: () => open() && !off() })}
       ${cmdButton("lock", () => (perRound() ? "Lock the round" : "Lock now"), { cls: "danger", show: () => open() || perRound() })}
     </div>
     <p class="auto-next" role="status" hidden="${() => nextIn() === null}"><span>${() => `Question ${(page.view?.round?.shown ?? 0) + 1} shows by itself in ${nextIn() ?? 0} s.`}</span>
@@ -102,12 +104,19 @@ export function timerBox(q, perRound = () => false) {
   </div>`;
 }
 
+/** How the round's answers lock, for the round intro. */
+function roundLockWords() {
+  const n = page.view?.night;
+  if (n?.lockMode === "round") return n.noTimer ? ", answers lock together when you lock the round" : ", answers lock together at the end of the round";
+  return n?.noTimer ? ", each stays open until you lock it" : ", each locks on its own timer";
+}
+
 export function roundIntroScreen() {
   const jokers = () => (page.view ? page.view.teams.filter((t) => t.jokerThisRound) : []);
   return html`<div class="stage">
     ${stepsLine()}
     <h1>${() => { const r = page.view?.night?.round; return r ? `Round ${r.index + 1}: ${r.title}` : "Next round"; }}</h1>
-    <p class="muted">${() => { const r = page.view?.night?.round; return r ? `${plural(r.questionCount, "question")}${page.view?.night?.lockMode === "round" ? ", answers lock together at the end of the round" : ", each locks on its own timer"}.` : ""; }}</p>
+    <p class="muted">${() => { const r = page.view?.night?.round; return r ? `${plural(r.questionCount, "question")}${roundLockWords()}.` : ""; }}</p>
     <section class="card">
       <h3 class="label">Jokers on this round</h3>
       <p class="muted" hidden="${() => jokers().length > 0}">${() => (page.view?.night?.joker ? "No team has played its joker on this round yet. Teams can still play it until you start the round." : "This quiz has no joker.")}</p>

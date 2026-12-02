@@ -528,7 +528,8 @@ const clipNote = (clip) => html`<div class="${`qclip ${clip.kind}`}" role="note"
 /** An open question: timer, picture, text, input, what the server holds, Send. Keyed by question id. */
 const openQuestion = (/** @type {QuestionPublic} */ q) => html`<div class="contents">
   <div class="ph-body">
-    ${timerBar(q.id)}
+    <div hidden="${() => qById(q.id)?.timer.state === "off"}">${timerBar(q.id)}</div>
+    <p class="no-timer muted" hidden="${() => qById(q.id)?.timer.state !== "off"}">No timer. Answers lock when the quizmaster says so.</p>
     ${eyebrowFor(q) ? html`<div class="eyebrow">${eyebrowFor(q)}</div>` : ""}
     ${L.pointsLine(q, self()) ? html`<div class="qpoints">${L.pointsLine(q, self())}</div>` : ""}
     ${q.image ? html`<button class="qimg" type="button" aria-label="Enlarge the picture" @click="${() => { ui.zoom = q.image; }}"><img src="${q.image}" alt="Picture for this question"></button>` : ""}

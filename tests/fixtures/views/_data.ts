@@ -64,6 +64,7 @@ export function night(over: Partial<NightInfo> = {}): NightInfo {
     round: null,
     joker: true,
     lockMode: "question",
+    noTimer: false,
     credits: [],
     clips: false,
     teamCount: 6,

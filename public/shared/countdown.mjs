@@ -27,7 +27,8 @@ const RING_C = 2 * Math.PI * RING_R;
  * @param {number} now server time
  */
 export function countdownNow(timer, now) {
-  if (!timer) return { secs: 0, text: "", fraction: 0, hot: false, idle: true, running: false, paused: false, started: false, done: false };
+  // No timer (quiz setting noTimer): nothing counts down; callers hide the countdown.
+  if (!timer || timer.state === "off") return { secs: 0, text: "", fraction: 0, hot: false, idle: true, running: false, paused: false, started: false, done: false, off: !!timer };
   const dur = timer.durationMs > 0 ? timer.durationMs : 1;
   let left = dur;
   if (timer.state === "running" && timer.locksAt !== null) left = Math.max(0, timer.locksAt - now);
@@ -45,6 +46,7 @@ export function countdownNow(timer, now) {
     paused: timer.state === "paused",
     started,
     done: timer.state === "done" || (started && left <= 0),
+    off: false,
   };
 }
 

@@ -33,6 +33,7 @@ Follow the console: it always shows the next step (ask, lock, mark, reveal, lead
 
 - **Locked answers are final.** Once a team locks, or the timer ends, the answer cannot change. Nobody can take one back.
 - **Pause** stops the timer if something happens in the room.
+- **No timer?** A quiz set to "No timer" (in its Settings tab) shows no countdown. Each question stays open until you press **Lock now**, so call time out loud first.
 - **Marking:** typed answers are marked automatically; check the groups and change any the quiz got wrong. The reveal waits until every answer is marked.
 - **Disputes:** "Change a mark" fixes a mark after the reveal; the scores update.
 - **Ties for a place** that matters are settled by **Deadlock** (sudden death), from the console after the last round.
