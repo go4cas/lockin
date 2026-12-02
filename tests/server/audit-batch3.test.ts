@@ -229,9 +229,14 @@ describe("SA-16: CI and release", () => {
     }
   });
 
-  test("a tag builds both binaries with checksums and an attestation", () => {
+  test("a version change on main builds both binaries with checksums and an attestation", () => {
     const release = workflows.find(([f]) => f === "release.yml")![1];
-    for (const s of ["tags:", "branches: [main]", "paths: [package.json]", "git ls-remote --exit-code --tags", "bun run build", "--baseline", "sha256sum", "attest-build-provenance", "gh release create"]) expect(release).toContain(s);
+    // LI-SEC-04: only protected main releases; a hand-pushed tag starts nothing, and the
+    // build uses main's commit, checked against the tag.
+    const on = release.slice(release.indexOf("\non:"), release.indexOf("\npermissions:"));
+    expect(on).not.toContain("tags");
+    for (const s of ["ref: ${{ github.sha }}", 'tagged" != "$GITHUB_SHA"', "Releases come only from main"]) expect(release).toContain(s);
+    for (const s of ["branches: [main]", "paths: [package.json]", "git ls-remote --exit-code --tags", "bun run build", "--baseline", "sha256sum", "attest-build-provenance", "gh release create"]) expect(release).toContain(s);
     expect(readFileSync(join(root, ".github/dependabot.yml"), "utf8")).toContain("github-actions");
   });
 

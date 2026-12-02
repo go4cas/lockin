@@ -48,7 +48,7 @@ Releases are built by GitHub, not on a laptop, so every binary can be tied to a 
 2. **Set the version.** In a pull request, change `"version"` in `package.json` to the new number (for example `1.0.0`). Merge it.
 3. **Wait for the release.** The merge starts the Release workflow (Actions tab). After about two minutes it has tagged the merge commit `v1.0.0` and published the release. If that tag already exists, it does nothing.
 
-   A tag pushed by hand (`git tag v1.0.0 && git push origin v1.0.0`) still releases, but only tag a commit whose `package.json` already has that version: the workflow refuses a tag that does not match.
+   **Only `main` releases** (security audit LI-SEC-04): a tag pushed by hand starts nothing, and the workflow builds the exact commit `main` was at, checking the tag points there. So every release went through a reviewed pull request with green checks.
 4. **Check the release.** The release page should have six files:
 
    | File | For |
@@ -65,10 +65,15 @@ Releases are built by GitHub, not on a laptop, so every binary can be tied to a 
    ```sh
    gh release download v1.0.0 -R go4cas/lockin -p 'lockin-linux-x64*'
    sha256sum -c lockin-linux-x64.sha256
-   gh attestation verify lockin-linux-x64 -R go4cas/lockin
+   gh attestation verify lockin-linux-x64 -R go4cas/lockin \
+     --signer-workflow go4cas/lockin/.github/workflows/release.yml --source-ref refs/heads/main
    ```
 
-   If the workflow fails, fix it on a branch, delete the tag if it was made (`git push --delete origin v1.0.0`, and `git tag -d v1.0.0` if you have it locally), then merge the fix and tag that commit by hand, or bump the version again. Only do that before any server has installed the release.
+   <a id="check-a-release"></a>The checksum only catches a broken download, because it comes from the same release. The attestation proves the file was built by this repository's release workflow from `main`; a changed file, another workflow, or a build from any other branch or tag fails. The setup kit is checked the same way before it runs (below), and `setup.sh --version` checks the binary it downloads when the server's GitHub CLI is signed in (`--provenance require` makes that compulsory, `--provenance skip` turns it off for an offline or own build).
+
+   If the workflow fails, fix it on a branch, delete the tag if it was made (`git push --delete origin v1.0.0`, and `git tag -d v1.0.0` if you have it locally), then bump the version again in a pull request. Only do that before any server has installed the release.
+
+   **GitHub settings for releases** (repository owner, once): a tag ruleset on `refs/tags/v*` that lets only the release workflow create, move or delete version tags (Settings, Rules, Rulesets, New tag ruleset: restrict creations, updates and deletions; bypass: none), and **immutable releases** (Settings, General, Releases), so a published release's files and tag can't be changed afterwards.
 
 ## 2. Set up the server
 
@@ -96,9 +101,13 @@ Releases are built by GitHub, not on a laptop, so every binary can be tied to a 
    ```sh
    v=v1.0.0
    cd ~ && curl -fsSLO "https://github.com/go4cas/lockin/releases/download/$v/lockin-deploy.tar.gz{,.sha256}"
-   sha256sum -c lockin-deploy.tar.gz.sha256 && rm -rf lockin-deploy && tar xzf lockin-deploy.tar.gz
-   sudo lockin-deploy/setup.sh --public-url https://quiz.example.com --version $v
+   sha256sum -c lockin-deploy.tar.gz.sha256
+   gh attestation verify lockin-deploy.tar.gz -R go4cas/lockin --signer-workflow go4cas/lockin/.github/workflows/release.yml --source-ref refs/heads/main
+   rm -rf lockin-deploy && tar xzf lockin-deploy.tar.gz
+   sudo lockin-deploy/setup.sh --public-url https://quiz.example.com --version $v --provenance require
    ```
+
+   The `gh attestation verify` line needs the GitHub CLI signed in (`sudo apt install gh`, then `gh auth login`; any account will do). Without it, leave that line and `--provenance require` out, and check the kit on your own computer instead ([Check a release](#check-a-release)).
 
    (v0.2.0 and older releases have no kit: use `curl -fsSL https://github.com/go4cas/lockin/archive/refs/tags/$v.tar.gz | tar xz` and run `lockin-${v#v}/deploy/setup.sh`.) The kit can be deleted after setup; the installed scripts live in `/opt/lockin/scripts/`.
 
@@ -333,9 +342,13 @@ sudo cp /var/lib/lockin/backups/<newest>.tar.gz /tmp/ && sudo chown $USER /tmp/<
 ```sh
 v=v1.0.1
 cd ~ && curl -fsSLO "https://github.com/go4cas/lockin/releases/download/$v/lockin-deploy.tar.gz{,.sha256}"
-sha256sum -c lockin-deploy.tar.gz.sha256 && rm -rf lockin-deploy && tar xzf lockin-deploy.tar.gz
-sudo lockin-deploy/setup.sh --version $v
+sha256sum -c lockin-deploy.tar.gz.sha256
+gh attestation verify lockin-deploy.tar.gz -R go4cas/lockin --signer-workflow go4cas/lockin/.github/workflows/release.yml --source-ref refs/heads/main
+rm -rf lockin-deploy && tar xzf lockin-deploy.tar.gz
+sudo lockin-deploy/setup.sh --version $v --provenance require
 ```
+
+(Without a signed-in GitHub CLI on the server, leave out the `gh attestation verify` line and `--provenance require`; see [Check a release](#check-a-release).)
 
 `setup.sh` backs up the data first, keeps the old binary as `/opt/lockin/lockin.previous`, restarts Lock-In and checks it answers. Avoid updating during a night: the restart is quick and the night carries on, but phones and the display reconnect.
 

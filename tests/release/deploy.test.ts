@@ -127,6 +127,21 @@ describe("systemd units", () => {
   });
 });
 
+describe("LI-SEC-04: setup checks where a downloaded binary was built", () => {
+  const setup = readFileSync(join(DEPLOY, "setup.sh"), "utf8");
+  test("the attestation must come from the release workflow on main of the repo, before install", () => {
+    expect(setup).toContain('gh attestation verify "$file" -R "$repo"');
+    expect(setup).toContain('--signer-workflow "$repo/.github/workflows/release.yml" --source-ref refs/heads/main');
+    const download = setup.indexOf('sha256sum -c --quiet "$asset.sha256"');
+    expect(setup.indexOf('check_provenance "$tmp/$asset"')).toBeGreaterThan(download);
+    expect(setup.indexOf('check_provenance "$tmp/$asset"')).toBeLessThan(setup.indexOf('install -m 755 "$new"'));
+  });
+  test("--provenance require refuses without a signed-in gh; only auto, require, skip are accepted", () => {
+    expect(setup).toContain("--provenance require: install the GitHub CLI");
+    expect(setup).toContain('case "$provenance" in auto|require|skip)');
+  });
+});
+
 describe.skipIf(!HAS_SQLITE)("backup and restore", () => {
   /** A data folder like a running server's: 0700 folders, 0600 files, a database with unflushed WAL writes. */
   function dataFolder() {

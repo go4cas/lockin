@@ -130,7 +130,7 @@ curl -s http://127.0.0.1:8080/api/ping     # {"app":"lockin","version":"..."}  (
 
 The kit folder can be deleted afterwards; the scripts are installed in `/opt/lockin/scripts/`.
 
-**Verifying a release more strictly** (optional): with the GitHub CLI on any computer, `gh attestation verify lockin-linux-x64 -R go4cas/lockin` checks the binary was built by the project's release workflow from a tagged commit.
+**Verifying a release more strictly** (recommended): the checksum only catches a broken download. With the GitHub CLI signed in (`sudo apt install gh`, `gh auth login`, any account), run `gh attestation verify lockin-deploy.tar.gz -R go4cas/lockin --signer-workflow go4cas/lockin/.github/workflows/release.yml --source-ref refs/heads/main` before unpacking the kit, and add `--provenance require` to `setup.sh`: it then refuses a binary that wasn't built by the project's release workflow from `main`. Releases are only ever made from `main`.
 
 **Sharing a server with other apps** is fine. Lock-In has its own user, its own folders (`/opt/lockin`, `/etc/lockin`, `/var/lib/lockin`), its own port on `127.0.0.1`, its own log namespace, and is capped at 1 GB of memory and 150% CPU. It does not install a global Bun or touch other apps' settings. See [RELEASE.md, Sharing a server](RELEASE.md#sharing-a-server-with-other-apps).
 
