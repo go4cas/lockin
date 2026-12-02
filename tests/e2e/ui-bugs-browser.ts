@@ -44,6 +44,7 @@
 // UI-62: a sudden-death question can have a picture (builder; display and phones show it).
 // UI-67: an untitled round takes the category name of questions imported from Open Trivia DB.
 // UI-65: Run night shows the credit footer, under the console when a night is open.
+// UI-70: an empty lobby shows Start the quiz greyed out with a hint, not a bare "Waiting…".
 // UI-64: the outline column grows with the page gutter, so wide screens keep the round titles.
 // UI-63: in-page "#" links (the builder outline, back links) never ask "Leave without saving?".
 // UI-02: a phone that has joined does not show the lobby pool ("Name your team...") on its
@@ -160,6 +161,14 @@ async function main() {
     const creditTop = await host.evaluate(() => Math.round(document.querySelector(".host-credit")!.getBoundingClientRect().top + scrollY));
     await host.screenshot({ path: join(OUT, "ui-65-run-night-footer.png"), fullPage: true });
     check(creditLive && creditTop >= 900, `UI-65 Run night with a night open shows the credit under the console (top ${creditTop} px): ${creditLive}`);
+
+    // UI-70: with no teams yet the next-step button says Start the quiz (greyed out) with a hint, not "Waiting…"
+    const nextNoTeams = await host.evaluate(() => {
+      const b = document.querySelector<HTMLButtonElement>(".run-foot .btn.next");
+      return { label: b?.textContent?.trim() ?? "", disabled: !!b?.disabled, hint: document.querySelector(".run-foot .next-hint")?.textContent?.trim() ?? "" };
+    });
+    check(nextNoTeams.label === "Start the quiz" && nextNoTeams.disabled && /first team joins/.test(nextNoTeams.hint),
+      `UI-70 lobby with no teams: button "${nextNoTeams.label}" (disabled ${nextNoTeams.disabled}), hint "${nextNoTeams.hint}"`);
 
     // UI-28: the version shows after the credit on the phone and the display
     const version = (await (await fetch(`${PUBLIC}/api/ping`)).json() as { version: string }).version;

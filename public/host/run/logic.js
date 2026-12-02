@@ -60,7 +60,10 @@ export function primaryAction(view, now = 0) {
       options.push({ name: "quiz.start", args: {}, label: "Start the quiz",
         hint: view.auto && view.auto.startAt !== null && view.auto.startAt > now
           ? `${plural(view.teams.length, "team")}. Starts by itself at ${hhmm(view.auto.startAt)}, or press now.`
-          : view.teams.length ? `${plural(view.teams.length, "team")}. Joining closes when you start.` : "Waiting for the first team to join." });
+          : view.teams.length ? `${plural(view.teams.length, "team")}. Joining closes when you start.` : "You can start once the first team joins." });
+      // With no teams yet the server refuses quiz.start: show the button greyed out with the hint,
+      // not a bare "Waiting…" (UI-70).
+      if (!view.teams.length) return options[0] || null;
       break;
     case "round_intro":
       options.push({ name: "round.start", args: {}, label: `Start round ${n}`, hint: round ? round.title : undefined });

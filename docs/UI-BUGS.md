@@ -159,3 +159,4 @@ Kept as they are, on purpose:
 - Page titles are 44 px (title-l), not the design system's 64 px title-xl for Library and Marking: one title size for every console page was agreed in UI-36.
 - The builder outline's row numbers are 20 px and 16 px, not number-m's 24 px, so the slim outline stays slim.
 - The phone's screen titles are 34 px, not the scale's 44 px (the canvas's phone screens use 34). Worth a look on the device check if they should grow.
+| UI-70 | Run night, Lobby | With no teams yet, the big next-step button at the bottom read just "Waiting…", with no hint: the server does not allow Start the quiz until a team has joined, so the console had no step to offer. | The lobby always shows "Start the quiz", greyed out until the first team joins, with the hint "You can start once the first team joins." |
