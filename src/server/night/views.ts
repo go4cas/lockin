@@ -407,7 +407,7 @@ export function hostView(e: Engine): HostView {
   const base = { ...common(e), role: "host" as const };
   if (!e.m) {
     return {
-      ...base, flash: null, teams: [], waiting: [], joinApproval: e.venue().venue.joinApproval, round: null, current: null, marking: null, reveal: null, standings: null,
+      ...base, flash: null, teams: [], waiting: [], joinApproval: e.venue().venue.joinApproval, checkAutoMarked: e.venue().venue.checkAutoMarked, round: null, current: null, marking: null, reveal: null, standings: null,
       suddenDeath: null, suddenDeathNeeded: null, finalStandingsAt: null, can: e.can(), lines: lines(e),
     };
   }
@@ -460,6 +460,7 @@ export function hostView(e: Engine): HostView {
     teams,
     waiting,
     joinApproval: e.venue().venue.joinApproval,
+    checkAutoMarked: e.venue().venue.checkAutoMarked,
     round: roundQs ? { questions: roundQs, shown: s.shown } : null,
     current: s.phase === "asking" && cur ? questionHost(e, cur) : null,
     marking,

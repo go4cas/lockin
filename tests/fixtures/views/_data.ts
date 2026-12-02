@@ -198,7 +198,7 @@ export function teamBase() {
 /** Empty host fields; a fixture spreads this and sets what its phase shows. */
 export function hostBase() {
   return {
-    role: "host" as const, teams: [] as HostTeam[], waiting: [] as HostTeam[], joinApproval: false, round: null, current: null, marking: null, reveal: null, standings: null,
+    role: "host" as const, teams: [] as HostTeam[], waiting: [] as HostTeam[], joinApproval: false, checkAutoMarked: true, round: null, current: null, marking: null, reveal: null, standings: null,
     suddenDeath: null, suddenDeathNeeded: null, finalStandingsAt: null as number | null, can: {}, lines: lines(),
   };
 }

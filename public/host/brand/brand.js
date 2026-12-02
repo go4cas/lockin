@@ -136,6 +136,8 @@ const venue = reactive({
   joinApproval: false,
   /** H-37: phones that played here before skip the wait */
   regularsStraightIn: true,
+  /** UI-71: marking shows Accept and Reject on answers already marked right */
+  checkAutoMarked: true,
   /** AI help: the main switch, one per feature, and the monthly limit in dollars (as typed) */
   aiEnabled: false,
   aiFeatures: { brewmaster: false, bouncer: false, ref: false, regular: false },
@@ -200,6 +202,7 @@ function draftFromVenue(v) {
   venue.afterSeconds = String(v.afterWinner.seconds);
   venue.joinApproval = v.joinApproval === true;
   venue.regularsStraightIn = v.regularsStraightIn !== false;
+  venue.checkAutoMarked = v.checkAutoMarked !== false;
   venue.aiEnabled = v.ai.enabled;
   venue.aiFeatures = { ...v.ai.features };
   venue.aiCap = String(v.ai.monthlyCapUsd);
@@ -267,6 +270,7 @@ function venueFromDraft() {
     },
     joinApproval: venue.joinApproval,
     regularsStraightIn: venue.regularsStraightIn,
+    checkAutoMarked: venue.checkAutoMarked,
     ai: {
       enabled: venue.aiEnabled,
       features: { brewmaster: venue.aiFeatures.brewmaster, bouncer: venue.aiFeatures.bouncer, ref: venue.aiFeatures.ref, regular: venue.aiFeatures.regular },
@@ -815,6 +819,12 @@ function quizDefaultsTab() {
       <div class="field" hidden="${() => venue.qdNoTimer}"><span class="l">Sudden-death timer</span>
         <div class="ctl">${seg("Sudden-death timer", [["false", "When I press Start"], ["true", "When the question is asked"]], () => String(venue.qdSdTimer), (v) => { venue.qdSdTimer = v === "true"; })}
         <p class="hint">A question with a sound or video clip waits for the host.</p></div></div>
+    </section>
+    <section class="card form-card cols marking-card">
+      <h2>Marking, every night</h2>
+      <div class="field"><span class="l">Answers already right</span>
+        <div class="ctl">${seg("Answers already right", [["true", "Show Accept and Reject"], ["false", "Just mark them right"]], () => String(venue.checkAutoMarked), (v) => { venue.checkAutoMarked = v === "true"; })}
+        <p class="hint">Exact matches and picked choices are marked right either way, and the reveal never waits for them. "Just mark them right" shows them with a Right badge and a Change link, so only the answers that need you have buttons. It applies to every quiz.</p></div></div>
     </section>
     ${message()}
     ${venueActions()}

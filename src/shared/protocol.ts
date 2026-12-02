@@ -418,6 +418,8 @@ export interface HostView extends Common {
   waiting?: HostTeam[];
   /** H-37: the venue asks the host before a new team is in (venue joinApproval). */
   joinApproval?: boolean;
+  /** UI-71: marking shows Accept and Reject on answers already marked right (venue checkAutoMarked); false = a Change link instead. */
+  checkAutoMarked?: boolean;
   /** T-24: the Regular's switch for tonight, when it can run (on in Venue settings, a key, under the cap); absent otherwise. */
   regular?: { on: boolean };
   /**
