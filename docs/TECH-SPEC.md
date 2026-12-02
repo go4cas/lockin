@@ -933,10 +933,10 @@ All JSON. Host routes need the host session cookie (12.2) and return `401` witho
 | `POST /api/quizzes/demos` | Demos | `{ demos: ("quick-demo" \| "full-tour")[], today?: "YYYY-MM-DD" }` → `{ quizzes: QuizFile[] }`. Copies each shipped demo (`assets/demos/<demo>/quiz.json` and its `media/`, embedded in the binary) into `quizzes/` as a normal quiz: a free folder id from its title, a fresh `updatedAt`. A demo with a `date` gets the QM's `today` (dropped when `today` is missing or bad). Adding one again makes another copy. `400` for an unknown demo. See `docs/REVIEW-SCRIPT.md` |
 | `DELETE /api/quizzes/:id` | B3 | → `{ ok: true }`; `423` while in use. Moves the folder to `quizzes/.trash/` rather than deleting it. |
 | `POST /api/quizzes/:id/media` | B3 | multipart `file`, `questionId`, `kind` (`image` when left out, `audio`, `video`) → `{ file }` |
-| `GET /api/theme` | B4 | → `{ theme: ThemeFile, version, countdownStyles: CountdownStyle[], problems }` |
-| `PUT /api/theme` | B4 | `{ theme: ThemeFile }` → `{ theme, version }` |
+| `GET /api/theme` | B4 | → `{ theme: ThemeFile, version, countdownStyles: CountdownStyle[], problems }`; header `ETag: "<version>"` |
+| `PUT /api/theme` | B4 | `{ theme: ThemeFile }` → `{ theme, version }` and `ETag`. Optional header `If-Match: "<version>"`: `409 edited_elsewhere` when theme.json changed since (another tab, or a Themes switch or rename), with nothing written; without it the save goes through (code review R04, Cas 2026-12-02) |
 | `POST /api/theme/assets` | B4 | multipart `file`, `kind: "logo" \| "displayBackground" \| "poster" \| "prize"` → `{ file: "assets/<name>" }` |
-| `GET /api/venue` / `PUT /api/venue` | B4 | `VenueFile` |
+| `GET /api/venue` / `PUT /api/venue` | B4 | `VenueFile`, with header `ETag: "<version>"` (a hash of venue.json). PUT takes an optional `If-Match`: `409 edited_elsewhere` when venue.json changed since, with nothing written (code review R04, Cas 2026-12-02) |
 | `GET /api/themes` | H-22 | → `{ inUse: { label, slug, isDefault }, themes: { slug, label, name, accent, logo, countdown, picture, inUse, problem? }[] }` |
 | `POST /api/themes` | H-22 | `{ label }` → summary: a copy of the theme in use under a new name; `409` if the name is taken |
 | `POST /api/theme/name` | H-22 | `{ label }` → list: names (or renames) the theme in use, which saves it |

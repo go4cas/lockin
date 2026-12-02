@@ -33,10 +33,10 @@ Please give us a reasonable time to release a fix before you talk about the prob
 
 | Version | Supported |
 | --- | --- |
-| `0.3.x` (preview releases) | The latest `0.3.x` release only |
+| `0.4.x` (preview releases) | The latest `0.4.x` release only |
 | Older previews | No: please update |
 
-Lock-In is in preview until `v1.0.0`. Until then, fixes go into the next `0.3.x` release (or `main`) and nothing is backported. From `v1.0.0`, security fixes go into the latest release. Lock-In ships with the Bun runtime inside its binary, so a fix may be a rebuild on a newer Bun; venues should run the latest release.
+Lock-In is in preview until `v1.0.0`. Until then, fixes go into the next `0.4.x` release (or `main`) and nothing is backported. From `v1.0.0`, security fixes go into the latest release. Lock-In ships with the Bun runtime inside its binary, so a fix may be a rebuild on a newer Bun; venues should run the latest release.
 
 ## In scope
 

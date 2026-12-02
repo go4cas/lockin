@@ -2,7 +2,7 @@
 // marks, and accepted answers. Split from the engine (code review LI-016).
 
 import type { AnswerValue, Mark } from "../../shared/rules-api.ts";
-import { validValue } from "./answers.ts";
+import { validValue } from "./answer-value.ts";
 import type { CommandResult } from "../ws.ts";
 import { isClosest, valueKey, type QuestionRef } from "./quiz.ts";
 import type { AnswerRec } from "./store.ts";

@@ -48,19 +48,23 @@ export function autoMark(spec: AnswerSpec, value: AnswerValue): Mark {
   }
 }
 
-/** Distance from the right answer in the question's unit, or null when the value cannot be compared. */
-function distance(spec: AnswerSpec, value: AnswerValue | undefined): number | null {
+/**
+ * Half the distance from the right answer in the question's unit, or null when the value cannot
+ * be compared. Halved so two finite numbers far apart (say -1e308 and 1e308) never overflow to
+ * Infinity, which would make every answer look equally close (code review R05).
+ */
+function halfDistance(spec: AnswerSpec, value: AnswerValue | undefined): number | null {
   if (!isValue(value)) return null;
   if (spec.type === "closest") {
     if (value.type !== "number" || !Number.isFinite(value.value)) return null;
-    return Math.abs(value.value - spec.value);
+    return Math.abs(value.value / 2 - spec.value / 2);
   }
   if (spec.type === "datetime") {
     if (value.type !== "datetime") return null;
     const want = parseDatetime(spec.precision, spec.value);
     const got = parseDatetime(spec.precision, value.value);
     if (!want || !got) return null;
-    return Math.abs(got.ordinal - want.ordinal);
+    return Math.abs(got.ordinal - want.ordinal) / 2;
   }
   return null;
 }
@@ -84,18 +88,18 @@ export function markClosest(
     return out;
   }
   const dist = new Map<string, number | null>();
-  for (const [teamId, v] of values) dist.set(teamId, distance(spec, v));
+  for (const [teamId, v] of values) dist.set(teamId, halfDistance(spec, v));
 
   let limit: number;
   if (scoring === "range") {
     const range = "range" in spec && typeof spec.range === "number" && Number.isFinite(spec.range) ? Math.abs(spec.range) : 0;
-    limit = range;
+    limit = range / 2;
   } else {
     const known = [...dist.values()].filter((d): d is number => d !== null);
     limit = known.length ? Math.min(...known) : -1;
   }
   for (const [teamId, d] of dist) {
-    out.set(teamId, d !== null && limit >= 0 && d <= limit + EPSILON ? "correct" : "wrong");
+    out.set(teamId, d !== null && limit >= 0 && d <= limit + EPSILON / 2 ? "correct" : "wrong");
   }
   return out;
 }

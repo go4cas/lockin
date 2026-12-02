@@ -292,6 +292,27 @@ const venueDirty = () => !page.loading && JSON.stringify(venueFromDraft()) !== p
  * @returns {Promise<any>}
  */
 async function api(path, init) {
+  return (await apiVersioned(path, init)).body;
+}
+
+/**
+ * Versions of the theme and venue settings this page last read or saved (code review R04). A
+ * save sends its version as If-Match, so a save from a page that is out of date is refused
+ * (409 edited_elsewhere) instead of quietly undoing what another tab or device saved.
+ * @type {{ theme: string | null, venue: string | null }}
+ */
+const versions = { theme: null, venue: null };
+
+/** @param {string | null} v @returns {Record<string, string>} */
+const ifMatch = (v) => (v ? { "If-Match": v } : {});
+
+/**
+ * Like api(), and also returns the response's ETag (the file's version).
+ * @param {string} path
+ * @param {RequestInit} [init]
+ * @returns {Promise<{ body: any, version: string | null }>}
+ */
+async function apiVersioned(path, init) {
   const res = await fetch(path, { credentials: "same-origin", ...init });
   if (res.status === 401) {
     location.href = "/host/login?next=" + encodeURIComponent("/host/brand");
@@ -308,12 +329,15 @@ async function api(path, init) {
     /** @type {any} */ (err).problems = body?.error?.problems ?? [];
     throw err;
   }
-  return body;
+  return { body, version: res.headers.get("ETag") };
 }
 
 async function load() {
   try {
-    const [t, v] = await Promise.all([api("/api/theme"), api("/api/venue")]);
+    const [tr, vr] = await Promise.all([apiVersioned("/api/theme"), apiVersioned("/api/venue")]);
+    const t = tr.body, v = vr.body;
+    versions.theme = tr.version;
+    versions.venue = vr.version;
     draftFromTheme(t.theme);
     draftFromVenue(v);
     page.savedTheme = JSON.stringify(t.theme);
@@ -333,7 +357,9 @@ async function load() {
  * the saved copy are refreshed, so the next Save keeps the new name.
  */
 async function reloadTheme() {
-  const t = await api("/api/theme");
+  const r = await apiVersioned("/api/theme");
+  const t = r.body;
+  versions.theme = r.version;   // this page changed it, so it is not out of date
   const dirty = themeDirty();
   page.label = t.theme.label ?? null;
   page.savedTheme = JSON.stringify(t.theme);
@@ -346,7 +372,11 @@ async function saveTheme() {
   try {
     const { keptEdits } = await saveDraft({
       snapshot: () => JSON.stringify(themeFromDraft()),
-      send: (theme) => api("/api/theme", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme }) }),
+      send: async (theme) => {
+        const r = await apiVersioned("/api/theme", { method: "PUT", headers: { "Content-Type": "application/json", ...ifMatch(versions.theme) }, body: JSON.stringify({ theme }) });
+        versions.theme = r.version;
+        return r.body;
+      },
       setSaved: (res) => { page.savedTheme = JSON.stringify(res.theme); },
       apply: (res) => draftFromTheme(res.theme),
     });
@@ -365,7 +395,11 @@ async function saveVenue() {
   try {
     const { keptEdits } = await saveDraft({
       snapshot: () => JSON.stringify(venueFromDraft()),
-      send: (venue) => api("/api/venue", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(venue) }),
+      send: async (venue) => {
+        const r = await apiVersioned("/api/venue", { method: "PUT", headers: { "Content-Type": "application/json", ...ifMatch(versions.venue) }, body: JSON.stringify(venue) });
+        versions.venue = r.version;
+        return r.body;
+      },
       setSaved: (res) => { page.savedVenue = JSON.stringify(res); },
       apply: (res) => draftFromVenue(res),
     });

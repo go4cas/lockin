@@ -92,6 +92,8 @@ export class BrandingStore {
   // --- venue --------------------------------------------------------------
 
   venue(): VenueFile { return this.loadVenue().value; }
+  /** A hash of venue.json; changes whenever the venue settings change (code review R04). */
+  venueVersion(): string { return this.loadVenue().version; }
   venueProblems(): Problem[] { return this.loadVenue().problems; }
 
   /** Validates and saves venue settings. Prizes are stored in place order; two prizes for one place are refused. */

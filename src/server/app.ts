@@ -230,7 +230,7 @@ export async function startServer(config: Config, opts: AppOptions = {}): Promis
   const server: BunServer = Bun.serve<SocketData>({
     hostname: config.bind,
     port: config.port,
-    // SA-02: Bun's default is 128 MB; nothing Lock-In takes is bigger than a 6 MB upload.
+    // SA-02: Bun's default is 128 MB; nothing Lock-In takes is bigger than a 50 MB video upload (MEDIA_RULES).
     maxRequestBodySize: MAX_REQUEST_BODY,
     // SA-13: the default follows NODE_ENV, which the binary does not set; development mode is for Bun's error pages.
     development: false,

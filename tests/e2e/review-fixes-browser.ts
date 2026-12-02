@@ -10,6 +10,7 @@
 //   under the same question id and file name. The same phone page (same cache) must show 2x2.
 // - LI-008: a draft typed in night 1 must not appear in night 2 on the same phone page.
 // - LI-007: the branding page's Save is held back; a name typed meanwhile must survive the reply.
+// - R04 (pre-1.0 review): a second tab saves; the first tab's later save is refused and keeps its edit.
 
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -100,11 +101,16 @@ async function main() {
   const proxy = startProxy();
   const night = new Night(dataDir, { port: PORT, publicUrl: PUBLIC });
   await night.start();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.LOCKIN_CHROMIUM ? { executablePath: process.env.LOCKIN_CHROMIUM } : {});
   let silentPhase = false;
+  let expect409 = false;
   const watch = (name: string, page: Page) => {
     page.on("pageerror", (e) => problems.push(`${name}: page error: ${e.message}`));
-    page.on("console", (m) => { if (m.type() === "error" && !(silentPhase && /WebSocket/i.test(m.text()))) problems.push(`${name}: console error: ${m.text()}`); });
+    page.on("console", (m) => {
+      if (m.type() !== "error" || (silentPhase && /WebSocket/i.test(m.text()))) return;
+      if (expect409 && /status of 409/.test(m.text())) return;   // R04: the refused save, on purpose
+      problems.push(`${name}: console error: ${m.text()}`);
+    });
   };
   try {
     // --- the phone: one page for both nights -----------------------------------------------
@@ -204,6 +210,23 @@ async function main() {
     await brand.screenshot({ path: join(OUT, "05-brand-kept-edit.png") });
     const saved = await (await night.p.fetch("/api/theme", { cookie: night.cookie })).json() as { theme: { name: string } };
     check(saved.theme.name === "The Hanks Arms", `LI-007 the server has the name sent with Save (got "${saved.theme.name}")`);
+
+    // --- R04 (pre-1.0 review): a second tab saves; the first, now out of date, is refused ---
+    const brand2 = await hostCtx.newPage();
+    watch("brand2", brand2);
+    await brand2.goto(`${PUBLIC}/host/brand`);
+    await brand2.waitForSelector("#venue-name", { timeout: 5000 });
+    await brand2.fill("#venue-name", "The Crown");
+    await brand2.locator("#venue-name").locator("xpath=ancestor::form").locator("button[type=submit]").click();
+    await brand2.waitForFunction(() => document.body.innerText.includes("Saved."), null, { timeout: 5000 });
+    expect409 = true;
+    await brand.locator("#venue-name").locator("xpath=ancestor::form").locator("button[type=submit]").click();
+    await brand.waitForFunction(() => document.body.innerText.includes("changed somewhere else"), null, { timeout: 5000 });
+    const stillTyped = await brand.inputValue("#venue-name");
+    check(stillTyped === "The Hanks Arms & Kitchen", `R04 the out-of-date tab keeps its edit (got "${stillTyped}")`);
+    await brand.screenshot({ path: join(OUT, "06-brand-stale-refused.png") });
+    const after = await (await night.p.fetch("/api/theme", { cookie: night.cookie })).json() as { theme: { name: string } };
+    check(after.theme.name === "The Crown", `R04 the other tab's save stands (got "${after.theme.name}")`);
   } finally {
     await browser.close();
     await night.stop();

@@ -1,9 +1,10 @@
 // Owned by B6 (display). GET /display serves the display page, no sign-in (T-01, TECH-SPEC 9.1).
 // Its scripts and styles load from /static/display/, /static/shared/ and /vendor/arrow/.
 //
-// DisplayView carries no venue logo or tagline, so the page gets them here instead: the
-// server fills two <meta> tags from the theme (B4's store) and the copy pools. The page
-// reloads itself when venue.themeVersion changes, so a new logo shows (see NOTES).
+// The page also gets the venue logo and a tagline before its first view arrives: the server
+// fills two <meta> tags from the theme (B4's store) and the copy pools. DisplayView carries the
+// logo too (venue.logo, UI-69). The page reloads itself when venue.themeVersion changes, so a
+// new logo shows (see NOTES).
 
 import type { App } from "../app.ts";
 import { logoUrl } from "../branding/derive.ts";
