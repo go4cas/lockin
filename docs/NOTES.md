@@ -1117,3 +1117,26 @@ once they are uploaded (drag and drop). A full venue media library stays after 1
   the limit), `tests/branding/routes.test.ts` (missing upload refused per poster, order kept),
   `tests/display/logic.test.ts` (one turn each, halftime). Browser: `tests/e2e/posters-browser.ts`
   (three uploads, drag, keyboard move, save, the display shows each in order, remove, phone width).
+
+## No timer (Cas, 2026-12-02)
+
+Cas asked for the timer to be optional.
+
+- **Scope: per quiz.** One quiz setting, `noTimer` (off by default, so every existing quiz runs
+  as before). Per round or per question was considered: a per-question "no timer" clashes with
+  per-round lock mode (one round timer) and with auto-run, and a quizmaster who calls time out
+  loud does it for the whole night. A question's own timer is kept in the file and comes back
+  if the timer is switched on again. Per-round or per-question can be added later if asked.
+- **How.** The engine's timer stays idle and the timer commands are refused; views send
+  `TimerView.state: "off"` and `NightInfo.noTimer`. No new state field, no migration: the
+  setting rides in the night's quiz snapshot. Details in TECH-SPEC 7.3a.
+- **Auto-run.** Start-the-timer and the sudden-death timer do nothing without a timer; lock
+  when everyone has answered and next question by itself still work, which makes a quick
+  untimed night possible (last phone answer locks, next question follows).
+- **Before this,** a host could already leave a question open by never pressing Start timer,
+  but the display and phones showed the full time, dimmed, which looked like a timer that was
+  about to run.
+- **Tests.** `tests/night/no-timer.test.ts` (setting, views, refused timer commands, a
+  question's own timer, auto-run, per-round, sudden death) and `tests/shared/countdown.test.ts`
+  (off shows nothing); the settings tests now include `noTimer`.
+

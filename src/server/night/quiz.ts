@@ -80,6 +80,11 @@ export function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
+/** True when the quiz runs with no timer (settings.noTimer): answers stay open until the host locks. */
+export function untimed(quiz: QuizFile): boolean {
+  return quiz.settings.noTimer === true;
+}
+
 export function timerSecondsOf(quiz: QuizFile, q: Question): number {
   return q.timerSeconds ?? quiz.settings.timerSeconds;
 }

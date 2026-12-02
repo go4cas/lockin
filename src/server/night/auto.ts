@@ -32,10 +32,11 @@ export interface AutoRun {
 /** The night's auto-run settings, from its quiz snapshot (a night opened before they existed has neither). */
 export function autoRunOf(quiz: QuizFile, s: EngineState): AutoRun {
   const st = quiz.settings;
+  const timed = st.noTimer !== true;   // no timer: nothing to start by itself
   const next = st.lockMode === "question" && typeof st.autoNextSeconds === "number" ? st.autoNextSeconds : 0;
   return {
-    timer: st.autoStartTimer === true, nextSeconds: next > 0 ? next : 0,
-    sdTimer: st.suddenDeathAutoTimer === true, allIn: st.lockWhenAllAnswered === true,
+    timer: timed && st.autoStartTimer === true, nextSeconds: next > 0 ? next : 0,
+    sdTimer: timed && st.suddenDeathAutoTimer === true, allIn: st.lockWhenAllAnswered === true,
     start: st.autoStartAtPlanned === true, on: s.autoRun !== false,
   };
 }

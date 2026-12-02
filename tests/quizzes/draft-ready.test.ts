@@ -43,7 +43,7 @@ describe("draft and ready agree on accepted answers", () => {
 describe("every ready quiz can be saved by the builder", () => {
   const full: QuizFile = {
     ...base(["Red", "Scarlet"]),
-    settings: { lockMode: "round", timerSeconds: 300, halftimeAfterRound: 1, joker: false, maxTeams: 30, suddenDeathScope: "all", suddenDeathMax: 10, closestScoring: "range", autoStartTimer: true, autoNextSeconds: 60, suddenDeathAutoTimer: true, lockWhenAllAnswered: true, autoStartAtPlanned: true },
+    settings: { lockMode: "round", timerSeconds: 300, noTimer: true, halftimeAfterRound: 1, joker: false, maxTeams: 30, suddenDeathScope: "all", suddenDeathMax: 10, closestScoring: "range", autoStartTimer: true, autoNextSeconds: 60, suddenDeathAutoTimer: true, lockWhenAllAnswered: true, autoStartAtPlanned: true },
     rounds: [{ id: "r-bbbbbbbb", title: "x".repeat(QUIZ_LIMITS.roundTitleChars), questions: [
       { id: "q-bbbbbbb1", text: "t".repeat(QUIZ_LIMITS.textChars), note: "n".repeat(300), timerSeconds: 10, answer: { type: "choice", options: answers(6), correct: 5 } },
       { id: "q-bbbbbbb2", text: "How many?", answer: { type: "number", value: -1.5 } },

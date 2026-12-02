@@ -133,6 +133,7 @@ function timerHint(timer, perRound) {
   if (!timer) return undefined;
   if (timer.state === "running") return "Or wait: it locks by itself when the timer ends.";
   if (timer.state === "paused") return "The timer is paused.";
+  if (timer.state === "off") return perRound ? "No timer: the round stays open until you lock it." : "No timer: the question stays open until you lock it.";
   if (timer.state === "idle") return perRound ? "No timer running: the round stays open until you lock it." : "No timer running: the question stays open until you lock it.";
   return undefined;
 }

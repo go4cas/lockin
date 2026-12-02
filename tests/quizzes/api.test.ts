@@ -70,7 +70,7 @@ describe("POST /api/quizzes", () => {
       expect(r.questions).toHaveLength(5);
       for (const x of r.questions) expect(x.id).toMatch(/^q-[a-z0-9]{8}$/);
     }
-    expect(q.settings).toEqual({ lockMode: "question", timerSeconds: 60, halftimeAfterRound: "auto", joker: false, maxTeams: 30, suddenDeathScope: "first", suddenDeathMax: 3, closestScoring: "closest", autoStartTimer: false, autoNextSeconds: 0, suddenDeathAutoTimer: false, lockWhenAllAnswered: false, autoStartAtPlanned: false });
+    expect(q.settings).toEqual({ lockMode: "question", timerSeconds: 60, noTimer: false, halftimeAfterRound: "auto", joker: false, maxTeams: 30, suddenDeathScope: "first", suddenDeathMax: 3, closestScoring: "closest", autoStartTimer: false, autoNextSeconds: 0, suddenDeathAutoTimer: false, lockWhenAllAnswered: false, autoStartAtPlanned: false });
     expect(q.suddenDeath).toEqual([]);
     expect(readQuiz("friday-classics")).toEqual(q);
   });
@@ -198,7 +198,7 @@ describe("GET and PUT /api/quizzes/:id (H-02)", () => {
     e!.answer = { type: "datetime", precision: "date", value: "1969-07-20", scoring: "closest", range: 30 };
     q.rounds[1]!.questions[0]!.answer = { type: "datetime", precision: "year", value: "1066", scoring: "exact" };
     q.rounds[1]!.questions[1]!.answer = { type: "datetime", precision: "time", value: "20:17", scoring: "exact" };
-    q.settings = { lockMode: "round", timerSeconds: 45, halftimeAfterRound: 4, joker: true, maxTeams: 12, suddenDeathScope: "all", suddenDeathMax: 5, closestScoring: "range", autoStartTimer: true, autoNextSeconds: 8, suddenDeathAutoTimer: true, lockWhenAllAnswered: true, autoStartAtPlanned: true };
+    q.settings = { lockMode: "round", timerSeconds: 45, noTimer: true, halftimeAfterRound: 4, joker: true, maxTeams: 12, suddenDeathScope: "all", suddenDeathMax: 5, closestScoring: "range", autoStartTimer: true, autoNextSeconds: 8, suddenDeathAutoTimer: true, lockWhenAllAnswered: true, autoStartAtPlanned: true };
     q.suddenDeath = [{ id: "q-sd000001", text: "How tall is Big Ben in metres?", answer: { type: "closest", value: 96 } }];
     const body = await (await save(q)).json();
     expect(body.ready).toBe(true);

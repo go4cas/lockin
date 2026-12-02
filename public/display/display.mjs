@@ -628,7 +628,7 @@ function createDisplay(root, now) {
         <div class="answered-row">${() => answeredBubbles(q())}<span class="answered"><b>${() => q().answered}</b> of ${() => q().of} in</span></div>
         ${qCredit(q)}
       </div>
-      <div class="q-cd"><div class="q-cd-in">${tvCountdown(() => q().timer)}</div>
+      <div class="q-cd" hidden="${() => q().timer.state === "off"}"><div class="q-cd-in">${tvCountdown(() => q().timer)}</div>
         <div class="t-xs muted cd-note">${() => (q().timer.state === "paused" ? "Paused" : "")}</div></div>
     </div>`;
   }
@@ -914,7 +914,7 @@ function createDisplay(root, now) {
           ${() => (sdq().input.type === "choice" ? html`<div class="${() => "opts" + (many() ? " many" : "")}">${() => { const qq = sdq(); return qq.input.type === "choice" ? qq.input.options.map(function (o, i) { return html`<div class="opt"><b>${letter(i)}</b><span class="opt-text">${o}</span></div>`.key(i); }) : []; }}</div>` : "")}
           ${qCredit(sdq)}
         </div>
-        <div class="q-cd dl-cd"><div class="q-cd-in">${tvCountdown(() => sdq().timer)}</div></div>
+        <div class="q-cd dl-cd" hidden="${() => sdq().timer.state === "off"}"><div class="q-cd-in">${tvCountdown(() => sdq().timer)}</div></div>
       </div>
       ${faceOff(function () { return ""; }, "small")}
       <div class="answered dl-answered"><b>${() => sdq().answered}</b> of ${() => sdq().of} in</div>

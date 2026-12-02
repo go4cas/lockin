@@ -8,7 +8,7 @@ import type {
 import { emptyLines } from "../../shared/protocol.ts";
 import type { AnswerGroup, StandingRow } from "../../shared/rules-api.ts";
 import { FLASH_MS, TEAM_COLOURS, type Engine } from "./engine.ts";
-import { answerText, halftimeRound, inputOf, timerSecondsOf, valueKey, valueText } from "./quiz.ts";
+import { answerText, halftimeRound, inputOf, timerSecondsOf, untimed, valueKey, valueText } from "./quiz.ts";
 import { LINE_SLOTS } from "./state.ts";
 import { mediaUrl } from "./media.ts";
 import { clipPlay } from "./clip.ts";
@@ -52,6 +52,7 @@ function nightInfo(e: Engine): NightInfo | null {
     round: s.phase === "lobby" || s.phase === "ended" ? null : roundInfo(e, Math.min(s.round, n.quiz.rounds.length - 1)),
     joker: n.quiz.settings.joker,
     lockMode: n.quiz.settings.lockMode,
+    noTimer: n.quiz.settings.noTimer === true,
     teamCount: e.teams().length,
     started: n.startedAt !== null,
     credits: [...new Set([...n.quiz.rounds.flatMap((r) => r.questions), ...n.quiz.suddenDeath].flatMap((q) => (q.source ? [sourceCredit(q.source)] : [])))],
@@ -80,6 +81,8 @@ function timerView(e: Engine, qid: string): TimerView {
   const s = e.state;
   const qs = s.questions[qid];
   const ref = e.qIndex.get(qid)!;
+  // No timer (settings.noTimer): the screens show no countdown; the question stays open until the host locks.
+  if (untimed(e.quiz)) return { state: "off", durationMs: 0, locksAt: qs?.status === "locked" ? qs.lockedAt ?? null : null, remainingMs: null };
   const perRound = e.quiz.settings.lockMode === "round" && ref.round !== -1;
   const isCurrent = perRound ? ref.round === s.round : e.currentQuestionId() === qid;
   if (isCurrent && (s.phase === "asking" || s.phase === "sudden_death")) {
@@ -348,7 +351,7 @@ function forPhone(q: QuestionPublic): QuestionPublic {
 function unboundTeamView(base: Omit<TeamView, "flash" | "self" | "teams" | "questions" | "answers" | "standings" | "suddenDeath" | "lines">, lobby: Lines["lobby"]): TeamView {
   const night: NightInfo | null = base.night ? {
     id: "", roomCode: "", joinUrl: "", quizTitle: "", plannedStart: null, holdingFrom: null, holdingPanels: [], holdingSeconds: 12, halftimePanels: false, posters: [], prizes: [], fame: null,
-    roundCount: 0, round: null, joker: false, lockMode: "question", teamCount: 0, started: base.night.started, credits: [], clips: false,
+    roundCount: 0, round: null, joker: false, lockMode: "question", noTimer: false, teamCount: 0, started: base.night.started, credits: [], clips: false,
   } : null;
   return {
     ...base, night, flash: null, self: null, teams: [], questions: [], answers: [], standings: null, suddenDeath: null,
