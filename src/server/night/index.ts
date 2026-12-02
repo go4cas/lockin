@@ -12,7 +12,7 @@ import { COALESCE_MS, Engine } from "./engine.ts";
 import { answerText as answerTextOf, valueText } from "./quiz.ts";
 import { questionPoints } from "../../shared/formats.ts";
 import { ClockScheduler } from "./scheduler.ts";
-import { mediaVersion } from "./media.ts";
+import { clipKeyOk, mediaVersion } from "./media.ts";
 import { fileSources, venueFrom } from "./sources.ts";
 import type { CommandName, HistoryDetail } from "../../shared/protocol.ts";
 import { historyList, historyNight } from "./store.ts";
@@ -191,12 +191,18 @@ export function register(app: App): void {
     // or another file's address: never answer it with this night's bytes.
     const v = ctx.url.searchParams.get("v");
     if (v !== null && v !== mediaVersion(m.night.id, media.file)) return notFound();
+    // LI-SEC-02: a clip plays on the display only. The host (signed in) or a holder of the clip's
+    // key, which only display and host views carry, gets it; anyone else gets the same 404 as for
+    // nothing at all, with no size or range answers. Pictures stay open to phones once shown.
+    const clip = media.kind !== "image";
+    if (clip && !ctx.hostSession && !clipKeyOk(ctx.url.searchParams.get("k"), m.night.id, qid, media.file)) return notFound();
     const path = sources.mediaPath(m.night.quizId, media.file);
     if (!path) return notFound();
-    // Only a versioned address of a shown question may be cached.
+    // Only a versioned address of a shown question may be cached, and only privately (the
+    // browser that asked, never a proxy): for a clip that is the display, which may replay it.
     const cache = shown && v !== null ? "private, max-age=3600" : "private, no-store";
     // Clips are served in byte ranges, so the display can start playing and seek (H-24, H-25).
-    if (media.kind !== "image") return serveRanged(req, path, { "Content-Security-Policy": UPLOAD_CSP, "Cache-Control": cache });
+    if (clip) return serveRanged(req, path, { "Content-Security-Policy": UPLOAD_CSP, "Cache-Control": cache });
     const body = req.method === "HEAD" ? null : readFileSync(path);
     return new Response(body, {
       headers: { "Content-Type": contentType(path), "Content-Security-Policy": UPLOAD_CSP, "Cache-Control": cache },

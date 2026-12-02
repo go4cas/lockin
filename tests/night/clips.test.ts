@@ -56,7 +56,7 @@ async function setup() {
   await ok(phone, "team.join", { roomCode, name: "The Clippers" });
   await ok(host, "quiz.start");
   await ok(host, "round.start");
-  return { s, clock, host, display, phone, video, audio, plain, quiz };
+  return { s, clock, host, display, phone, video, audio, plain, quiz, cookie };
 }
 const settle = () => Bun.sleep(150);
 
@@ -142,7 +142,7 @@ describe("clip playback (H-24, H-25)", () => {
   });
 
   test("the clip is served to the display in byte ranges once its question is shown", async () => {
-    const { s, host, display, video } = await setup();
+    const { s, host, display, video, cookie } = await setup();
     await ok(host, "question.next");
     await settle();
     const url = view(display).question.clip.url as string;
@@ -157,6 +157,16 @@ describe("clip playback (H-24, H-25)", () => {
     expect(whole.headers.get("cache-control")).toContain("max-age");
     // Not before it is shown (no host session).
     expect((await s.fetch(`/media/q/${view(host).round.questions[1].id}`)).status).toBe(404);
+    // LI-SEC-02: without the display's key, a shown clip is not there either: no bytes, no size.
+    const bare = url.replace(/&k=[0-9a-f]+/, "");
+    expect(bare).not.toBe(url);
+    for (const init of [{}, { headers: { Range: "bytes=0-15" } }, { method: "HEAD" }]) {
+      const r = await s.fetch(bare, init);
+      expect(r.status).toBe(404);
+      expect(r.headers.get("content-range")).toBeNull();
+    }
+    expect((await s.fetch(url.replace(/&k=([0-9a-f])/, (_m, c) => `&k=${c === "0" ? "1" : "0"}`))).status).toBe(404);   // a wrong key
+    expect((await s.fetch(bare, { cookie })).status).toBe(200);   // the signed-in host may
     void video;
   });
 

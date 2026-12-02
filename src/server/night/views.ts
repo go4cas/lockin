@@ -10,7 +10,7 @@ import type { AnswerGroup, StandingRow } from "../../shared/rules-api.ts";
 import { FLASH_MS, TEAM_COLOURS, type Engine } from "./engine.ts";
 import { answerText, halftimeRound, inputOf, timerSecondsOf, untimed, valueKey, valueText } from "./quiz.ts";
 import { LINE_SLOTS } from "./state.ts";
-import { mediaUrl } from "./media.ts";
+import { clipUrl, mediaUrl } from "./media.ts";
 import { clipPlay } from "./clip.ts";
 import { anyAuto, autoRunOf } from "./auto.ts";
 import { questionPoints, sourceCredit } from "../../shared/formats.ts";
@@ -119,7 +119,7 @@ function questionPublic(e: Engine, qid: string): QuestionPublic {
     points: ref.round === -1 ? 1 : questionPoints(q),
     image: q.media?.kind === "image" && e.m ? mediaUrl(e.m.night.id, q.id, q.media.file) : null,
     clip: (q.media?.kind === "audio" || q.media?.kind === "video") && e.m ? {
-      kind: q.media.kind, url: mediaUrl(e.m.night.id, q.id, q.media.file),
+      kind: q.media.kind, url: clipUrl(e.m.night.id, q.id, q.media.file),
       line: e.state.questions[qid]?.clipLine ?? null, play: clipPlay(e.state, qid),
     } : null,
     credit: q.source ? sourceCredit(q.source) : null,
