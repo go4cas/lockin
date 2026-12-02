@@ -1,7 +1,7 @@
 // Host auth HTTP routes (TECH-SPEC 9.2, 12.1, 12.2).
 
 import type { App } from "./app.ts";
-import { Busy, MIN_PASSWORD, type RateLimiter } from "./auth.ts";
+import { Busy, CredentialChanged, MIN_PASSWORD, type RateLimiter } from "./auth.ts";
 import { AUTH_BODY_MAX, errorResponse, json, readJsonBody } from "./http.ts";
 
 /** SA-08: blocks grow (1, 2, 4, 8, then 15 minutes), so say how long. SA-17: logged. */
@@ -13,6 +13,11 @@ function tooMany(app: App, limiter: RateLimiter, ip: string): Response {
 }
 
 /** SA-08: every password check slot and queue place is taken. Not counted as a wrong try. */
+/** LI-SEC-01: the password changed while this request was being checked. */
+function changed(): Response {
+  return errorResponse(409, "password_changed", "The host password was changed meanwhile. Sign in again with the current password.");
+}
+
 function busy(app: App, ip: string): Response {
   app.security.event("limiter_tripped", ip, "password checks busy");
   return errorResponse(429, "busy", "Lock-In is busy. Try again in a moment.");
@@ -40,14 +45,17 @@ export function registerAuthRoutes(app: App, limiter: RateLimiter): void {
       return errorResponse(400, "weak_password", `The password must be at least ${MIN_PASSWORD} characters. A passphrase of a few words is easiest to remember.`);
     }
     if (password.length > 200) return errorResponse(400, "bad_request", "That password is too long.");
+    let token: string;
     try {
-      await app.auth.setPassword(password);
+      const gen = await app.auth.setPassword(password, app.auth.setupCode() ?? "");
+      token = app.auth.createSessionFor(gen);
     } catch (e) {
       if (e instanceof Busy) return busy(app, ctx.ip);
+      if (e instanceof CredentialChanged) return changed();
       throw e;
     }
     limiter.succeed(ctx.ip);
-    ctx.setCookies.push(app.auth.sessionCookie(app.auth.createSession()));
+    ctx.setCookies.push(app.auth.sessionCookie(token));
     app.log("Host password set.");
     app.security.event("password_set", ctx.ip);
     return json({ ok: true });
@@ -60,20 +68,27 @@ export function registerAuthRoutes(app: App, limiter: RateLimiter): void {
     if (!body || typeof body.password !== "string" || body.password.length > 200) {
       return errorResponse(400, "bad_request", "That request was not understood.");
     }
-    let right: boolean;
+    let gen: string | null;
     try {
-      right = await app.auth.verifyPassword(body.password);
+      gen = await app.auth.checkPassword(body.password);
     } catch (e) {
       if (e instanceof Busy) return busy(app, ctx.ip);
       throw e;
     }
-    if (!right) {
+    if (gen === null) {
       limiter.fail(ctx.ip);
       app.security.event("sign_in_failed", ctx.ip);
       return errorResponse(401, "bad_password", "That password is not right.");
     }
+    let token: string;
+    try {
+      token = app.auth.createSessionFor(gen);   // LI-SEC-01: not if the password changed meanwhile
+    } catch (e) {
+      if (e instanceof CredentialChanged) return changed();
+      throw e;
+    }
     limiter.succeed(ctx.ip);
-    ctx.setCookies.push(app.auth.sessionCookie(app.auth.createSession()));
+    ctx.setCookies.push(app.auth.sessionCookie(token));
     app.security.event("signed_in", ctx.ip);
     return json({ ok: true });
   });
@@ -96,14 +111,14 @@ export function registerAuthRoutes(app: App, limiter: RateLimiter): void {
       return errorResponse(400, "weak_password", `The new password must be at least ${MIN_PASSWORD} characters. A passphrase of a few words is easiest to remember.`);
     }
     if (password.length > 200) return errorResponse(400, "bad_request", "That password is too long.");
-    let right: boolean;
+    let gen: string | null;
     try {
-      right = await app.auth.verifyPassword(body.current);
+      gen = await app.auth.checkPassword(body.current);
     } catch (e) {
       if (e instanceof Busy) return busy(app, ctx.ip);
       throw e;
     }
-    if (!right) {
+    if (gen === null) {
       limiter.fail(ctx.ip);
       app.security.event("password_change_failed", ctx.ip);
       return errorResponse(403, "bad_password", "Your current password is not right.");
@@ -111,9 +126,10 @@ export function registerAuthRoutes(app: App, limiter: RateLimiter): void {
     if (password === body.current) return errorResponse(400, "same_password", "The new password is the same as the current one. Choose a different one.");
     let signedOut: number;
     try {
-      signedOut = await app.auth.changePassword(password, session);
+      signedOut = await app.auth.changePassword(password, session, gen);
     } catch (e) {
       if (e instanceof Busy) return busy(app, ctx.ip);
+      if (e instanceof CredentialChanged) return changed();
       throw e;
     }
     limiter.succeed(ctx.ip);

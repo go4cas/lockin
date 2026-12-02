@@ -125,6 +125,14 @@ export class Busy extends Error {
 }
 
 /**
+ * LI-SEC-01: the password changed (or was set, or reset) while a sign-in, setup or change was
+ * checking it, so that request must not finish with the old password's say-so.
+ */
+export class CredentialChanged extends Error {
+  constructor() { super("The host password was changed meanwhile. Sign in again with the current password."); }
+}
+
+/**
  * Lets at most `running` password hashes run at once, with `waiting` more queued; past that
  * `run` throws Busy at once (SA-08). argon2id takes about 100 ms and 64 MiB each.
  */
@@ -193,11 +201,28 @@ export class Auth {
     }
   }
 
-  async setPassword(password: string): Promise<void> {
+  /**
+   * The password generation (LI-SEC-01): the stored hash, which has its own salt, so every set,
+   * change and reset makes a new one. A sign-in, setup or change that was checked against one
+   * generation commits only while it is still the current one; the check and the write run with
+   * no await between them, and `lockin reset-password` removes auth.json before the sessions.
+   */
+  credential(): string | null {
+    return this.readAuthFile()?.passwordHash ?? null;
+  }
+
+  /**
+   * First setup. With `setupCode`, refuses (CredentialChanged) if a password was set or the
+   * setup code changed while the new password was being hashed, so only one setup wins.
+   * Returns the new generation.
+   */
+  async setPassword(password: string, setupCode?: string): Promise<string> {
     const passwordHash = await this.hashGate.run(() => this.hasher.hash(password));   // Busy when full (SA-08)
+    if (setupCode !== undefined && (!this.setupNeeded() || this.setupCode() !== setupCode)) throw new CredentialChanged();
+    this.deleteAllSessions();   // first: if the file write fails, nobody is left signed in on the old one
     writeJsonAtomic(this.authPath, { passwordHash, setAt: this.clock.now() } satisfies AuthFile, 0o600);
     removeFile(this.codePath);
-    this.deleteAllSessions();
+    return passwordHash;
   }
 
   /**
@@ -205,14 +230,21 @@ export class Auth {
    * every other session. The session that changed it stays signed in, so a display it opened
    * (D5) stays paired mid-night. Returns how many other sessions were signed out.
    */
-  async changePassword(password: string, keepSession: string): Promise<number> {
+  async changePassword(password: string, keepSession: string, checkedAgainst?: string): Promise<number> {
     const passwordHash = await this.hashGate.run(() => this.hasher.hash(password));   // Busy when full (SA-08)
-    writeJsonAtomic(this.authPath, { passwordHash, setAt: this.clock.now() } satisfies AuthFile, 0o600);
+    // LI-SEC-01: the current password was checked against `checkedAgainst`; if it changed since,
+    // or this session was signed out meanwhile, nothing is written.
+    if (checkedAgainst !== undefined && this.credential() !== checkedAgainst) throw new CredentialChanged();
+    if (!this.sessionAlive(keepSession)) throw new CredentialChanged();
     const others = this.db.query<{ token_hash: string }, [string]>("SELECT token_hash FROM host_sessions WHERE token_hash != ?")
       .all(keepSession).map((r) => r.token_hash);
-    if (others.length > 0) {
-      this.db.query("DELETE FROM host_sessions WHERE token_hash != ?").run(keepSession);
-      this.onSessionsDeleted?.(others);
+    // Other sessions go first: if the file write fails, the old password stays and only this
+    // session is left signed in (it may try again).
+    if (others.length > 0) this.db.query("DELETE FROM host_sessions WHERE token_hash != ?").run(keepSession);
+    try {
+      writeJsonAtomic(this.authPath, { passwordHash, setAt: this.clock.now() } satisfies AuthFile, 0o600);
+    } finally {
+      if (others.length > 0) this.onSessionsDeleted?.(others);
     }
     return others.length;
   }
@@ -224,14 +256,25 @@ export class Auth {
   }
 
   async verifyPassword(password: string): Promise<boolean> {
+    return (await this.checkPassword(password)) !== null;
+  }
+
+  /** Checks a password; the generation it was right for (LI-SEC-01), or null when wrong. */
+  async checkPassword(password: string): Promise<string | null> {
     const file = this.readAuthFile();
-    if (!file) return false;
+    if (!file) return null;
     try {
-      return await this.hashGate.run(() => this.hasher.verify(password, file.passwordHash));
+      return (await this.hashGate.run(() => this.hasher.verify(password, file.passwordHash))) ? file.passwordHash : null;
     } catch (e) {
       if (e instanceof Busy) throw e;   // the caller answers 429 (SA-08)
-      return false;
+      return null;
     }
+  }
+
+  /** A new session, only if the password is still the generation it was checked against (LI-SEC-01). */
+  createSessionFor(generation: string): string {
+    if (this.credential() !== generation) throw new CredentialChanged();
+    return this.createSession();
   }
 
   /** `lockin reset-password`: removes the password, signs out every session, makes a new setup code. */
