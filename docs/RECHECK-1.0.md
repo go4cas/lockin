@@ -299,7 +299,7 @@ Do this on a test night with a quiz that has a clip (Full tour, round 3, "Shapes
    curl -sI "$CLIP" | grep -iE '^(content-security|cache-control|accept-ranges)'
    ```
 
-   **Expect:** `200 video/…`, then `206`; without the key, with a Range and without, and with a wrong key: `404`, `404`, `404` (LI-SEC-02). The headers show a sandboxed `content-security-policy`, `cache-control: private, no-cache` and `accept-ranges: bytes`.
+   **Expect:** `200 video/…`, then `206`; without the key, with a Range and without, and with a wrong key: `404`, `404`, `404` (LI-SEC-02). The headers show a sandboxed `content-security-policy`, `cache-control: private, max-age=3600` (private: Cloudflare never keeps a copy) and `accept-ranges: bytes`.
 
 2. On a phone in the night: the question shows a line instead of the video. (Optional: join from a private laptop window and, in DevTools, Network, WS, the `state` frames for that question show `"url":null`.)
 3. Restart Lock-In on the server (`sudo systemctl restart lockin`). Run the first `curl` again.
