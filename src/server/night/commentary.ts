@@ -70,7 +70,9 @@ export function leaderboardMoments(i: CommentaryInput): Moment[] {
   }
 
   const third = rows[2];
-  if (third && top.total > 0 && top.total - third.total <= THREE_WAY_POINTS) {
+  const fourth = rows[3];
+  // UI-79: exactly three in it; with a fourth team as close, "three-way" would be wrong.
+  if (third && top.total > 0 && top.total - third.total <= THREE_WAY_POINTS && !(fourth && top.total - fourth.total <= THREE_WAY_POINTS)) {
     out.push({ key: "three_way", teamIds: ids(rows.slice(0, 3)), n: 3 });
   }
 

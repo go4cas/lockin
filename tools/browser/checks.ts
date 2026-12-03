@@ -33,6 +33,8 @@
 // 8b. tests/e2e/demos-browser.ts: Quizzes, "Add demo quizzes": the dialog, both demos Ready, the
 //    Full tour dated today with its picture and clips in the builder, Open a night picks it.
 // 8c. tests/e2e/sample-themes-browser.ts: Venue settings, Themes, "Add sample themes": both pubs
+// 8e. tests/e2e/leaderboard-browser.ts: the display's standings rows have a gap between them and
+//     still fit with 2, 8, 14 and 20 teams at 1920x1080 and 1280x720 (UI-78).
 // 8d. tests/e2e/venue-logo-browser.ts: the venue logo is big on the lobby and holding page
 //     (square and wide logos, 1920 and 1280 wide) without pushing anything off the screen,
 //     and modest on question screens (UI-69).
@@ -76,6 +78,7 @@ results.push(["AI help", await step("AI help", ["bun", "tests/e2e/ai-browser.ts"
 results.push(["demo quizzes", await step("demo quizzes", ["bun", "tests/e2e/demos-browser.ts", join(OUT, "demos")])]);
 results.push(["sample themes", await step("sample themes", ["bun", "tests/e2e/sample-themes-browser.ts", join(OUT, "sample-themes")])]);
 results.push(["venue logo", await step("venue logo", ["bun", "tests/e2e/venue-logo-browser.ts", join(OUT, "venue-logo")])]);
+results.push(["leaderboard", await step("leaderboard", ["bun", "tests/e2e/leaderboard-browser.ts", join(OUT, "leaderboard")])]);
 results.push(["posters", await step("posters", ["bun", "tests/e2e/posters-browser.ts", join(OUT, "posters")])]);
 
 const port = 18500 + Math.floor(Math.random() * 1000);

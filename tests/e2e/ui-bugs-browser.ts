@@ -270,7 +270,16 @@ async function main() {
       return [...(li?.querySelectorAll<HTMLButtonElement>("button.btn") ?? [])].filter((b) => !b.hidden).length;
     });
     check(nopeButtons === 2, `UI-71 a pending answer still has Accept and Reject: ${nopeButtons} buttons`);
-    await host.locator(".mark-q .group .change-mark:visible").first().click();
+    // UI-80: rejecting the pending answer settles it the same way: Wrong badge and Change, no buttons
+    await host.locator(".mark-q .group:visible", { hasText: "Nope" }).locator("button.btn", { hasText: "Reject" }).click();
+    await host.waitForTimeout(500);
+    const nope80 = await host.evaluate(() => {
+      const li = [...document.querySelectorAll<HTMLElement>(".mark-q .group")].find((x) => x.offsetParent !== null && x.querySelector(".a")?.textContent?.trim() === "Nope");
+      const vis = (el: Element | null | undefined) => !!el && (el as HTMLElement).offsetParent !== null;
+      return { buttons: [...(li?.querySelectorAll<HTMLButtonElement>("button.btn") ?? [])].filter(vis).length, change: vis(li?.querySelector(".change-mark")), wrong: [...(li?.querySelectorAll(".pill") ?? [])].some((p) => vis(p) && p.textContent?.trim() === "Wrong") };
+    });
+    check(nope80.buttons === 0 && nope80.change && nope80.wrong, `UI-80 a rejected answer shows Wrong and Change, no buttons: ${JSON.stringify(nope80)}`);
+    await host.locator(".mark-q .group:visible", { hasText: "Paris" }).locator(".change-mark").click();
     await host.waitForTimeout(200);
     const opened71 = await parisRow();
     check(opened71.accept && opened71.reject && !opened71.change, `UI-71 Change brings Accept and Reject back for that answer: ${JSON.stringify(opened71)}`);

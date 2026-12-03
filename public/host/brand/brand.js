@@ -858,7 +858,7 @@ function quizDefaultsTab() {
       <h2>Marking, every night</h2>
       <div class="field"><span class="l">Answers already right</span>
         <div class="ctl">${seg("Answers already right", [["true", "Show Accept and Reject"], ["false", "Just mark them right"]], () => String(venue.checkAutoMarked), (v) => { venue.checkAutoMarked = v === "true"; })}
-        <p class="hint">Exact matches and picked choices are marked right either way, and the reveal never waits for them. "Just mark them right" shows them with a Right badge and a Change link, so only the answers that need you have buttons. It applies to every quiz.</p></div></div>
+        <p class="hint">Exact matches and picked choices are marked right either way, and the reveal never waits for them. "Just mark them right" shows marked answers with their Right or Wrong badge and a Change link, so only the answers that need you have buttons. It applies to every quiz.</p></div></div>
     </section>
     ${message()}
     ${venueActions()}

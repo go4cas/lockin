@@ -49,7 +49,7 @@ export function markQuestion(get) {
     <p class="q-text">${() => get()?.question.text || ""}</p>
     <p class="s">Accepted: <b class="accepted secret">${() => { const x = get(); return x ? acceptedList(x.question).join(", ") : ""; }}</b></p>
     <p class="muted s">${() => (get()?.question.answer.type === "text"
-      ? `Exact matches are already marked right${checkAutoMarked() ? "" : ": you only need to mark the rest"}. Each answer below is marked once for every team that gave it. Accepting adds it to this question's accepted answers in the quiz, so it is right next time too.`
+      ? `Exact matches are already marked right${checkAutoMarked() ? "" : ": only answers still to mark have buttons, and Change reopens a marked one"}. Each answer below is marked once for every team that gave it. Accepting adds it to this question's accepted answers in the quiz, so it is right next time too.`
       : `Marked automatically. ${checkAutoMarked() ? "Change a group" : "Press Change on a group"} if the quiz's answer was wrong.`)}</p>
     <p class="ref-note s" role="status" hidden="${() => !refNote(get())}">${() => refNote(get())}</p>
     <ul class="groups">${pool(() => { const x = get(); return x ? sortGroups(x.groups) : []; }, (g) => groupRow(() => get()?.question.id || "", g))}</ul>
@@ -77,8 +77,11 @@ function groupRow(questionId, g) {
     ui.markOpen = "";
   };
   const rowKey = () => `${questionId()}\n${g()?.key ?? ""}`;
-  /** UI-71: with the venue setting off, a group already marked right shows "Right" and Change, not the buttons. */
-  const settled = () => !checkAutoMarked() && g()?.mark === "correct" && ui.markOpen !== rowKey();
+  /**
+   * UI-71, UI-80: with the venue setting off, a group already marked (right or wrong) shows its
+   * badge and Change, not the buttons; only answers still to mark have Accept and Reject.
+   */
+  const settled = () => { const m = g()?.mark; return !checkAutoMarked() && (m === "correct" || m === "wrong") && ui.markOpen !== rowKey(); };
   const near = () => {
     const x = g();
     // Only a real near miss gets the hint; a distant "nearest" would mislead.
