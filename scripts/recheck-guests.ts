@@ -1,6 +1,6 @@
 // Pre-1.0 re-check helper (docs/RECHECK-1.0.md, "Shared Wi-Fi under guest pressure").
 //
-//   bun scripts/recheck-guests.ts <public URL> [--guests 65] [--pending 0] [--hold 120] [--rate 6]
+//   bun scripts/recheck-guests.ts <public URL> [--guests 65] [--pending 0] [--hold 120] [--rate 2]
 //
 // Opens sockets to <public URL>/ws from this computer, as strangers on the same Wi-Fi would
 // (security audit LI-SEC-03). Run it from a laptop on the SAME Wi-Fi as the test phones, so
@@ -14,8 +14,8 @@
 // --pending N  sockets that open and never say hello. Lock-In keeps 30 such places per
 //              address and closes each after 5 seconds: about 30 should open, the rest be
 //              refused (HTTP 429). Opened in one burst, before the guests.
-// --rate R     new sockets a second (default 6, so a Cloudflare rule of 100 requests per
-//              10 seconds is not tripped). The pending burst ignores it.
+// --rate R     new sockets a second (default 2: faster runs from a home connection were
+//              partly refused by Cloudflare on the live re-check). The pending burst ignores it.
 //
 // Ctrl+C closes every socket at once. Nothing is joined or changed on the server.
 
@@ -31,7 +31,7 @@ const flag = (name: string, fallback: number): number => {
 };
 const base = args.find((a) => /^https?:\/\//.test(a));
 if (!base) {
-  console.error("usage: bun scripts/recheck-guests.ts <public URL> [--guests 65] [--pending 0] [--hold 120] [--rate 6]");
+  console.error("usage: bun scripts/recheck-guests.ts <public URL> [--guests 65] [--pending 0] [--hold 120] [--rate 2]");
   process.exit(2);
 }
 const origin = new URL(base).origin;
@@ -39,7 +39,7 @@ const wsUrl = origin.replace(/^http/, "ws") + "/ws";
 const guests = flag("guests", 65);
 const pending = flag("pending", 0);
 const hold = flag("hold", 120);
-const rate = Math.max(1, flag("rate", 6));
+const rate = Math.max(1, flag("rate", 2));
 
 const held: WebSocket[] = [];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

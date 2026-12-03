@@ -317,10 +317,16 @@ Set up on the home Wi-Fi: the laptop, two phones and (if you can) the TV. Open a
 1. On the laptop, in the repo folder:
 
    ```sh
-   bun scripts/recheck-guests.ts https://quiz.example.com --pending 35 --guests 65 --hold 150
+   bun scripts/recheck-guests.ts https://quiz.example.com --pending 35 --guests 0
    ```
 
-   **Expect:** pending sockets: about `opened: 30   refused: 5`; guests: `welcomed: 60   busy (1013): 5` (fewer welcomed if other guests are on the Wi-Fi). Then it holds the 60 guest places.
+   **Expect:** about `opened: 30   refused: 5`. Wait a minute (so the Cloudflare rule's window is clear), then:
+
+   ```sh
+   bun scripts/recheck-guests.ts https://quiz.example.com --guests 65 --hold 150
+   ```
+
+   **Expect:** `welcomed: 60   busy (1013): 5` (fewer welcomed if other guests are on the Wi-Fi; one may show as `no answer`). Then it holds the 60 guest places. If many show as `other`, the line under it gives the reason: refusals before Lock-In (Cloudflare) mean the run was too fast for the Cloudflare rule; wait a minute and run it again with `--rate 1`.
 
 2. While it holds (the script counts down):
    - **Phone 1** (a team): lock the screen for 30 seconds and open it again, or reload the page. **Expect:** back in as the same team, answers kept.
