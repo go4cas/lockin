@@ -276,6 +276,22 @@ async function main() {
     check(opened71.accept && opened71.reject && !opened71.change, `UI-71 Change brings Accept and Reject back for that answer: ${JSON.stringify(opened71)}`);
     await putVenue({ checkAutoMarked: true });
 
+    // UI-77: on a short window the sticky "On the display now" footer covers rows while they scroll
+    // by, but at the bottom of the page every answer row sits clear of it, and the footer has a top edge.
+    await host.setViewportSize({ width: 1280, height: 560 });
+    await host.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await host.waitForTimeout(300);
+    const clear77 = await host.evaluate(() => {
+      const foot = document.querySelector<HTMLElement>(".run-foot")!.getBoundingClientRect();
+      const rows = [...document.querySelectorAll<HTMLElement>(".mark-q .group")].filter((x) => x.offsetParent !== null);
+      const last = rows[rows.length - 1]!.getBoundingClientRect();
+      const edge = getComputedStyle(document.querySelector<HTMLElement>(".run-foot")!).boxShadow !== "none" || getComputedStyle(document.querySelector<HTMLElement>(".run-foot")!).borderTopStyle !== "none";
+      return { lastBottom: Math.round(last.bottom), footTop: Math.round(foot.top), edge };
+    });
+    await host.screenshot({ path: join(OUT, "ui-77-marking-short-window.png") });
+    await host.setViewportSize({ width: 1280, height: 900 });
+    check(clear77.lastBottom <= clear77.footTop && clear77.edge, `UI-77 scrolled to the bottom, the last answer row (bottom ${clear77.lastBottom}) is above the footer (top ${clear77.footTop}); footer has a top edge: ${clear77.edge}`);
+
     for (const m of night.hostView().marking!.questions) for (const g of m.groups.filter((x) => x.mark === "pending")) {
       await ok(night.host, "mark.group", { questionId: m.question.id, key: g.key, mark: "wrong" });
     }

@@ -44,7 +44,8 @@ body.night-open .topbar { display: flex; }
 .host-main > .stage { padding: 0; }
 /* History lines its head up with the page column's right edge, like every other page (UI-49). */
 .host-main > .stage.wide { max-width: none; }
-.run-foot { display: flex; gap: 24px; align-items: flex-end; padding: 0 0 28px; position: sticky; bottom: 0; background: var(--ink); }
+.run-foot { display: flex; gap: 24px; align-items: flex-end; padding: 16px 0 28px; position: sticky; bottom: 0; background: var(--ink); border-top: 1px solid var(--line); }
+/* UI-77: the line above shows where the sticky footer starts, so a row scrolling under it reads as "more below", not cut off. */
 .run-foot .display-now { flex: none; }
 .run-foot .label { margin-bottom: 8px; }
 .displayprev { width: 288px; min-height: 120px; border-radius: var(--radius-m); background: var(--ink); box-shadow: inset 0 0 0 1px var(--line); padding: 14px; display: flex; align-items: center; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--fog); }
