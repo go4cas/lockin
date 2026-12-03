@@ -46,6 +46,11 @@ describe("leaderboard moments (T-23)", () => {
     expect(keys(input({ after: rows([["a", 7], ["b", 6], ["c", 5], ["d", 1]]) })).slice(0, 2)).toEqual(["three_way", "close_race"]);
   });
 
+  test("UI-79: four or more teams within 2 points is no three-way fight; the close race line stands", () => {
+    expect(keys(input({ after: rows([["a", 1], ["b", 1], ["c", 1], ["d", 1], ["e", 0]]) }))).not.toContain("three_way");
+    expect(keys(input({ after: rows([["a", 7], ["b", 6], ["c", 5], ["d", 5]]) }))[0]).toBe("close_race");
+  });
+
   test("next round is the last: the leader has it to lose", () => {
     const m = leaderboardMoment(input({ before: rows([["a", 3], ["b", 1]]), after: rows([["a", 6], ["b", 2]]), round: 4, roundCount: 6 }));
     expect(m).toEqual({ key: "final_round", teamIds: ["a"], n: 4 });

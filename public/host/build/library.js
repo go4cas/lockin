@@ -130,7 +130,8 @@ export function mountLibrary(root) {
   /** @param {QuizSummary} q */
   const roundsLabel = (q) => {
     if (q.rounds === 0) return "No rounds";
-    return q.questions % q.rounds === 0 ? `${q.rounds} × ${q.questions / q.rounds}` : `${q.rounds} rounds, ${q.questions} questions`;
+    // The question count follows in the row, so an uneven quiz names only its rounds here (UI-73).
+    return q.questions % q.rounds === 0 ? `${q.rounds} × ${q.questions / q.rounds}` : `${q.rounds} ${q.rounds === 1 ? "round" : "rounds"}`;
   };
 
   /** The Date and Last run columns in one line, for narrow screens. @param {QuizSummary} q */
@@ -141,8 +142,24 @@ export function mountLibrary(root) {
     return `Last run ${when === "Today" || when === "Yesterday" ? when.toLowerCase() : when}`;
   };
 
-  /** @param {QuizSummary} q */
-  const row = (q) => html`
+  /** UI-72: the quiz tonight's night is running, if any (one night at a time). */
+  const runningQuiz = () => (page.quizzes || []).find((x) => x.inUse) || null;
+
+  /**
+   * @param {QuizSummary} q
+   * @param {QuizSummary | null} live the quiz a night is running now, if any
+   */
+  const openCell = (q, live) => (q.inUse
+    ? html`<a class="go" href="/host/run">Go to tonight's night →</a>`
+    : live
+      ? html`<span class="go off" title="${`Only one night runs at a time. End or close “${live.title}” first.`}">Open night</span>`
+      : html`<a class="go" href="${`/host/run?quiz=${encodeURIComponent(q.id)}`}">Open night →</a>`);
+
+  /**
+   * @param {QuizSummary} q
+   * @param {QuizSummary | null} live
+   */
+  const row = (q, live) => html`
     <tr class="${q.ready ? "ready" : "not-ready"}" hidden="${() => !shown(q)}">
       <td class="lib-title">
         <span class="${q.ready ? "sdot ok" : "sdot warn"}" aria-hidden="true"></span>
@@ -157,8 +174,8 @@ export function mountLibrary(root) {
         : q.lastRun !== null ? html`<span>${lastRunLabel(q.lastRun)}${q.runs > 1 ? html` <span class="lib-runs">· ${String(q.runs)} nights</span>` : ""}</span>`
         : html`<span class="lib-when none">Never</span>`}</td>
       <td class="lib-edited">${whenEdited(q.updatedAt)}</td>
-      <td class="lib-status">${q.ready
-        ? html`<a class="go" href="${`/host/run?quiz=${encodeURIComponent(q.id)}`}">Open night →</a>`
+      <td class="lib-status">${q.ready || q.inUse
+        ? openCell(q, live)
         : html`<details class="problems">
             <summary>${readinessLabel(q.ready, q.problems)} ▾</summary>
             <div class="menu popover" role="dialog" aria-label="What needs fixing">
@@ -182,7 +199,7 @@ export function mountLibrary(root) {
           </span>
         </span>
       </td>
-    </tr>`.key(`${q.id}@${q.updatedAt}`);
+    </tr>`.key(`${q.id}@${q.updatedAt}@${live ? live.id : ""}`);
 
   /** The demo quizzes to tick (Cas, 2026-11-30). @param {string} id @param {boolean} on */
   const pickDemo = (id, on) => {
@@ -237,7 +254,11 @@ export function mountLibrary(root) {
     <p class="form-error" role="alert" hidden="${() => !page.error}">${() => page.error}</p>
     ${() => (page.quizzes === null ? loading("Loading quizzes")
       : page.quizzes.length === 0 ? html`<div class="empty"><p>No quizzes yet.</p><p class="muted">Make one with “New quiz”, try Lock-In with “Add demo quizzes”, or copy a quiz folder into the data folder's <code>quizzes/</code> folder.</p></div>`
-      : html`<div class="lib-tools">
+      : html`${() => { const live = runningQuiz(); return live
+          ? html`<div class="banner running-night" role="status"><span><span class="pill active"><i></i>Running now</span> <b>${live.title}</b>. Only one night runs at a time, so the other quizzes can open a night once it ends.</span>
+              <a class="go" href="/host/run">Go to tonight's night →</a></div>`
+          : ""; }}
+        <div class="lib-tools">
           <input id="lib-search" class="input" type="search" placeholder="Search by title" aria-label="Search quizzes by title" autocomplete="off" spellcheck="false"
             value="${() => ui.search}" @input="${(/** @type {Event} */ e) => { ui.search = /** @type {HTMLInputElement} */ (e.target).value; }}">
           <div class="lib-filters">
@@ -253,7 +274,7 @@ export function mountLibrary(root) {
         </div>
         <table class="lib">
           <thead><tr><th>Quiz</th><th class="lib-date">Date</th><th class="lib-last">Last run</th><th class="lib-edited">Edited</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
-          <tbody>${() => ordered(page.quizzes || []).map(row)}</tbody>
+          <tbody>${() => { const live = runningQuiz(); return ordered(page.quizzes || []).map((q) => row(q, live)); }}</tbody>
         </table>
         <p class="muted lib-none" hidden="${() => shownCount() > 0}">No quizzes match.
           <button type="button" class="link" @click="${() => { ui.search = ""; ui.filter = "all"; ui.when = "any"; }}">Show all</button></p>`)}

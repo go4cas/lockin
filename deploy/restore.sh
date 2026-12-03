@@ -137,7 +137,12 @@ echo "restore: restored $archive into $data"
 echo "restore: every console sign-in from the backup was removed: sign in again"
 if [ "$incident" = 1 ]; then
   echo "restore: --incident: the host password was removed, every display unpaired and every team's phone key dropped"
-  echo "restore: set a new password in the console with the setup code: sudo -u $user /opt/lockin/lockin setup-code --data $data"
+  # UI-75: with --no-service the data is the caller's own folder: no sudo -u, no /opt path.
+  if [ "$service" = 1 ]; then
+    echo "restore: set a new password in the console with the setup code: sudo -u $user /opt/lockin/lockin setup-code --data $data"
+  else
+    echo "restore: set a new password in the console with the setup code: lockin setup-code --data $data (run it as the user that runs Lock-In)"
+  fi
   echo "restore: pair each display again; tonight's teams rejoin with a move code from the console, returning teams join by name"
 fi
 [ -d "$aside" ] && echo "restore: what was there before is in $aside (delete it once you are happy)"

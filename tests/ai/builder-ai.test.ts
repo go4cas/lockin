@@ -1,7 +1,7 @@
 // Bouncer (H-33) and Brewmaster (H-32), the quiz builder's AI help. A fake provider stands in
 // for Anthropic: no real API calls.
 import { describe, expect, test } from "bun:test";
-import { BOUNCER_MAX, bouncerPrompt, parseBouncerRequest, searchesFor, smallEdit, toFindings } from "../../src/server/ai/bouncer.ts";
+import { BOUNCER_MAX, bouncerPrompt, parseBouncerRequest, saysNothingWrong, searchesFor, smallEdit, toFindings } from "../../src/server/ai/bouncer.ts";
 import { brewPrompt, parseBrewRequest, toQuestion } from "../../src/server/ai/brewmaster.ts";
 import { AiJobs } from "../../src/server/ai/jobs.ts";
 import { AiError } from "../../src/server/ai/provider.ts";
@@ -103,6 +103,25 @@ describe("Bouncer: findings", () => {
     expect(f[0]!.fix).toBeNull();
     const t = toFindings({ findings: [raw({ kind: "wrong_answer", message: "Lincoln?", correctAnswer: "Abraham Lincoln", addAccepted: ["Lincoln"] })] }, QS);
     expect(t[0]!.fix).toEqual({ type: "answer", answer: { type: "text", accepted: ["Abraham Lincoln", "Lincoln"] } });
+  });
+
+  test("UI-74: a wrong fact in the question text gets a text fix; a 'finding' that says nothing is wrong is dropped", () => {
+    const astley = text("q-eeeeeeee", "Which Australian singer had a 1987 hit with Never Gonna Give You Up?", ["Rick Astley"]);
+    const f = toFindings({ findings: [
+      raw({ questionId: "q-eeeeeeee", kind: "wrong_answer", message: "Rick Astley is English, as the note says, not Australian.", fixText: "Which English singer had a 1987 hit with Never Gonna Give You Up?" }),
+      raw({ kind: "spelling", message: "The wording is clear. No change is needed." }),
+      raw({ questionId: "q-cccccccc", kind: "ambiguous", message: "The answer is correct as given." }),
+    ] }, [...QS, astley]);
+    expect(f.map((x) => x.questionId)).toEqual(["q-eeeeeeee"]);
+    expect(f[0]!.fix).toEqual({ type: "text", text: "Which English singer had a 1987 hit with Never Gonna Give You Up?" });
+    for (const m of ["No change is needed.", "No changes are required here.", "The answer looks correct as written.", "No issues found."]) expect(saysNothingWrong(m)).toBe(true);
+    for (const m of ["The answer is wrong: it was 1969.", "Spelling: 'captial' should be 'capital'.", "No one knows this, so it may need a hint."]) expect(saysNothingWrong(m)).toBe(false);
+  });
+
+  test("UI-74: the prompts ask for the note to agree with the question", () => {
+    expect(bouncerPrompt({ quizTitle: "", roundTitle: "", questions: QS }, "2026-12-03").system).toMatch(/hostNote.*disagrees/);
+    expect(bouncerPrompt({ quizTitle: "", roundTitle: "", questions: QS }, "2026-12-03").system).toMatch(/never send a finding whose message says it is correct/);
+    expect(brewPrompt({ quizTitle: "", roundTitle: "Pop", count: 1, types: ["text"], difficulty: "easy", familyFriendly: true, avoid: [] }).system).toMatch(/check it against its own answer and note/);
   });
 });
 

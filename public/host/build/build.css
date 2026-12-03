@@ -196,3 +196,7 @@ body.builder-open .host-main { padding: 0; max-width: none; }
 .demo-pick { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .demo-pick input { margin-top: 2px; flex: none; }
 .demo-pick > span { display: grid; gap: 4px; }
+/* UI-72: while a night runs, the other quizzes can't open one. */
+.go.off { color: var(--status-disabled); cursor: not-allowed; font-weight: 500; }
+.go.off:hover { text-decoration: none; }
+.banner.running-night .pill { margin-right: 6px; }

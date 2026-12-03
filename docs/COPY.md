@@ -26,8 +26,8 @@
 | `joker_played` | Round intro footer | | Each time a team plays its joker |
 | `reveal` | Marking screen footer; first reveal screen | Waiting screen | Once per round |
 | `lead_change` | Leaderboard footer | | Leader changed since the last leaderboard (not after round 1) |
-| `close_race` | Leaderboard footer | | Top two within 1 point |
-| `three_way` | Leaderboard footer | | Top three within 2 points; `{team}` names all three (T-23) |
+| `close_race` | Leaderboard footer | | Top two within 1 point, or level; so every line must also fit a tie (UI-79: "One point in it." became "Not much in it.") |
+| `three_way` | Leaderboard footer | | Top three within 2 points, and no fourth team that close (UI-79); `{team}` names all three (T-23) |
 | `runaway_leader` | Leaderboard footer | | One leader, 5 or more points clear and at least a quarter of their own total; `{n}` is the gap (T-23) |
 | `final_round` | Leaderboard footer | | The next round is the last; one leader with points; `{team}` is the leader (T-23) |
 | `round_best` | Leaderboard footer | | 3 or more teams; one team alone scored most this round and it isn't the leader; `{n}` is its round score (T-23) |

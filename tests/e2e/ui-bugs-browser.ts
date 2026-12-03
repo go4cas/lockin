@@ -95,6 +95,15 @@ const threeRounds: QuizFile = {
   suddenDeath: [],
 };
 
+// Two rounds of 2 and 1 questions, for the Quizzes row's count (UI-73).
+const uneven: QuizFile = {
+  format: QUIZ_FORMAT, id: "uneven", title: "Uneven Rounds", updatedAt: "2026-11-24T10:00:00.000Z",
+  settings: { ...DEFAULT_QUIZ_SETTINGS },
+  rounds: [["Maps", 2], ["Pubs", 1]].map(([title, n], i) => ({ id: `r-ui95000${i}`, title: title as string, questions: Array.from({ length: n as number }, (_, k) => (
+    { id: `q-ui95${i}${k}00`, text: `${title} question ${k + 1}`, answer: { type: "text" as const, accepted: ["x"] } })) })),
+  suddenDeath: [],
+};
+
 const problems: string[] = [];
 const results: string[] = [];
 const check = (ok: boolean, what: string) => { results.push(`${ok ? "PASS" : "FAIL"} ${what}`); if (!ok) problems.push(what); };
@@ -104,6 +113,7 @@ async function main() {
   writeQuiz(dataDir, notReady);
   writeQuiz(dataDir, ready);
   writeQuiz(dataDir, threeRounds);
+  writeQuiz(dataDir, uneven);
   const night = new Night(dataDir, { port: PORT, publicUrl: PUBLIC });
   await night.start();
   const browser = await chromium.launch();
@@ -169,6 +179,25 @@ async function main() {
     });
     check(nextNoTeams.label === "Start the quiz" && nextNoTeams.disabled && /first team joins/.test(nextNoTeams.hint),
       `UI-70 lobby with no teams: button "${nextNoTeams.label}" (disabled ${nextNoTeams.disabled}), hint "${nextNoTeams.hint}"`);
+
+    // UI-72: while a night runs, its quiz says "Go to tonight's night", the other ready quizzes show a
+    // greyed Open night, and a banner names the running night. UI-73: an uneven quiz's row says its
+    // question count once.
+    const lib72 = await hostCtx.newPage();
+    watch("library during a night", lib72);
+    await lib72.goto(`${PUBLIC}/host/build`);
+    await lib72.waitForSelector("#lib-search", { timeout: 5000 });
+    const rows72 = await lib72.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>(".lib tbody tr")].map((r) => [
+      r.querySelector(".lib-name a")?.textContent?.trim() ?? "",
+      { status: r.querySelector(".lib-status")?.textContent?.trim() ?? "", link: r.querySelector<HTMLAnchorElement>(".lib-status a.go")?.getAttribute("href") ?? "", off: !!r.querySelector(".lib-status .go.off"), meta: r.querySelector(".lib-meta")?.textContent?.trim() ?? "" },
+    ])));
+    const banner72 = await lib72.evaluate(() => ({ text: document.querySelector(".banner.running-night")?.textContent?.replace(/\s+/g, " ").trim() ?? "", link: document.querySelector<HTMLAnchorElement>(".banner.running-night a")?.getAttribute("href") ?? "" }));
+    await lib72.screenshot({ path: join(OUT, "ui-72-quizzes-while-a-night-runs.png"), fullPage: true });
+    check(rows72["Ready Quiz"]?.status === "Go to tonight's night →" && rows72["Ready Quiz"]?.link === "/host/run", `UI-72 the running quiz: "${rows72["Ready Quiz"]?.status}" -> ${rows72["Ready Quiz"]?.link}`);
+    check(!!rows72["Three Rounds"]?.off && rows72["Three Rounds"]?.status === "Open night" && rows72["Three Rounds"]?.link === "", `UI-72 another ready quiz: greyed "${rows72["Three Rounds"]?.status}", no link`);
+    check(/Running now.*Ready Quiz/.test(banner72.text) && banner72.link === "/host/run", `UI-72 banner: "${banner72.text}" -> ${banner72.link}`);
+    check(rows72["Uneven Rounds"]?.meta === "2 rounds · 3 questions", `UI-73 uneven quiz row: "${rows72["Uneven Rounds"]?.meta}"`);
+    await lib72.close();
 
     // UI-28: the version shows after the credit on the phone and the display
     const version = (await (await fetch(`${PUBLIC}/api/ping`)).json() as { version: string }).version;
@@ -241,11 +270,36 @@ async function main() {
       return [...(li?.querySelectorAll<HTMLButtonElement>("button.btn") ?? [])].filter((b) => !b.hidden).length;
     });
     check(nopeButtons === 2, `UI-71 a pending answer still has Accept and Reject: ${nopeButtons} buttons`);
-    await host.locator(".mark-q .group .change-mark:visible").first().click();
+    // UI-80: rejecting the pending answer settles it the same way: Wrong badge and Change, no buttons
+    await host.locator(".mark-q .group:visible", { hasText: "Nope" }).locator("button.btn", { hasText: "Reject" }).click();
+    await host.waitForTimeout(500);
+    const nope80 = await host.evaluate(() => {
+      const li = [...document.querySelectorAll<HTMLElement>(".mark-q .group")].find((x) => x.offsetParent !== null && x.querySelector(".a")?.textContent?.trim() === "Nope");
+      const vis = (el: Element | null | undefined) => !!el && (el as HTMLElement).offsetParent !== null;
+      return { buttons: [...(li?.querySelectorAll<HTMLButtonElement>("button.btn") ?? [])].filter(vis).length, change: vis(li?.querySelector(".change-mark")), wrong: [...(li?.querySelectorAll(".pill") ?? [])].some((p) => vis(p) && p.textContent?.trim() === "Wrong") };
+    });
+    check(nope80.buttons === 0 && nope80.change && nope80.wrong, `UI-80 a rejected answer shows Wrong and Change, no buttons: ${JSON.stringify(nope80)}`);
+    await host.locator(".mark-q .group:visible", { hasText: "Paris" }).locator(".change-mark").click();
     await host.waitForTimeout(200);
     const opened71 = await parisRow();
     check(opened71.accept && opened71.reject && !opened71.change, `UI-71 Change brings Accept and Reject back for that answer: ${JSON.stringify(opened71)}`);
     await putVenue({ checkAutoMarked: true });
+
+    // UI-77: on a short window the sticky "On the display now" footer covers rows while they scroll
+    // by, but at the bottom of the page every answer row sits clear of it, and the footer has a top edge.
+    await host.setViewportSize({ width: 1280, height: 560 });
+    await host.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await host.waitForTimeout(300);
+    const clear77 = await host.evaluate(() => {
+      const foot = document.querySelector<HTMLElement>(".run-foot")!.getBoundingClientRect();
+      const rows = [...document.querySelectorAll<HTMLElement>(".mark-q .group")].filter((x) => x.offsetParent !== null);
+      const last = rows[rows.length - 1]!.getBoundingClientRect();
+      const edge = getComputedStyle(document.querySelector<HTMLElement>(".run-foot")!).boxShadow !== "none" || getComputedStyle(document.querySelector<HTMLElement>(".run-foot")!).borderTopStyle !== "none";
+      return { lastBottom: Math.round(last.bottom), footTop: Math.round(foot.top), edge };
+    });
+    await host.screenshot({ path: join(OUT, "ui-77-marking-short-window.png") });
+    await host.setViewportSize({ width: 1280, height: 900 });
+    check(clear77.lastBottom <= clear77.footTop && clear77.edge, `UI-77 scrolled to the bottom, the last answer row (bottom ${clear77.lastBottom}) is above the footer (top ${clear77.footTop}); footer has a top edge: ${clear77.edge}`);
 
     for (const m of night.hostView().marking!.questions) for (const g of m.groups.filter((x) => x.mark === "pending")) {
       await ok(night.host, "mark.group", { questionId: m.question.id, key: g.key, mark: "wrong" });
@@ -613,7 +667,7 @@ async function main() {
     const none = await lib.evaluate(() => !(document.querySelector(".lib-none") as HTMLElement).hidden);
     await lib.fill("#lib-search", "");
     await lib.screenshot({ path: join(OUT, "ui-34-quizzes-search.png") });
-    check(all.split(", ").sort().join(", ") === "Ready Quiz, Test Quiz, Three Rounds", `UI-34 all quizzes: ${all}`);
+    check(all.split(", ").sort().join(", ") === "Ready Quiz, Test Quiz, Three Rounds, Uneven Rounds", `UI-34 all quizzes: ${all}`);
     check(work === "Test Quiz" && searched === "Ready Quiz" && none, `UI-34 Needs work: "${work}", search "ready q": "${searched}", no match says so: ${none}`);
     await lib.close();
 

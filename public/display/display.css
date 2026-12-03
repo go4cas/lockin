@@ -72,6 +72,11 @@ body.display-body { background: var(--ink); overflow: hidden; cursor: none; }
   font-style: italic; font-size: 4.6vh; line-height: 1.1; color: var(--fog);
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
+/* UI-81: a line too long for one line steps down and wraps to two (set by fitVoice). */
+.display-voice.two {
+  font-size: 2.9vh; line-height: 1.18; white-space: normal; text-overflow: clip;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
 .display-credit {
   flex: none; margin-left: 3vh; display: flex; align-items: center;
   font-size: var(--display-text-credit); color: var(--ash); white-space: nowrap; line-height: 1;
@@ -287,7 +292,8 @@ img.idle-mark.small { height: 14vh; }
 
 /* ---- Standings: the departures board --------------------------------------------- */
 .lb-main { padding-top: 1vh; }
-.lb { display: grid; grid-template-columns: 1fr; grid-auto-rows: min-content; align-content: start; flex: 1 1 auto; min-height: 0; }
+/* UI-78 (Cas 2026-12-03): a gap between the rows, so each team's line stands on its own. */
+.lb { --lb-gap: 0.9vh; display: grid; grid-template-columns: 1fr; grid-auto-rows: min-content; align-content: start; grid-row-gap: var(--lb-gap); flex: 1 1 auto; min-height: 0; }
 .lb.two { grid-template-columns: 1fr 1fr; grid-column-gap: 4vh; }
 .lb-head, .lb-row { display: grid; grid-template-columns: 12.2vh 10.7vh minmax(0, 1fr) 16.7vh 13.3vh 17.8vh; align-items: center; }
 .lb-head { height: 6vh; font-size: 2.2vh; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ash); }
@@ -295,7 +301,7 @@ img.idle-mark.small { height: 14vh; }
 .lb-head .rnd, .lb-head .tot { text-align: right; }
 .lb-head .tot { padding-right: 2vh; }
 .lb-head .mv { text-align: center; }
-.lb-row { height: var(--display-row-h); border-radius: 1.1vh; font-size: var(--display-text-m); }
+.lb-row { height: calc(var(--display-row-h) - var(--lb-gap, 0px)); border-radius: 1.1vh; font-size: var(--display-text-m); }   /* the gap comes out of the row, so 8 rows still fit (UI-78) */
 .lb-row.alt { background: var(--band); }
 .lb-row.first { background: var(--color-action-tint); }
 .lb-row .pos { width: 9.3vh; height: 100%; border-radius: 1.1vh; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 400; font-size: 5.1vh; letter-spacing: -0.04em; color: var(--ash); }
@@ -315,7 +321,7 @@ img.idle-mark.small { height: 14vh; }
 @keyframes rowin { 0% { transform: translateY(3vh); opacity: 0; } 100% { transform: none; opacity: 1; } }
 
 /* Dense: 9-20 teams, or the compact and final boards */
-.lb.dense .lb-row { height: var(--display-row-h-dense); }
+.lb.dense .lb-row { height: calc(var(--display-row-h-dense) - var(--lb-gap, 0px)); }
 .lb.dense .lb-head, .lb.dense .lb-row { grid-template-columns: 9vh 7.6vh minmax(0, 1fr) 9vh 12vh; }
 .lb.dense .lb-row .pos { width: 7vh; font-size: 3.8vh; }
 .lb.dense .lb-row .bub { display: flex; align-items: center; }
@@ -324,7 +330,7 @@ img.idle-mark.small { height: 14vh; }
 .lb.dense .lb-row .mv { font-size: 2.8vh; }
 .lb.dense .lb-row .tot { font-size: 4.4vh; }
 .lb .rnd-none { display: none; }
-.lb.two .lb-row { height: calc((100% - 1vh) / var(--lb-rows)); max-height: var(--display-row-h-dense); min-height: 5.6vh; }
+.lb.two .lb-row { height: calc((100% - 1vh - (var(--lb-rows) - 1) * var(--lb-gap)) / var(--lb-rows)); max-height: var(--display-row-h-dense); min-height: 5.6vh; }
 .lb.compact .lb-row, .final-board .lb-row { height: 6.4vh; }
 .lb.compact .lb-row .name, .final-board .lb-row .name { font-size: 3.6vh; }
 
