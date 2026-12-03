@@ -240,11 +240,13 @@ gh attestation verify lockin-deploy.tar.gz -R go4cas/lockin --signer-workflow go
 
 ```sh
 curl -sI http://quiz.example.com/ | head -3
-curl -sI https://quiz.example.com/host | grep -iE '^(HTTP|strict-transport|content-security|x-content-type|referrer-policy|permissions-policy|cache-control)'
+curl -sI https://quiz.example.com/host/login | grep -iE '^(HTTP|strict-transport|content-security|x-content-type|referrer-policy|permissions-policy|cache-control)'
 curl -sI https://quiz.example.com/api/ping | grep -iE '^(HTTP|cache-control)'
 ```
 
-**Expect:** plain `http` answers `301`/`308` to `https` (Cloudflare, Always Use HTTPS); `/host` has `strict-transport-security: max-age=31536000`, a `content-security-policy` with `frame-ancestors 'none'`, `x-content-type-options: nosniff`, `referrer-policy: no-referrer` and a `permissions-policy`; the API says `no-store`.
+**Expect:** plain `http` answers `301`/`308` to `https` (Cloudflare, Always Use HTTPS); `/host/login` has `strict-transport-security: max-age=31536000`, a `content-security-policy` with `frame-ancestors 'none'`, `x-content-type-options: nosniff`, `referrer-policy: no-referrer` and a `permissions-policy`; the API says `no-store`. (`/host` itself answers `302` to the sign-in page, so check `/host/login`.)
+
+If plain `http` answers `200`, Cloudflare's Always Use HTTPS is off for the zone. On a domain other sites share, turn it on only for this hostname: Rules, Redirect Rules, the "Redirect from HTTP to HTTPS" template, with the filter `http.host eq "quiz.example.com"`.
 
 Then sign in to the console in Chrome, open DevTools, Application, Cookies.
 
