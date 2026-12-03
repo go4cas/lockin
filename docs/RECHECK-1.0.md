@@ -67,11 +67,12 @@ systemd-analyze security lockin --no-pager | tail -1
 Only with no night open, or on a test night (part E):
 
 ```sh
-sudo systemctl kill -s KILL lockin; sleep 3
-systemctl is-active lockin; curl -s http://127.0.0.1:$PORT/api/ping; echo
+systemctl show lockin -p NRestarts -p MainPID
+sudo kill -9 "$(systemctl show lockin -p MainPID --value)"; sleep 3
+systemctl is-active lockin; systemctl show lockin -p NRestarts -p MainPID; curl -s http://127.0.0.1:$PORT/api/ping; echo
 ```
 
-**Expect:** `active` again within a couple of seconds (`Restart=always`, SA-09) and the ping answers. Any open console, display and phone reconnect by themselves.
+**Expect:** `active` again within a couple of seconds (`Restart=always`, SA-09), `NRestarts` one higher, a new `MainPID`, and the ping answers. (`systemctl kill -s KILL` fails on newer systemd with "Failed to send signal SIGKILL to auxiliary processes", so kill the main process directly.) Any open console, display and phone reconnect by themselves.
 
 ### A5. Private storage and file modes [Safe]
 
@@ -121,7 +122,7 @@ systemctl show lockin-offsite -p User
 
 ### A8. Restore into a copy (normal) [Safe]
 
-This tries the newest backup **without touching the live server**: it unpacks into a spare folder as you, then runs a throwaway Lock-In on that copy, on another loopback port, so you can look at it in your browser.
+This tries the newest backup **without touching the live server** (signed in as root, `~` is `/root`; that is fine for a copy): it unpacks into a spare folder as you, then runs a throwaway Lock-In on that copy, on another loopback port, so you can look at it in your browser.
 
 1. Copy the newest backup and restore it into a spare folder:
 
