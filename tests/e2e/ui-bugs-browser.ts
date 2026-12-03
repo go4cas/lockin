@@ -95,6 +95,15 @@ const threeRounds: QuizFile = {
   suddenDeath: [],
 };
 
+// Two rounds of 2 and 1 questions, for the Quizzes row's count (UI-73).
+const uneven: QuizFile = {
+  format: QUIZ_FORMAT, id: "uneven", title: "Uneven Rounds", updatedAt: "2026-11-24T10:00:00.000Z",
+  settings: { ...DEFAULT_QUIZ_SETTINGS },
+  rounds: [["Maps", 2], ["Pubs", 1]].map(([title, n], i) => ({ id: `r-ui95000${i}`, title: title as string, questions: Array.from({ length: n as number }, (_, k) => (
+    { id: `q-ui95${i}${k}00`, text: `${title} question ${k + 1}`, answer: { type: "text" as const, accepted: ["x"] } })) })),
+  suddenDeath: [],
+};
+
 const problems: string[] = [];
 const results: string[] = [];
 const check = (ok: boolean, what: string) => { results.push(`${ok ? "PASS" : "FAIL"} ${what}`); if (!ok) problems.push(what); };
@@ -104,6 +113,7 @@ async function main() {
   writeQuiz(dataDir, notReady);
   writeQuiz(dataDir, ready);
   writeQuiz(dataDir, threeRounds);
+  writeQuiz(dataDir, uneven);
   const night = new Night(dataDir, { port: PORT, publicUrl: PUBLIC });
   await night.start();
   const browser = await chromium.launch();
@@ -169,6 +179,25 @@ async function main() {
     });
     check(nextNoTeams.label === "Start the quiz" && nextNoTeams.disabled && /first team joins/.test(nextNoTeams.hint),
       `UI-70 lobby with no teams: button "${nextNoTeams.label}" (disabled ${nextNoTeams.disabled}), hint "${nextNoTeams.hint}"`);
+
+    // UI-72: while a night runs, its quiz says "Go to tonight's night", the other ready quizzes show a
+    // greyed Open night, and a banner names the running night. UI-73: an uneven quiz's row says its
+    // question count once.
+    const lib72 = await hostCtx.newPage();
+    watch("library during a night", lib72);
+    await lib72.goto(`${PUBLIC}/host/build`);
+    await lib72.waitForSelector("#lib-search", { timeout: 5000 });
+    const rows72 = await lib72.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>(".lib tbody tr")].map((r) => [
+      r.querySelector(".lib-name a")?.textContent?.trim() ?? "",
+      { status: r.querySelector(".lib-status")?.textContent?.trim() ?? "", link: r.querySelector<HTMLAnchorElement>(".lib-status a.go")?.getAttribute("href") ?? "", off: !!r.querySelector(".lib-status .go.off"), meta: r.querySelector(".lib-meta")?.textContent?.trim() ?? "" },
+    ])));
+    const banner72 = await lib72.evaluate(() => ({ text: document.querySelector(".banner.running-night")?.textContent?.replace(/\s+/g, " ").trim() ?? "", link: document.querySelector<HTMLAnchorElement>(".banner.running-night a")?.getAttribute("href") ?? "" }));
+    await lib72.screenshot({ path: join(OUT, "ui-72-quizzes-while-a-night-runs.png"), fullPage: true });
+    check(rows72["Ready Quiz"]?.status === "Go to tonight's night →" && rows72["Ready Quiz"]?.link === "/host/run", `UI-72 the running quiz: "${rows72["Ready Quiz"]?.status}" -> ${rows72["Ready Quiz"]?.link}`);
+    check(!!rows72["Three Rounds"]?.off && rows72["Three Rounds"]?.status === "Open night" && rows72["Three Rounds"]?.link === "", `UI-72 another ready quiz: greyed "${rows72["Three Rounds"]?.status}", no link`);
+    check(/Running now.*Ready Quiz/.test(banner72.text) && banner72.link === "/host/run", `UI-72 banner: "${banner72.text}" -> ${banner72.link}`);
+    check(rows72["Uneven Rounds"]?.meta === "2 rounds · 3 questions", `UI-73 uneven quiz row: "${rows72["Uneven Rounds"]?.meta}"`);
+    await lib72.close();
 
     // UI-28: the version shows after the credit on the phone and the display
     const version = (await (await fetch(`${PUBLIC}/api/ping`)).json() as { version: string }).version;
@@ -613,7 +642,7 @@ async function main() {
     const none = await lib.evaluate(() => !(document.querySelector(".lib-none") as HTMLElement).hidden);
     await lib.fill("#lib-search", "");
     await lib.screenshot({ path: join(OUT, "ui-34-quizzes-search.png") });
-    check(all.split(", ").sort().join(", ") === "Ready Quiz, Test Quiz, Three Rounds", `UI-34 all quizzes: ${all}`);
+    check(all.split(", ").sort().join(", ") === "Ready Quiz, Test Quiz, Three Rounds, Uneven Rounds", `UI-34 all quizzes: ${all}`);
     check(work === "Test Quiz" && searched === "Ready Quiz" && none, `UI-34 Needs work: "${work}", search "ready q": "${searched}", no match says so: ${none}`);
     await lib.close();
 

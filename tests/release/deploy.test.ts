@@ -227,6 +227,9 @@ describe.skipIf(!HAS_SQLITE)("backup and restore", () => {
       const rr = run([join(DEPLOY, "restore.sh"), archive, "--incident", "--data", target, "--no-service"]);
       expect(rr.code).toBe(0);
       expect(rr.out).toContain("setup-code");
+      // UI-75: --no-service restores into the caller's own folder, so the hint has no sudo -u or /opt path
+      expect(rr.out).toContain(`lockin setup-code --data ${target}`);
+      expect(rr.out).not.toContain("sudo -u");
       expect(existsSync(join(target, "auth.json"))).toBe(false);
       expect(existsSync(join(target, "displays.json"))).toBe(false);
       const restored = new Database(join(target, "lockin.db"), { readonly: true });

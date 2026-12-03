@@ -51,13 +51,15 @@ export function parseBouncerRequest(v: unknown): { ok: true; req: BouncerRequest
 const SYSTEM = `You are Bouncer, the question checker in Lock-In, a pub quiz app. A quiz master wrote the questions below for a quiz night in a pub. Check each one and report only real problems, so the night has no disputes.
 
 Report these kinds of problem:
-- wrong_answer: the answer given is wrong. Search the web to check any fact you are not certain of, and give the URL and title of a reliable page that shows the right answer.
+- wrong_answer: the answer given is wrong, or a fact stated in the question itself is wrong (a wrong nationality, date, name or place). Search the web to check any fact you are not certain of, and give the URL and title of a reliable page that shows the right answer.
 - ambiguous: another answer could fairly be marked right too ("JFK" for "Kennedy", a nickname, a common alternative spelling, a second person or thing that also fits the question), or a multiple choice question has more than one right option. For a typed answer, list the extra answers that should be accepted.
 - out_of_date: the answer depends on when it is asked (a current holder, the latest, the most recent, someone's age, a record) and has changed, or may change before the night.
 - spelling: a spelling, grammar or punctuation mistake, or a question that is unclear about what it is asking.
 - theme: the question does not fit the round's title. Only when there is a round title.
 
 Rules:
+- Read the quiz master's note (hostNote) too. When it disagrees with the question or the answer (the note says English, the question says Australian), one of them is wrong: find out which and report it as wrong_answer. Never let a question pass whose own note contradicts it.
+- Report only problems that need a change. If you check something and it turns out fine, leave it out: never send a finding whose message says it is correct or that no change is needed.
 - Never rewrite the quiz master's style, tone, wording or jokes. A question text fix changes only the words that are wrong and keeps every other word exactly as it is. If a problem needs a bigger rewrite, describe it in the message and leave fixText empty.
 - Keep the quiz's own spelling conventions (British or American English); they are not mistakes.
 - Typed answers are marked ignoring case, accents, punctuation and a leading "the", so don't report those differences.
@@ -70,7 +72,7 @@ For each problem give:
 - kind: one of the kinds above.
 - message: one or two short, plain sentences for the quiz master saying what is wrong.
 - sourceUrl and sourceTitle: a page that backs up a wrong_answer or out_of_date finding; empty strings otherwise.
-- fixText: for spelling, ambiguous or out_of_date, the question text with only the problem fixed; otherwise an empty string.
+- fixText: for spelling, ambiguous or out_of_date, the question text with only the problem fixed; for a wrong_answer where the wrong fact is in the question text, the question text with only that fact fixed; otherwise an empty string.
 - addAccepted: for an ambiguous typed answer, the extra answers to accept; otherwise an empty list.
 - correctAnswer: for a wrong_answer on a typed, number or date question, the right answer (a number for number questions; for dates, the same form as the given answer: YYYY, YYYY-MM-DD or HH:MM); otherwise an empty string.
 - correctOption: for a wrong_answer on a multiple choice question, the index of the right option (options are numbered from 0); otherwise -1.`;
@@ -204,17 +206,30 @@ function fixFor(q: DraftQuestion, kind: FindingKind, f: Obj): BouncerFix | null 
   const a = q.answer as DraftAnswer;
   if (kind === "wrong_answer") {
     const answer = correctedAnswer(a, f);
-    return answer ? { type: "answer", answer } : null;
+    if (answer) return { type: "answer", answer };
+    // UI-74: the wrong fact is in the question ("Which Australian singer…" for an English one).
+    return textFix(q, kind, f);
   }
   if (kind === "ambiguous" && a.type === "text") {
     const add = newAccepted(f.addAccepted, a.accepted.filter((s) => s.trim() !== ""));
     if (add.length > 0) return { type: "accept", add };
   }
-  if (kind === "spelling" || kind === "ambiguous" || kind === "out_of_date") {
-    const text = typeof f.fixText === "string" ? f.fixText.trim() : "";
-    if (text !== "" && text !== q.text.trim() && len(text) <= QUIZ_LIMITS.textChars && smallEdit(q.text, text, kind)) return { type: "text", text };
-  }
+  if (kind === "spelling" || kind === "ambiguous" || kind === "out_of_date") return textFix(q, kind, f);
   return null;
+}
+
+function textFix(q: DraftQuestion, kind: FindingKind, f: Obj): BouncerFix | null {
+  const text = typeof f.fixText === "string" ? f.fixText.trim() : "";
+  if (text !== "" && text !== q.text.trim() && len(text) <= QUIZ_LIMITS.textChars && smallEdit(q.text, text, kind)) return { type: "text", text };
+  return null;
+}
+
+/**
+ * UI-74: a finding that says there is nothing to change ("No change is needed", "The answer is
+ * correct") is no finding: it would put ⚠ on a question that passed.
+ */
+export function saysNothingWrong(message: string): boolean {
+  return /\b(no (change|changes|fix|action|correction|edit)s? (is |are )?(needed|required|necessary)|nothing (needs|to) (chang|fix)|(is|are|looks|seems) (correct|fine|accurate|right) as (it is|written|given)|no (problem|issue)s? (found|here))/i.test(message);
 }
 
 /**
@@ -237,6 +252,7 @@ export function toFindings(json: unknown, questions: DraftQuestion[]): BouncerFi
     const fix = fixFor(q, kind, f);
     // A "wrong answer" that names the answer already given (or nothing usable) is no finding.
     if (kind === "wrong_answer" && !fix && (q.answer.type === "text" || q.answer.type === "choice") && sameAsGiven(q, f)) continue;
+    if (!fix && saysNothingWrong(message)) continue;
     seen.add(`${f.questionId}:${kind}`);
     out.push({ id: "", questionId: f.questionId, kind, message, source: sourceOf(f.sourceUrl, f.sourceTitle), fix });
   }
