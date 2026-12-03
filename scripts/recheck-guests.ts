@@ -62,11 +62,19 @@ function pendingSocket(): Promise<"open" | "refused"> {
 }
 
 /** One guest: hello as a team phone with no token. Resolves "welcome", "busy" or "refused". */
-function guestSocket(): Promise<"welcome" | "busy" | "refused"> {
+type GuestResult = "welcome" | "busy" | "refused" | "silent";
+/** Close codes and errors seen on refused guests, for the summary ("1006" is a refused upgrade, e.g. Cloudflare's 429). */
+const refusedWhy = new Map<string, number>();
+const noteWhy = (why: string) => refusedWhy.set(why, (refusedWhy.get(why) ?? 0) + 1);
+
+function guestSocket(): Promise<GuestResult> {
   return new Promise((resolve) => {
     const s = connect();
     let done = false;
-    const finish = (r: "welcome" | "busy" | "refused") => { if (!done) { done = true; resolve(r); } };
+    const finish = (r: GuestResult) => { if (!done) { done = true; clearTimeout(giveUp); resolve(r); } };
+    // A socket that gets no answer at all within 10 seconds is counted as "silent" and closed,
+    // so one stuck connection can't hold up the whole run.
+    const giveUp = setTimeout(() => { try { s.close(1000); } catch { /* closed */ } finish("silent"); }, 10_000);
     s.onopen = () => s.send(JSON.stringify({ t: "hello", protocol: 1, role: "team" }));
     s.onmessage = (e) => {
       try {
@@ -77,8 +85,11 @@ function guestSocket(): Promise<"welcome" | "busy" | "refused"> {
         }
       } catch { /* not JSON */ }
     };
-    s.onclose = (e) => finish(e.code === 1013 ? "busy" : "refused");
-    s.onerror = () => finish("refused");
+    s.onclose = (e) => {
+      if (e.code !== 1013 && !done) noteWhy(`close ${e.code}${e.reason ? ` "${e.reason}"` : ""}`);
+      finish(e.code === 1013 ? "busy" : "refused");
+    };
+    s.onerror = () => { if (!done) noteWhy("error"); finish("refused"); };
   });
 }
 
@@ -96,14 +107,15 @@ if (pending > 0) {
 
 if (guests > 0) {
   console.log(`\nOpening ${guests} guest sockets, ${rate} a second…`);
-  const tally = { welcome: 0, busy: 0, refused: 0 };
+  const tally = { welcome: 0, busy: 0, refused: 0, silent: 0 };
   const waits: Promise<void>[] = [];
   for (let i = 0; i < guests; i++) {
     waits.push(guestSocket().then((r) => { tally[r]++; }));
     await sleep(1000 / rate);
   }
   await Promise.all(waits);
-  console.log(`  welcomed: ${tally.welcome}   busy (1013): ${tally.busy}   other: ${tally.refused}`);
+  console.log(`  welcomed: ${tally.welcome}   busy (1013): ${tally.busy}   other: ${tally.refused}   no answer: ${tally.silent}`);
+  if (refusedWhy.size) console.log(`  other, by reason: ${[...refusedWhy].map(([k, n]) => `${k} x${n}`).join(", ")}`);
   console.log("  (expected with nobody else on this Wi-Fi: 60 welcomed, the rest busy)");
   if (hold > 0) {
     console.log(`\nHolding ${held.length} guest places for ${hold} seconds. Do the phone, display and console checks now.`);
