@@ -470,6 +470,24 @@ function createDisplay(root, now) {
     page.chipsMore = cut;
   }
 
+  /**
+   * UI-81: a footer line too long for one line (the Regular's AI lines go up to 120 characters)
+   * steps down a size and wraps to two lines, instead of being cut off with "…".
+   */
+  let voiceQueued = false;
+  function fitVoiceSoon() {
+    if (voiceQueued) return;
+    voiceQueued = true;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { voiceQueued = false; fitVoice(); }); });
+  }
+  function fitVoice() {
+    const el = /** @type {HTMLElement | null} */ (root.querySelector(".display-voice"));
+    if (!el) return;
+    el.classList.remove("two");
+    if (el.scrollWidth > el.clientWidth + 1) el.classList.add("two");
+  }
+  window.addEventListener("resize", fitVoiceSoon);
+
   /** @param {number} n */
   function teamCountText(n) {
     if (n === 0) return "No teams yet. Be the first.";
@@ -1064,7 +1082,7 @@ function createDisplay(root, now) {
       ${() => (deadlock() ? html`<div class="display-head">${() => html`<div class="dl-strip">${deadlockStrip()}</div>`}</div>` : head())}
       ${() => (SCREENS[page.screen] || idleScreen)()}
       <div class="display-foot">
-        <div class="display-voice">${() => footerLine(page.view, page.screen, page.now) || ""}</div>
+        <div class="display-voice">${() => { fitVoiceSoon(); return footerLine(page.view, page.screen, page.now) || ""; }}</div>
         <div class="display-credit"><span class="credit-by">Powered by</span>${lockup(html, "mono")}<span class="app-version">${() => (shown.version ? "v" + shown.version : "")}</span></div>
       </div>
     </div>

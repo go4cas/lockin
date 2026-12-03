@@ -72,6 +72,11 @@ body.display-body { background: var(--ink); overflow: hidden; cursor: none; }
   font-style: italic; font-size: 4.6vh; line-height: 1.1; color: var(--fog);
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
+/* UI-81: a line too long for one line steps down and wraps to two (set by fitVoice). */
+.display-voice.two {
+  font-size: 2.9vh; line-height: 1.18; white-space: normal; text-overflow: clip;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
 .display-credit {
   flex: none; margin-left: 3vh; display: flex; align-items: center;
   font-size: var(--display-text-credit); color: var(--ash); white-space: nowrap; line-height: 1;

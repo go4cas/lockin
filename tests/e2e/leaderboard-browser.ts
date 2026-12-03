@@ -6,6 +6,8 @@
 // With 2, 8, 14 and 20 teams on a paired display at 1920x1080 and 1280x720: the leaderboard rows
 // have a visible gap between them (at least 0.6% of the screen height), and every row ends above
 // the footer with nothing pushed off the screen.
+// UI-81: a 120-character footer line (the Regular's longest) steps down and wraps to two lines,
+// shown in full; a short line stays on one line at full size.
 
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -87,7 +89,63 @@ async function run(teams: number, size: [number, number]) {
   }
 }
 
+const LONG = "The Quizzly Bears are one point up with the final round to come, and the Wise Quackers are right behind them, wings out!";
+
+async function voice(size: [number, number]) {
+  const port = 28000 + Math.floor(Math.random() * 2000);
+  const pub = `http://127.0.0.1:${port}`;
+  const dir = tempDataDir("lockin-voice-");
+  writeQuiz(dir, quiz);
+  const night = new Night(dir, { port, publicUrl: pub });
+  await night.start();
+  const browser = await chromium.launch();
+  try {
+    const h = { cookie: night.cookie, origin: pub, "content-type": "application/json" };
+    const themeFile = JSON.stringify({ format: "lockin.theme-export/1", exportedBy: "voice check", assets: {},
+      theme: { format: "lockin.theme/1", label: "Voice", name: "The Test Arms", logo: null, colours: { accent: "#f79b28" }, countdown: "ring", displayBackground: null, copy: { lobby: { mode: "replace", lines: [LONG] } } } });
+    const imp = await fetch(`${pub}/api/themes/import?name=voice.json`, { method: "POST", headers: h, body: themeFile });
+    const slug = ((await imp.json()) as { slug: string }).slug;
+    const use = await fetch(`${pub}/api/themes/${slug}/use`, { method: "POST", headers: h });
+    if (!imp.ok || !use.ok) throw new Error(`theme import ${imp.status}, use ${use.status}`);
+    const hc = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const [n, v] = night.cookie.split("=");
+    await hc.addCookies([{ name: n!, value: v!, url: pub }]);
+    const d = await (await browser.newContext({ viewport: { width: size[0], height: size[1] } })).newPage();
+    d.on("pageerror", (e) => problems.push(`display: page error: ${e.message}`));
+    await d.goto(`${pub}/display`);
+    await d.waitForSelector(".pair-code", { timeout: 5000 });
+    const con = await hc.newPage();
+    await con.goto(`${pub}/host/run`);
+    await con.waitForSelector(".pair-input", { timeout: 5000 });
+    await con.fill(".pair-input", (await d.textContent(".pair-code"))!.trim());
+    await con.click(".pair-card button[type=submit]");
+    await d.waitForFunction(() => !document.querySelector(".pair-code"), null, { timeout: 5000 });
+    await ok(night.host, "night.open", { quizId: quiz.id, plannedStart: null });
+    await d.waitForFunction((t) => document.querySelector(".display-voice")?.textContent?.trim() === t, LONG, { timeout: 5000 });
+    await d.waitForTimeout(400);
+    const m = await d.evaluate(() => {
+      const el = document.querySelector<HTMLElement>(".display-voice")!;
+      const foot = document.querySelector<HTMLElement>(".display-foot")!.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return { two: el.classList.contains("two"), shown: el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1, inFoot: r.top >= foot.top - 1 && r.bottom <= foot.bottom + 1, lines: Math.round(r.height / parseFloat(getComputedStyle(el).lineHeight)) };
+    });
+    await d.screenshot({ path: join(OUT, `long-line-${size[0]}.png`) });
+    check(m.two && m.shown && m.inFoot && m.lines === 2, `UI-81 ${LONG.length}-character footer line at ${size[0]}x${size[1]}: two lines ${m.two} (${m.lines}), shown in full ${m.shown}, inside the footer ${m.inFoot}`);
+    // A short line stays on one line at full size.
+    await night.join(night.hostView().night!.roomCode, "Short Team");
+    await ok(night.host, "quiz.start");
+    await d.waitForFunction(() => (document.querySelector(".display-voice")?.textContent?.trim() ?? "") !== "" && !document.querySelector(".display-voice")!.textContent!.includes("Quizzly"), null, { timeout: 5000 }).catch(() => {});
+    await d.waitForTimeout(400);
+    const short = await d.evaluate(() => { const el = document.querySelector<HTMLElement>(".display-voice")!; return { text: el.textContent?.trim() ?? "", two: el.classList.contains("two") }; });
+    check(short.text === "" || !short.two, `UI-81 a short line stays one line: "${short.text}" two ${short.two}`);
+  } finally {
+    await browser.close();
+    await night.stop();
+  }
+}
+
 async function main() {
+  for (const size of [[1920, 1080], [1280, 720]] as [number, number][]) await voice(size);
   for (const teams of [2, 8, 14, 20]) {
     for (const size of [[1920, 1080], [1280, 720]] as [number, number][]) await run(teams, size);
   }
