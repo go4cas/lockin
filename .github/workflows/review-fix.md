@@ -32,11 +32,14 @@ network:
 steps:
   - name: Tools the deploy/ tests use
     run: command -v sqlite3 && command -v shellcheck || { sudo apt-get update -qq && sudo apt-get install -y -qq sqlite3 shellcheck; }
+  # The agent's sandbox sees system paths but not ~/.bun, where setup-bun installs it.
+  - name: Put Bun on a system path for the agent
+    run: sudo install -m 0755 "$(command -v bun)" /usr/local/bin/bun && sudo ln -sf /usr/local/bin/bun /usr/local/bin/bunx
   - name: Install dependencies
     run: bun install --frozen-lockfile
 # --- End product toolchain ---
 timeout-minutes: 30
-source: go4cas/pipeline/teams/review/product/review-fix.md@cf2bf7fad8633a07baee3e0db4f4bac78263d5e3
+source: go4cas/pipeline/teams/review/product/review-fix.md@579e64b1148e1f156a100368e804f413a615a106
 ---
 
 <!-- Product notes for the Fixer go here. The check commands live in .github/aw/REVIEW.md. -->
