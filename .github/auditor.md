@@ -5,6 +5,9 @@ description: Review team, Auditor. Reviews one pull request, posts findings as r
 #
 # Contract with the product repo:
 # - the Fixer wrapper is `.github/workflows/review-fix.md` and takes a `pull_request_number` input;
+# - the secret `GH_AW_AGENT_TOKEN` can also start workflows (Actions: read and write). gh-aw
+#   refuses to check out a PR in a run that github-actions[bot] started, unless its own router
+#   started it, so the Auditor starts the Fixer with this token instead of the default one;
 imports:
   - ./rules/baseline.md
 tools:
@@ -23,6 +26,7 @@ safe-outputs:
   dispatch-workflow:
     workflows: [review-fix]
     target-ref: ${{ github.event.repository.default_branch }}
+    github-token: ${{ secrets.GH_AW_AGENT_TOKEN }}
     max: 1
   add-labels:
     allowed: [needs-human]
