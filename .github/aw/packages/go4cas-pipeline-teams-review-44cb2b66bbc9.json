@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "package": "go4cas/pipeline/teams/review",
+  "source": "go4cas/pipeline/teams/review@c207571c8f76e8c873faf858c8d3fa1f0ba63267",
+  "resolvedCommit": "c207571c8f76e8c873faf858c8d3fa1f0ba63267",
+  "installer": "gh-aw dev",
+  "files": [
+    {
+      "source": "teams/review/product/REVIEW.md",
+      "destination": ".github/aw/REVIEW.md",
+      "sha256": "6573b82bce40c278902094502ea5b3c8b9a35a68e4234fe4c846648a1b56ee4f"
+    },
+    {
+      "source": "teams/review/product/review-audit.md",
+      "destination": ".github/workflows/review-audit.md",
+      "sha256": "c1f2341f9951dd6e9f6c65adbc20fa2d213c51203343a8b5bbddf83ab33a6ce3"
+    },
+    {
+      "source": "teams/review/product/review-fix.md",
+      "destination": ".github/workflows/review-fix.md",
+      "sha256": "403c2ad074e52a2e87e76097bd86738dd124a25ae54574b3bc5de5b3693ed92b"
+    }
+  ]
+}
