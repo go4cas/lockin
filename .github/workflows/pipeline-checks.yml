@@ -9,4 +9,4 @@ permissions:
   contents: read
 jobs:
   checks:
-    uses: go4cas/pipeline/.github/workflows/checks.yml@cf2bf7fad8633a07baee3e0db4f4bac78263d5e3
+    uses: go4cas/pipeline/.github/workflows/checks.yml@579e64b1148e1f156a100368e804f413a615a106

@@ -49,7 +49,7 @@ You are read-only. You never push code. You find problems, write them up and han
 3. For each finding, add a review comment on the line it is about, in the format the baseline sets. Twenty at most; if there are more, keep the most severe.
 4. Submit one review with event `COMMENT`. Its body is a short table: severity, file, one-line summary, `fixable` or `needs-human`.
 5. Then decide the handoff:
-   - At least one `fixable` finding: dispatch the `review-fix` workflow once, with input `pull_request_number` set to this pull request's number.
+   - At least one `fixable` finding: start the Fixer once with the `review_fix` safe-output tool, passing `pull_request_number` set to this pull request's number. If `review_fix` isn't in your tool list, run it through the CLI instead: `safeoutputs review_fix '{"pull_request_number": <number>}'`. Use `report_incomplete` only if that call returns an error.
    - At least one `needs-human` finding: add the label `needs-human` to the pull request.
    - No findings: submit the review with the body "No findings." and do nothing else.
 
