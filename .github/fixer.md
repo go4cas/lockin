@@ -9,7 +9,8 @@ description: Review team, Fixer. Applies the Auditor's fixable findings to one p
 #   gh-aw's automatic PR checkout reads that input, so host setup steps run on the trusted
 #   default branch and only the sandboxed agent sees the PR's code;
 # - the secret `GH_AW_AGENT_TOKEN` exists (fine-grained PAT, this repo only, Contents read and
-#   write). It is used only to push an empty commit after the fix so the product's CI runs;
+#   write, Actions read and write). Here it only pushes an empty commit after the fix so the
+#   product's CI runs; the Auditor uses it to start this workflow;
 imports:
   - ./rules/baseline.md
 # One Fixer per pull request at a time.
