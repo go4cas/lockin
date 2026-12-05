@@ -345,6 +345,7 @@ export const QUIZ_DATE_PROBLEM = "The quiz's date must be a real date written li
 /** The library's countdown for a quiz `days` away (from `daysUntilQuiz`): "tonight", "in 1 day", "in 3 days". */
 export function countdownLabel(days: number): string {
   if (days === 0) return "tonight";
+  if (days === 1) return "in 1 day";
   return `in ${days} days`;
 }
 const HEX = /^#[0-9a-fA-F]{6}$/;
