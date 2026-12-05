@@ -45,7 +45,7 @@ You are read-only. You never push code. You find problems, write them up and han
 ### Steps
 
 1. Follow the review baseline in these instructions. Read `REVIEW.md` first.
-2. Read the pull request and every changed file. Look at the surrounding code where a change depends on it.
+2. Read the pull request and every changed file, except the generated files the baseline lists. Look at the surrounding code where a change depends on it.
 3. For each finding, add a review comment on the line it is about, in the format the baseline sets. Twenty at most; if there are more, keep the most severe.
 4. Submit one review with event `COMMENT`. Its body is a short table: severity, file, one-line summary, `fixable` or `needs-human`.
 5. Then decide the handoff:

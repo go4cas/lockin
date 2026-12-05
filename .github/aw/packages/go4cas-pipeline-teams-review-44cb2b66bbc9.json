@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "package": "go4cas/pipeline/teams/review",
-  "source": "go4cas/pipeline/teams/review@619cf9385d79055df5114aaf488489c7659cf605",
-  "resolvedCommit": "619cf9385d79055df5114aaf488489c7659cf605",
+  "source": "go4cas/pipeline/teams/review@b203d0dde460514ae42deb8f17a0c1827a9d8a66",
+  "resolvedCommit": "b203d0dde460514ae42deb8f17a0c1827a9d8a66",
   "installer": "gh-aw v1.4.8",
   "files": [
     {
@@ -13,17 +13,17 @@
     {
       "source": "teams/review/product/review-audit-command.md",
       "destination": ".github/workflows/review-audit-command.md",
-      "sha256": "99b5cb91d0439e22c70da7c6ae107d0851dfbcc1e1b52f6c2697da9991b74c9c"
+      "sha256": "ebd1c9f26a672613d794d2b60378c799ee73e1c4d21cc6390b691ade6e43325d"
     },
     {
       "source": "teams/review/product/review-audit.md",
       "destination": ".github/workflows/review-audit.md",
-      "sha256": "cc9336018b14015a36c82861f95245ea5085eb0dbf241411e20f76e3c7dd9c52"
+      "sha256": "6fb2605540437a7d752c228bd6a7461b601c044df297ddbc61554170df8512c5"
     },
     {
       "source": "teams/review/product/review-fix.md",
       "destination": ".github/workflows/review-fix.md",
-      "sha256": "280c682023ae1ffcd6b9d2c34e3f2c2875b650e14d2ba6108a606aae62ffc522"
+      "sha256": "f86d95bd8fdb30577f68c1fae7c54f7b5d8b7b842345e95200f2dad6d57571c3"
     }
   ]
 }

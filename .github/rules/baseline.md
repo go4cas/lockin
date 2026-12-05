@@ -29,7 +29,7 @@ Do not report what CI already checks (types, formatting, lint) unless CI is miss
 - One finding per comment, on the line it is about.
 - Start with a severity tag: `[high]`, `[medium]` or `[low]`.
 - Then: what goes wrong, the concrete input or state that triggers it, and the smallest fix.
-- Mark a finding `fixable` when the fix is local to this pull request and a test can show it works. Mark it `needs-human` when it needs a product decision, a design change, a secret or access you don't have.
+- Mark a finding `fixable` when the fix is local to this pull request and a test can show it works. Mark it `needs-human` when it needs a product decision, a design change, a secret or access you don't have, or a change to a path the Limits below or `REVIEW.md` put off limits (anything under `.github/`, lock files, `REVIEW.md`).
 
 ### Limits
 

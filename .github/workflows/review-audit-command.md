@@ -19,8 +19,8 @@ engine:
 imports:
   - ../auditor.md
 timeout-minutes: 20
-source: go4cas/pipeline/teams/review@619cf9385d79055df5114aaf488489c7659cf605
-source-sha: "619cf9385d79055df5114aaf488489c7659cf605"
+source: go4cas/pipeline/teams/review@b203d0dde460514ae42deb8f17a0c1827a9d8a66
+source-sha: "b203d0dde460514ae42deb8f17a0c1827a9d8a66"
 ---
 
 <!-- Product notes for the Auditor go here. Keep them short; the rules live in .github/aw/REVIEW.md. -->
