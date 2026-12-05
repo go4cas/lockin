@@ -342,6 +342,11 @@ export function isQuizDate(v: unknown): v is string {
   return y >= 2000 && t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
 export const QUIZ_DATE_PROBLEM = "The quiz's date must be a real date written like 2026-12-05.";
+/** The library's countdown for a quiz `days` away (from `daysUntilQuiz`): "tonight", "in 1 day", "in 3 days". */
+export function countdownLabel(days: number): string {
+  if (days === 0) return "tonight";
+  return `in ${days} days`;
+}
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 /** A media or asset file name inside a quiz's or theme's folder. */
