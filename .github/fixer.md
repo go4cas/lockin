@@ -93,7 +93,7 @@ You are the Fixer on the review team. You fix one pull request: **#${{ needs.pre
    - reply to the review comment with one line: what you changed, or why you could not.
 4. Run every check command `REVIEW.md` lists. All must pass.
 5. Then:
-   - All checks pass: push your commits to the pull request branch. Use one commit per finding, with a message that starts `fix(review):`.
+   - All checks pass: push **one** commit to the pull request branch with all your fixes. Its message starts `fix(review):`, and its body lists each finding it fixes. One commit, because gh-aw only adds the commit that makes CI run when exactly one is pushed.
    - Any check fails and you cannot fix it in this run: don't push. Add the label `needs-human` and leave one comment with the failing command and its last lines of output.
    - A finding whose fix needs a file you must not change (see Don't): leave it, reply to its review comment saying why, and add the label `needs-human`.
 6. Ending with `needs-human` is a finished run, not unfinished work: don't call `report_incomplete` for it.
