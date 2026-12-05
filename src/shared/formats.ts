@@ -345,7 +345,7 @@ export const QUIZ_DATE_PROBLEM = "The quiz's date must be a real date written li
 /** Whole days from `today` to a quiz's date, both "YYYY-MM-DD": 0 on the night, negative once it has passed. */
 export function daysUntilQuiz(date: string, today: string): number {
   const ms = Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`);
-  return Math.floor(ms / 86_400_000) + 1;
+  return Math.floor(ms / 86_400_000);
 }
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
