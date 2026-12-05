@@ -36,7 +36,7 @@ steps:
     run: bun install --frozen-lockfile
 # --- End product toolchain ---
 timeout-minutes: 30
-source: go4cas/pipeline/teams/review/product/review-fix.md@c207571c8f76e8c873faf858c8d3fa1f0ba63267
+source: go4cas/pipeline/teams/review/product/review-fix.md@7a404337ab34c4a56133be41466d30b428f67237
 ---
 
 <!-- Product notes for the Fixer go here. The check commands live in .github/aw/REVIEW.md. -->
