@@ -1,0 +1,12 @@
+# Calls the pipeline's shared checks. Add its jobs to the ruleset on main as required checks,
+# next to the product's own CI jobs. The SHA is the go4cas/pipeline commit this product uses.
+name: pipeline-checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: go4cas/pipeline/.github/workflows/checks.yml@7a404337ab34c4a56133be41466d30b428f67237
