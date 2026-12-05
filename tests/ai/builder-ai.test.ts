@@ -405,7 +405,7 @@ describe("routes", () => {
       fake.ask = async (call) => {
         if (call.webSearch) {
           const id = /"id": "(q-[a-z0-9]{8})"/.exec(call.prompt)![1];
-          return { text: "", json: { findings: [raw({ questionId: id, kind: "out_of_date", message: "Changes every July.", sourceUrl: "https://example.org/w" })] }, usage: { inputTokens: 1, outputTokens: 1, webSearches: 1 }, model: call.model };
+          return { text: "", json: { findings: [raw({ questionId: id, kind: "out_of_date", message: "Changes every July.", sourceUrl: "https://example.org/w" })] }, usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0, webSearches: 1 }, model: call.model };
         }
         return realAsk(call);
       };

@@ -33,6 +33,8 @@ export interface AskCall extends AskRequest {
 export interface AskUsage {
   inputTokens: number;
   outputTokens: number;
+  /** Part of inputTokens: the tokens the provider served from its cache. */
+  cachedTokens: number;
   webSearches: number;
 }
 

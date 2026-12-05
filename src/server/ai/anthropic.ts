@@ -28,10 +28,11 @@ export interface AnthropicOptions {
 type Json = Record<string, unknown>;
 type Block = { type: string; text?: string };
 
-const zero = (): AskUsage => ({ inputTokens: 0, outputTokens: 0, webSearches: 0 });
+const zero = (): AskUsage => ({ inputTokens: 0, outputTokens: 0, cachedTokens: 0, webSearches: 0 });
 const add = (a: AskUsage, b: AskUsage): AskUsage => ({
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
+  cachedTokens: a.cachedTokens + b.cachedTokens,
   webSearches: a.webSearches + b.webSearches,
 });
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
@@ -43,6 +44,7 @@ export function usageOf(body: Json): AskUsage {
   return {
     inputTokens: num(u.input_tokens) + num(u.cache_creation_input_tokens) + num(u.cache_read_input_tokens),
     outputTokens: num(u.output_tokens),
+    cachedTokens: num(u.cache_read_input_tokens),
     webSearches: num(server.web_search_requests),
   };
 }

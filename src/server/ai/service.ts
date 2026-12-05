@@ -51,7 +51,7 @@ export interface AiServiceDeps {
   fetch?: typeof fetch;
 }
 
-interface UnsavedUsage { month: string; use: AiUse; inputTokens: number; outputTokens: number; webSearches: number; micros: number }
+interface UnsavedUsage { month: string; use: AiUse; inputTokens: number; outputTokens: number; cachedTokens: number; webSearches: number; micros: number }
 
 /** Input tokens a web search may add (its results): a generous guess, so the cap errs early. */
 export const SEARCH_INPUT_TOKENS = 10_000;
@@ -65,7 +65,7 @@ const DEFAULT_SEARCHES = 20;
 export function reserveMicros(model: string, req: AskRequest, maxTokens: number): number {
   const searches = !req.webSearch ? 0 : req.webSearch === true ? DEFAULT_SEARCHES : req.webSearch.maxUses ?? DEFAULT_SEARCHES;
   const inputTokens = Math.ceil((req.system.length + req.prompt.length) / 3) + searches * SEARCH_INPUT_TOKENS;
-  return costMicros(model, { inputTokens, outputTokens: maxTokens, webSearches: searches });
+  return costMicros(model, { inputTokens, outputTokens: maxTokens, cachedTokens: 0, webSearches: searches });
 }
 
 /** The month a time falls in, UTC: the provider bills by calendar month. */
@@ -97,14 +97,14 @@ export class AiService {
       ? deps.provider
       : key !== "" ? new AnthropicProvider({ apiKey: key, fetch: deps.fetch }) : null;
     this.plans = plansFromEnv(deps.env, deps.log);
-    this.addUsage = deps.db.query<never, [string, string, number, number, number, number]>(
-      `INSERT INTO ai_usage (month, feature, calls, input_tokens, output_tokens, web_searches, cost_micros)
-       VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6)
+    this.addUsage = deps.db.query<never, [string, string, number, number, number, number, number]>(
+      `INSERT INTO ai_usage (month, feature, calls, input_tokens, output_tokens, cached_tokens, web_searches, cost_micros)
+       VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6, ?7)
        ON CONFLICT(month, feature) DO UPDATE SET
          calls = calls + 1, input_tokens = input_tokens + ?3, output_tokens = output_tokens + ?4,
-         web_searches = web_searches + ?5, cost_micros = cost_micros + ?6`);
-    this.monthRows = deps.db.query<{ feature: string; calls: number; input_tokens: number; output_tokens: number; web_searches: number; cost_micros: number }, [string]>(
-      "SELECT feature, calls, input_tokens, output_tokens, web_searches, cost_micros FROM ai_usage WHERE month = ? ORDER BY feature");
+         cached_tokens = cached_tokens + ?5, web_searches = web_searches + ?6, cost_micros = cost_micros + ?7`);
+    this.monthRows = deps.db.query<{ feature: string; calls: number; input_tokens: number; output_tokens: number; cached_tokens: number; web_searches: number; cost_micros: number }, [string]>(
+      "SELECT feature, calls, input_tokens, output_tokens, cached_tokens, web_searches, cost_micros FROM ai_usage WHERE month = ? ORDER BY feature");
   }
 
   get keySet(): boolean { return this.provider !== null; }
@@ -170,7 +170,7 @@ export class AiService {
 
   private record(use: AiUse, model: string, usage: AskUsage): void {
     const month = monthOf(this.deps.clock.now());
-    this.unsaved.push({ month, use, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, webSearches: usage.webSearches, micros: costMicros(model, usage) });
+    this.unsaved.push({ month, use, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cachedTokens: usage.cachedTokens, webSearches: usage.webSearches, micros: costMicros(model, usage) });
     this.saveUnsaved();
   }
 
@@ -185,7 +185,7 @@ export class AiService {
     while (this.unsaved.length > 0) {
       const u = this.unsaved[0]!;
       try {
-        this.addUsage.run(u.month, u.use, u.inputTokens, u.outputTokens, u.webSearches, u.micros);
+        this.addUsage.run(u.month, u.use, u.inputTokens, u.outputTokens, u.cachedTokens, u.webSearches, u.micros);
       } catch (e) {
         this.deps.log(`AI usage could not be saved (${this.unsaved.length} waiting, counted until saved): ${e instanceof Error ? e.message : String(e)}`);
         return;
@@ -208,9 +208,9 @@ export class AiService {
     const rows = this.monthRows.all(month).map((r) => ({ ...r }));
     for (const [use, list] of this.unsavedOf(month)) {
       let row = rows.find((r) => r.feature === use);
-      if (!row) { row = { feature: use, calls: 0, input_tokens: 0, output_tokens: 0, web_searches: 0, cost_micros: 0 }; rows.push(row); }
+      if (!row) { row = { feature: use, calls: 0, input_tokens: 0, output_tokens: 0, cached_tokens: 0, web_searches: 0, cost_micros: 0 }; rows.push(row); }
       for (const u of list) {
-        row.calls += 1; row.input_tokens += u.inputTokens; row.output_tokens += u.outputTokens;
+        row.calls += 1; row.input_tokens += u.inputTokens; row.output_tokens += u.outputTokens; row.cached_tokens += u.cachedTokens;
         row.web_searches += u.webSearches; row.cost_micros += u.micros;
       }
     }

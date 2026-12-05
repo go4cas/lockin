@@ -11,7 +11,7 @@ type Step =
   | { kind: "ok"; text?: string; json?: unknown; usage?: Partial<AskUsage>; model?: string; delayMs?: number }
   | { kind: "error"; error: AiErrorKind; message?: string; usage?: Partial<AskUsage> };
 
-const usageOf = (u: Partial<AskUsage> = {}): AskUsage => ({ inputTokens: u.inputTokens ?? 100, outputTokens: u.outputTokens ?? 20, webSearches: u.webSearches ?? 0 });
+const usageOf = (u: Partial<AskUsage> = {}): AskUsage => ({ inputTokens: u.inputTokens ?? 100, outputTokens: u.outputTokens ?? 20, cachedTokens: u.cachedTokens ?? 0, webSearches: u.webSearches ?? 0 });
 
 export class FakeAi implements AiProvider {
   readonly label = "Fake AI";

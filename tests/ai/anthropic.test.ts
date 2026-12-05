@@ -100,8 +100,8 @@ describe("the request", () => {
 describe("the reply", () => {
   test("token counts: input includes cache writes and reads, searches are counted", () => {
     expect(usageOf({ usage: { input_tokens: 10, cache_creation_input_tokens: 5, cache_read_input_tokens: 7, output_tokens: 3, server_tool_use: { web_search_requests: 2 } } }))
-      .toEqual({ inputTokens: 22, outputTokens: 3, webSearches: 2 });
-    expect(usageOf({})).toEqual({ inputTokens: 0, outputTokens: 0, webSearches: 0 });
+      .toEqual({ inputTokens: 22, outputTokens: 3, cachedTokens: 7, webSearches: 2 });
+    expect(usageOf({})).toEqual({ inputTokens: 0, outputTokens: 0, cachedTokens: 0, webSearches: 0 });
   });
 
   test("with web search, the answer is the text after the last search result", () => {
@@ -121,7 +121,7 @@ describe("the reply", () => {
     const { p, sent } = provider([reply(first), reply(second)]);
     const r = await p.ask(call({ model: "claude-sonnet-5-5", webSearch: true }));
     expect(r.text).toBe("Done");
-    expect(r.usage).toEqual({ inputTokens: 400, outputTokens: 50, webSearches: 2 });
+    expect(r.usage).toEqual({ inputTokens: 400, outputTokens: 50, cachedTokens: 0, webSearches: 2 });
     expect(sent[1]!.body.messages).toEqual([
       { role: "user", content: "Three questions about space." },
       { role: "assistant", content: [{ type: "server_tool_use", id: "s1" }] },
@@ -132,7 +132,7 @@ describe("the reply", () => {
     const shape = { type: "object", properties: {}, required: [], additionalProperties: false };
     const declined = await failure(provider([reply(message([], "refusal"))]).p.ask(call()));
     expect(declined.kind).toBe("declined");
-    expect(declined.usage).toEqual({ inputTokens: 120, outputTokens: 30, webSearches: 0 });
+    expect(declined.usage).toEqual({ inputTokens: 120, outputTokens: 30, cachedTokens: 0, webSearches: 0 });
     const cut = await failure(provider([reply(message([{ type: "text", text: "{" }], "max_tokens"))]).p.ask(call({ jsonShape: shape })));
     expect(cut.kind).toBe("bad_reply");
     expect(cut.usage?.outputTokens).toBe(30);

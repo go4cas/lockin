@@ -73,11 +73,11 @@ describe("models and prices", () => {
 
   test("cost in millionths of a dollar: tokens at list price, $10 per 1,000 searches", () => {
     // Sonnet 5.5: $2 in, $10 out per million.
-    expect(costMicros("claude-sonnet-5-5", { inputTokens: 10_000, outputTokens: 2_000, webSearches: 3 })).toBe(20_000 + 20_000 + 30_000);
+    expect(costMicros("claude-sonnet-5-5", { inputTokens: 10_000, outputTokens: 2_000, cachedTokens: 0, webSearches: 3 })).toBe(20_000 + 20_000 + 30_000);
     // Haiku 5.5: $0.10 in, $0.50 out.
-    expect(costMicros("claude-haiku-5-5", { inputTokens: 1_000, outputTokens: 200, webSearches: 0 })).toBe(200);
+    expect(costMicros("claude-haiku-5-5", { inputTokens: 1_000, outputTokens: 200, cachedTokens: 0, webSearches: 0 })).toBe(200);
     // An unknown model counts high, so the cap stops early rather than late.
-    expect(costMicros("claude-future-9", { inputTokens: 1_000_000, outputTokens: 0, webSearches: 0 })).toBe(UNKNOWN_PRICE.input * 1_000_000);
+    expect(costMicros("claude-future-9", { inputTokens: 1_000_000, outputTokens: 0, cachedTokens: 0, webSearches: 0 })).toBe(UNKNOWN_PRICE.input * 1_000_000);
   });
 });
 
@@ -118,11 +118,11 @@ describe("ask(): the switches, the key and the cap", () => {
 
   test("every reply's tokens are added to this month's row for the feature", async () => {
     const { ai, fake, db } = setup({ settings: allOn() });
-    fake.reply({ usage: { inputTokens: 10_000, outputTokens: 2_000, webSearches: 3 } }).reply({ usage: { inputTokens: 1_000, outputTokens: 100 } });
+    fake.reply({ usage: { inputTokens: 10_000, outputTokens: 2_000, cachedTokens: 4_000, webSearches: 3 } }).reply({ usage: { inputTokens: 1_000, outputTokens: 100 } });
     await ai.ask("bouncer", { system: "s", prompt: "p" });
     await ai.ask("bouncer", { system: "s", prompt: "p" });
     const row = db.query("SELECT * FROM ai_usage").get() as Record<string, unknown>;
-    expect(row).toEqual({ month: "2026-11", feature: "bouncer", calls: 2, input_tokens: 11_000, output_tokens: 2_100, web_searches: 3, cost_micros: 70_000 + 3_000 });
+    expect(row).toEqual({ month: "2026-11", feature: "bouncer", calls: 2, input_tokens: 11_000, output_tokens: 2_100, cached_tokens: 4_000, web_searches: 3, cost_micros: 70_000 + 3_000 });
     expect(ai.spend()).toMatchObject({ month: "2026-11", capUsd: 5, totalUsd: 0.07 });
   });
 

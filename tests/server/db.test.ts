@@ -22,7 +22,7 @@ const EXPECTED: Record<string, string[]> = {
   sudden_deaths: ["night_id", "seq", "position", "team_ids", "question_id", "right_ids"],
   results: ["night_id", "team_id", "position", "shared", "total", "round_scores", "round_wins", "decided_by"],
   host_sessions: ["token_hash", "created_at", "last_seen_at", "expires_at"],
-  ai_usage: ["month", "feature", "calls", "input_tokens", "output_tokens", "web_searches", "cost_micros"],
+  ai_usage: ["month", "feature", "calls", "input_tokens", "output_tokens", "web_searches", "cost_micros", "cached_tokens"],
 };
 
 describe("database (TECH-SPEC 6.2)", () => {
@@ -73,6 +73,14 @@ describe("database (TECH-SPEC 6.2)", () => {
     const last = MIGRATIONS.at(-1)!.version;
     expect(() => migrate(db, [...MIGRATIONS, { version: last + 1, name: "bad", sql: "CREATE TABLE nights (x)" }])).toThrow();
     expect(schemaVersion(db)).toBe(last);
+    db.close();
+  });
+
+  test("006 adds cached_tokens to a database already at version 5, keeping its rows", () => {
+    const db = openDb(dbPath(), MIGRATIONS.slice(0, 5));
+    db.query("INSERT INTO ai_usage (month, feature, calls, input_tokens) VALUES ('2026-11', 'bouncer', 1, 500)").run();
+    migrate(db);
+    expect(db.query("SELECT input_tokens, cached_tokens FROM ai_usage").get()).toEqual({ input_tokens: 500, cached_tokens: 0 });
     db.close();
   });
 
