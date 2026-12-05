@@ -11,7 +11,6 @@ CREATE TABLE ai_usage (
   calls          INTEGER NOT NULL DEFAULT 0, -- replies received (failed calls that were not billed are not counted)
   input_tokens   INTEGER NOT NULL DEFAULT 0,
   output_tokens  INTEGER NOT NULL DEFAULT 0, -- includes the model's thinking, which is billed as output
-  cached_tokens  INTEGER NOT NULL DEFAULT 0, -- input tokens the provider served from its cache (billed lower)
   web_searches   INTEGER NOT NULL DEFAULT 0,
   cost_micros    INTEGER NOT NULL DEFAULT 0, -- estimated cost in millionths of a US dollar
   PRIMARY KEY (month, feature)

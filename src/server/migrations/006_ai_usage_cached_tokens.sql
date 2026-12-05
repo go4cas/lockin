@@ -1,0 +1,1 @@
+ALTER TABLE ai_usage ADD COLUMN cached_tokens INTEGER NOT NULL DEFAULT 0; -- input tokens the provider served from its cache (billed lower); part of input_tokens
