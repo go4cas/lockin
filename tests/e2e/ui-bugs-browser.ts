@@ -197,6 +197,25 @@ async function main() {
     check(!!rows72["Three Rounds"]?.off && rows72["Three Rounds"]?.status === "Open night" && rows72["Three Rounds"]?.link === "", `UI-72 another ready quiz: greyed "${rows72["Three Rounds"]?.status}", no link`);
     check(/Running now.*Ready Quiz/.test(banner72.text) && banner72.link === "/host/run", `UI-72 banner: "${banner72.text}" -> ${banner72.link}`);
     check(rows72["Uneven Rounds"]?.meta === "2 rounds · 3 questions", `UI-73 uneven quiz row: "${rows72["Uneven Rounds"]?.meta}"`);
+    // UI-82: after a duplicate (and a delete) the list shows once, not twice, while a night runs
+    const copies82 = () => lib72.evaluate(() => ({ tools: document.querySelectorAll(".lib-tools").length, banners: document.querySelectorAll(".banner.running-night").length, tables: document.querySelectorAll("table.lib").length }));
+    const row82 = (t: string) => lib72.locator(".lib tbody tr", { has: lib72.locator(".lib-name a", { hasText: new RegExp(`^${t}$`) }) }).first();
+    await row82("Three Rounds").locator("button.more").click();
+    await lib72.locator('.menu:not([hidden]) [role=menuitem]', { hasText: "Duplicate" }).click();
+    await lib72.locator("dialog.dlg input").fill("Copy of Three Rounds");
+    await lib72.locator('dialog.dlg button[type=submit]').click();
+    await lib72.waitForSelector('.lib-name a:text-is("Copy of Three Rounds")', { timeout: 5000 });
+    await lib72.waitForTimeout(400);
+    const afterCopy = await copies82();
+    await row82("Copy of Three Rounds").locator("button.more").click();
+    await lib72.locator('.menu:not([hidden]) [role=menuitem]', { hasText: "Delete" }).first().click();
+    await lib72.locator('dialog.dlg button[type=submit]').click();
+    await lib72.waitForFunction(() => ![...document.querySelectorAll(".lib-name a")].some((a) => a.textContent?.trim() === "Copy of Three Rounds"), null, { timeout: 5000 });
+    await lib72.waitForTimeout(400);
+    const afterDelete = await copies82();
+    await lib72.screenshot({ path: join(OUT, "ui-82-quizzes-after-delete.png"), fullPage: true });
+    check(afterCopy.tools === 1 && afterCopy.banners === 1 && afterCopy.tables === 1 && afterDelete.tools === 1 && afterDelete.banners === 1 && afterDelete.tables === 1,
+      `UI-82 the Quizzes list shows once after a duplicate ${JSON.stringify(afterCopy)} and a delete ${JSON.stringify(afterDelete)}`);
     await lib72.close();
 
     // UI-28: the version shows after the credit on the phone and the display
