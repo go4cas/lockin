@@ -3,7 +3,7 @@
 // ticks the questions to check (all, by default) and presses Check. Findings come back most
 // important first: wrong answer (with a source), could be read two ways (with extra accepted
 // answers), out of date, spelling and clarity, theme. Each has Apply (when Bouncer has a fix)
-// or Dismiss. Nothing changes until the host taps Apply, and Apply refuses when the question
+// or Dismiss, and Remove question (UI-87) for one that is better gone. Nothing changes until the host taps Apply, and Apply refuses when the question
 // was edited since the check.
 //
 // Arrow 1.0.6 (pitfalls in docs/NOTES.md): rows hold plain values and their keys carry a
@@ -81,9 +81,11 @@ export function applyFix(q, f, snap) {
 
 /**
  * `key`: the round's id, or "sd"; `questions`: the list being checked (a round's, or Sudden death's), live; `find`: a question
- * and its number by id, or null once deleted; `open`: shows a question in the editor.
+ * and its number by id, or null once deleted; `open`: shows a question in the editor; `remove`:
+ * deletes a question after the host confirms, true when it went.
  * @param {{ key: string, questions: () => Question[], roundTitle: () => string, quizTitle: () => string,
- *   find: (id: string) => { q: Question, n: number } | null, open: (id: string) => void }} ctx
+ *   find: (id: string) => { q: Question, n: number } | null, open: (id: string) => void,
+ *   remove: (id: string) => Promise<boolean> }} ctx
  */
 export function checkPanel(ctx) {
   /** @type {CheckMemory} */
@@ -187,6 +189,20 @@ export function checkPanel(ctx) {
     remember();
   }
 
+  /** Removes the finding's question from the quiz, and every finding about it. @param {Finding} f */
+  async function remove(f) {
+    const at = ctx.find(f.questionId);
+    if (!at) { stale.set(f.id, "This question is gone."); showFindings(); return; }
+    const n = at.n;
+    if (!(await ctx.remove(f.questionId))) return;
+    mem.findings = mem.findings.filter((x) => x.questionId !== f.questionId);
+    snaps.delete(f.questionId);
+    fillPicks([...picked]);   // the pick list loses it too, and renumbers
+    st.note = `Removed question ${n}.`;
+    showFindings();
+    remember();
+  }
+
   /** @param {Finding} f */
   function dismiss(f) {
     mem.findings = mem.findings.filter((x) => x.id !== f.id);
@@ -222,6 +238,7 @@ export function checkPanel(ctx) {
       <div class="row">
         <button type="button" class="btn primary small" hidden="${!f.fix || why !== ""}" @click="${() => apply(f)}">Apply</button>
         <button type="button" class="btn ghost small" @click="${() => dismiss(f)}">Dismiss</button>
+        <button type="button" class="btn danger small bc-remove" hidden="${!at}" @click="${() => remove(f)}">Remove question</button>
       </div>
     </li>`.key(`${gen}:${f.id}`);
   };

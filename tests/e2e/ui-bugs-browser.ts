@@ -44,6 +44,7 @@
 // UI-61: the team cap is called "Team limit".
 // UI-62: a sudden-death question can have a picture (builder; display and phones show it).
 // UI-67: an untitled round takes the category name of questions imported from Open Trivia DB.
+// UI-87: "Remove question" on a Bouncer finding deletes that question after a confirm (AI mocked).
 // UI-65: Run night shows the credit footer, under the console when a night is open.
 // UI-70: an empty lobby shows Start the quiz greyed out with a hint, not a bare "Waiting…".
 // UI-64: the outline column grows with the page gutter, so wide screens keep the round titles.
@@ -625,6 +626,46 @@ async function main() {
     const named = await rnd.waitForFunction(() => (document.getElementById("round-title") as HTMLInputElement | null)?.value === "Geography", null, { timeout: 5000 }).then(() => true, () => false);
     const navTitle = await rnd.evaluate(() => [...document.querySelectorAll(".b-side .b-round .b-t")].map((t) => t.textContent?.trim()).pop());
     check(named && navTitle === "Geography", `UI-67 import from one category into an untitled round names it: title "${await rnd.inputValue("#round-title")}", nav "${navTitle}"`);
+    // UI-87: "Remove question" on a Bouncer finding deletes that question after a confirm and stays on the round (AI mocked)
+    let bouncerIds: string[] = [];
+    await rnd.route("**/api/ai/builder", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ bouncer: { ok: true, why: "" }, brewmaster: { ok: true, why: "" } }) }));
+    await rnd.route("**/api/ai/bouncer", (route) => {
+      bouncerIds = (route.request().postDataJSON() as { questions: { id: string }[] }).questions.map((q) => q.id);
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ job: "j87" }) });
+    });
+    await rnd.route("**/api/ai/jobs/j87", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ state: "done", result: { checked: 2, findings: [
+      { id: "f1", questionId: bouncerIds[0], kind: "wrong_answer", message: "Garbled: this can't be fixed with a small change.", source: null, fix: null },
+      { id: "f2", questionId: bouncerIds[1], kind: "wrong_answer", message: "Bogota is in Colombia; Lima is Peru's capital.", source: null, fix: null },
+    ] } }) }));
+    // The builder asked once at load (AI off here): ask again through the page's own module.
+    await rnd.evaluate(async () => {
+      const url = performance.getEntriesByType("resource").map((e) => e.name).find((u) => /\/ai-help\.js(\?|$)/.test(u));
+      if (!url) throw new Error("ai-help.js not loaded");
+      await ((await import(url)) as { loadAiHelp: () => Promise<void> }).loadAiHelp();
+    });
+    await rnd.click('.b-pane button:has-text("Check questions")');
+    const bc = 'section[aria-label="Check questions with Bouncer"]';
+    await rnd.click(`${bc} button:has-text("Tick all")`);
+    await rnd.click(`${bc} button.primary:has-text("Check 2 questions")`);
+    await rnd.waitForSelector(".bc-list .bc-row", { timeout: 10000 });
+    const errs87 = problems.length;
+    const removeButtons = await rnd.locator(".bc-list .bc-row button:has-text(\"Remove question\")").count();
+    await rnd.locator(".bc-list .bc-row").first().locator('button:has-text("Remove question")').click();
+    const asked87 = await rnd.waitForSelector("dialog.dlg[open]", { timeout: 3000 }).then(async (d) => (await d.textContent()) ?? "", () => "");
+    await rnd.click("dialog.dlg[open] button.danger");
+    await rnd.waitForFunction(() => document.querySelectorAll(".b-pane .q-list li").length === 1, null, { timeout: 5000 }).catch(() => undefined);
+    await rnd.waitForTimeout(300);
+    const after87 = await rnd.evaluate(() => ({
+      qs: [...document.querySelectorAll(".b-pane .q-list li a")].map((a) => a.textContent?.trim()),
+      picks: [...document.querySelectorAll('section[aria-label="Check questions with Bouncer"] .bc-pick .rv-row')].map((r) => r.textContent?.replace(/\s+/g, " ").trim()),
+      findings: [...document.querySelectorAll(".bc-list .bc-row .bc-head a")].map((a) => a.textContent?.trim()),
+      note: document.querySelector('section[aria-label="Check questions with Bouncer"] .imp-note')?.textContent?.trim(),
+      title: (document.getElementById("round-title") as HTMLInputElement | null)?.value,
+    }));
+    await rnd.screenshot({ path: join(OUT, "ui-87-remove-question.png") });
+    check(removeButtons === 2 && /Remove this question\?/.test(asked87) && after87.qs.join("/") === "What is the capital of Peru?" && after87.findings.join("/") === "Question 1" && after87.picks.join("/").replace(/\s+/g, "") === "1Whatisthecapitalof Peru?".replace(/\s+/g, "") && after87.note === "Removed question 1." && after87.title === "Geography" && problems.length === errs87,
+      `UI-87 Remove question: ${removeButtons} buttons, dialog "${asked87.slice(0, 40)}", round now ${after87.qs.join("/")}, findings ${after87.findings.join("/")}, pick list ${after87.picks.join("/")}, note "${after87.note}", still on "${after87.title}", errors ${problems.length - errs87}`);
+    await rnd.click('.b-pane button:has-text("Check questions")');   // close the panel
     await rnd.click('.b-pane button:has-text("Delete round")');   // leave the quiz ready for UI-34
     await rnd.click("dialog.dlg[open] button.danger");
     await rnd.waitForFunction(() => document.querySelectorAll(".b-side .b-round").length === 2, null, { timeout: 5000 });

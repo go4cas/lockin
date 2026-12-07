@@ -1222,3 +1222,7 @@ An independent security audit of main `5c737ca` (after PR #108), commissioned by
 - The Open Trivia DB import shares the review list and still starts with nothing ticked (it has no check).
 - Console only; no data or schema change.
 
+## Remove question from a Bouncer finding (Cas, 2026-12-07): UI-87
+- Each finding has **Remove question** beside Dismiss (Apply stays for findings with a small fix). It asks with the same dialog as Delete, removes the question from its round or Sudden death, drops every finding about it and stays on the round, with "Removed question N." as the note.
+- Console only; the quiz saves as after any other delete. No data or schema change.
+

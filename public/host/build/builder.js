@@ -275,6 +275,25 @@ export function mountBuilder(root, quizId) {
     });
   }
 
+  /**
+   * "Remove question" on a Bouncer finding (UI-87, Cas 2026-12-07): deletes the question from
+   * its list after the same dialog as Delete, without leaving the round. True when it went.
+   * @param {string} id
+   */
+  async function removeQuestion(id) {
+    const f = findQuestion(id);
+    if (!f) return false;
+    if (!(await askDelete("Remove this question?", `“${short(f.q.text, 60)}” and its answer go from the quiz. This can't be undone.`, "Remove question"))) return false;
+    const g = findQuestion(id);
+    if (!g) return false;
+    // In a later task, like the other deletes, so no row is taken down mid-draw (UI-45).
+    await new Promise((done) => afterDraw(() => { done(undefined); }));
+    const h = findQuestion(id);
+    if (!h) return false;
+    h.list.splice(h.i, 1);
+    return true;
+  }
+
   /** @param {Question} q @param {string} type */
   function setType(q, type) {
     if (q.answer.type === type) return;
@@ -576,6 +595,7 @@ export function mountBuilder(root, quizId) {
     key, questions: list, roundTitle: title, quizTitle: () => d().title,
     find: (id) => { const f = findQuestion(id); return f ? { q: f.q, n: f.i + 1 } : null; },
     open: (id) => select("question", id),
+    remove: removeQuestion,
   });
 
   /** @param {Round} r */
