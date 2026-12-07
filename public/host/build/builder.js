@@ -190,12 +190,28 @@ export function mountBuilder(root, quizId) {
     list.splice(j, 0, item);
   }
 
+  /**
+   * UI-84 (Cas 2026-12-07): a new round or question puts the cursor in its first field. The editor
+   * is drawn a tick after select(), so this waits for the field (up to about half a second).
+   * @param {string} id
+   */
+  function focusWhenDrawn(id) {
+    let tries = 0;
+    const go = () => {
+      const el = /** @type {HTMLInputElement | HTMLTextAreaElement | null} */ (root.querySelector(`.b-editor #${id}`));
+      if (el && el.offsetParent !== null) { el.focus({ preventScroll: true }); return; }
+      if (++tries < 20) setTimeout(go, 25);
+    };
+    setTimeout(go, 0);
+  }
+
   function addRound() {
     const quiz = d();
     if (quiz.rounds.length >= 20) return;
     const round = { id: newId("r-"), title: "", questions: [emptyQuestion()] };
     quiz.rounds.push(round);
     select("round", round.id);
+    focusWhenDrawn("round-title");
   }
 
   /** @param {Question[]} list @param {number} max @param {boolean} sd */
@@ -204,6 +220,7 @@ export function mountBuilder(root, quizId) {
     const q = emptyQuestion();
     list.push(q);
     select(sd ? "question" : "question", q.id);
+    focusWhenDrawn("q-text");
   }
 
   /** The design system's dialog for a delete (UI-41). @param {string} title @param {string} text @param {string} ok */
