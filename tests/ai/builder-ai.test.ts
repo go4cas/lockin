@@ -430,7 +430,7 @@ describe("routes", () => {
 
 describe("builder: Apply and the review list", async () => {
   const { applyFix, fixLine } = await import("../../public/host/build/checker.js");
-  const { createReviewList, reviewMemory } = await import("../../public/host/build/review-list.js");
+  const { createReviewList, passedCheck, reviewMemory } = await import("../../public/host/build/review-list.js");
   const snapOf = (q: DraftQuestion) => ({ text: q.text, answer: JSON.stringify(q.answer) });
   const finding = (fix: unknown) => ({ id: "f1", questionId: "q-aaaaaaaa", kind: "spelling" as const, message: "m", source: null, fix: fix as never });
 
@@ -477,5 +477,22 @@ describe("builder: Apply and the review list", async () => {
     one.replaceUnkept([c("d")]);   // nothing unticked: d is added at the end
     two.reload();
     expect(two.state.items.map((x: { key: string }) => x.key)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  test("UI-86: brewed questions Bouncer passed start ticked; ⚠ and not checked start unticked; the host can change any", () => {
+    const c = (key: string, state: "ok" | "warn" | "unchecked") => ({ key, question: text(`q-${key.padEnd(8, "0")}`, key, ["a"]), meta: "", check: { state, message: "", source: null } });
+    const list = createReviewList({ label: "x" });
+    list.set([c("a", "ok"), c("b", "warn"), c("c", "ok"), c("d", "unchecked")], passedCheck);
+    expect(list.state.count).toBe(2);
+    expect(list.kept().map((x: { key: string }) => x.key)).toEqual(["a", "c"]);
+    // Brew again replaces the unticked ones; new ✓ ones start ticked, the ticked ones stay.
+    list.replaceUnkept([c("e", "ok"), c("f", "warn")], passedCheck);
+    expect(list.state.items.map((x: { key: string }) => x.key)).toEqual(["a", "e", "c", "f"]);
+    expect(list.kept().map((x: { key: string }) => x.key)).toEqual(["a", "e", "c"]);
+    list.tickAll(false);
+    expect(list.state.count).toBe(0);
+    // Open Trivia DB's import keeps starting with nothing ticked.
+    list.set([c("g", "ok")]);
+    expect(list.state.count).toBe(0);
   });
 });
