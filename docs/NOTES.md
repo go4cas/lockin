@@ -747,7 +747,7 @@ Regular. Buttons stay plain ("Brew questions", "Check questions").
   (one, several or a mix), difficulty and "family friendly". The round title is the topic. The
   round's existing questions are sent too, so it doesn't repeat them.
 - Results come back **already checked by Bouncer**, each with ✓ or ⚠ and the reason. The host
-  ticks which to keep (or all). For the rest: "Brew again" (same count, avoiding the dropped ones)
+  ticks which to keep (or all); the ✓ ones start ticked (UI-86, Cas 2026-12-07). For the rest: "Brew again" (same count, avoiding the dropped ones)
   or write them by hand.
 - **Suggest a question** is the same feature with a count of 1, started from a button in a round.
 - Text, multiple choice, number, closest and date or time questions only. No pictures or clips.
@@ -1216,4 +1216,9 @@ An independent security audit of main `5c737ca` (after PR #108), commissioned by
 - **Fix:** the prompt now has Bouncer check every question's facts with web_search (one search may cover several questions) and never give a URL from memory. The Anthropic provider returns the URLs of the pages the searches found (`AskResult.sources`), and a finding's source that is not one of them is dropped; the finding stays.
 - **Cost:** a check now does make searches, up to `searchesFor(n)` (one a question, 3 to 20) at $0.01 each, which is what the "about $0.15 a round" copy already assumed. The hard cap still reserves the worst case first.
 - To confirm on the live server after the update: run one Check questions and see Searches above 0 for Bouncer.
+
+## Brew results start with the ✓ ones ticked (Cas, 2026-12-07): UI-86
+- Brewed questions Bouncer passed (✓) start ticked; ⚠ and "Not checked" ones start unticked, so a doubtful question is never added by mistake. The host can still tick or untick any, and Tick all / Untick all stay. "Brew again" keeps the ticked ones and new ✓ ones start ticked too.
+- The Open Trivia DB import shares the review list and still starts with nothing ticked (it has no check).
+- Console only; no data or schema change.
 
