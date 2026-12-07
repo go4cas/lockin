@@ -2,7 +2,7 @@
 // Brewmaster (H-32): "Brew questions" in a round (Cas, 2026-11-30). The host picks how many,
 // the answer types (one, several or a mix), the difficulty and "family friendly"; the round's
 // title is the topic. Bouncer checks every brewed question first, so each comes back with ✓ or
-// ⚠ and the reason. The host ticks the keepers, brews again to replace the rest, or writes their
+// ⚠ and the reason. The ✓ ones start ticked (UI-86); the host changes any tick, brews again to replace the rest, or writes their
 // own. "Suggest a question" is the same brew with a count of 1.
 //
 // The review list is the Open Trivia DB import's (review-list.js), so both work the same way.
@@ -10,7 +10,7 @@ import { html, reactive } from "/vendor/arrow/index.mjs";
 import { spinner } from "../loading.js";
 import { ApiError } from "./api.js";
 import { aiHelp, loadAiHelp, runJob } from "./ai-help.js";
-import { createReviewList, reviewMemory } from "./review-list.js";
+import { createReviewList, passedCheck, reviewMemory } from "./review-list.js";
 
 /** @typedef {import("../../../src/shared/formats").DraftQuestion} DraftQuestion */
 /** @typedef {import("../../../src/shared/ai-api").BrewType} BrewType */
@@ -110,7 +110,7 @@ export function brewPanel(ctx) {
       for (const c of res.candidates) brewed.push(c.question.text);
       const warn = res.candidates.filter((c) => c.check.state === "warn").length;
       const notes = [];
-      if (warn > 0) notes.push(`Bouncer has doubts about ${warn}: read why before you keep ${warn === 1 ? "it" : "them"}.`);
+      if (warn > 0) notes.push(`Bouncer has doubts about ${warn}, so ${warn === 1 ? "it starts" : "they start"} unticked: read why before you keep ${warn === 1 ? "it" : "them"}.`);
       if (res.candidates.length < count) notes.push(`Brewmaster wrote ${res.candidates.length} of ${count}${res.dropped > 0 ? ": some didn't fit Lock-In's rules" : ""}. Brew again for more.`);
       st.note = notes.join(" ");
       return res.candidates.map((c) => ({
@@ -128,13 +128,13 @@ export function brewPanel(ctx) {
   }
 
   async function brewFirst() {
-    await brew(Math.max(1, Math.min(Math.floor(st.count) || 1, most())), (out) => list.set(out));
+    await brew(Math.max(1, Math.min(Math.floor(st.count) || 1, most())), (out) => list.set(out, passedCheck));
   }
 
   async function brewAgain() {
     const n = list.unkept();
     if (n === 0) return;
-    await brew(Math.min(n, BREW_MAX), (out) => list.replaceUnkept(out));
+    await brew(Math.min(n, BREW_MAX), (out) => list.replaceUnkept(out, passedCheck));
   }
 
   /** "Suggest a question": one question with the panel's settings, straight away. */

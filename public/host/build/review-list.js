@@ -45,6 +45,13 @@ export function answerLine(q) {
 export const reviewMemory = () => ({ items: [], kept: new Set() });
 
 /**
+ * Brewed questions that start ticked (UI-86, Cas 2026-12-07): the ones Bouncer passed (✓).
+ * A ⚠ or "Not checked" one starts unticked, so it is never added by mistake.
+ * @param {Candidate} c
+ */
+export const passedCheck = (c) => !!c.check && c.check.state === "ok";
+
+/**
  * Makes a review list. `view()` is its template; mount it once and keep it mounted.
  * @param {{ label: string, memory?: ReviewMemory }} opts label for screen readers, e.g. "Questions from Open Trivia DB"
  */
@@ -96,8 +103,15 @@ export function createReviewList(opts) {
 
   return {
     state,
-    /** Shows a new set of candidates; nothing is ticked. @param {Candidate[]} items */
-    set(items) { kept.clear(); show(items); },
+    /**
+     * Shows a new set of candidates. Only those `tick` picks start ticked (by default none).
+     * @param {Candidate[]} items @param {(c: Candidate) => boolean} [tick]
+     */
+    set(items, tick) {
+      kept.clear();
+      if (tick) for (const c of items) if (tick(c)) kept.add(c.key);
+      show(items);
+    },
     /** Shows the memory again (another list with the same memory changed it). */
     reload() { show(mem.items); },
     /** Empties the list. */
@@ -108,10 +122,11 @@ export function createReviewList(opts) {
     unkept: () => current().filter((c) => !kept.has(c.key)).length,
     /**
      * Swaps the unticked candidates for new ones, in their places; ticked ones stay.
-     * Leftover unticked places with no new candidate go.
-     * @param {Candidate[]} fresh
+     * Leftover unticked places with no new candidate go. New ones that `tick` picks start ticked.
+     * @param {Candidate[]} fresh @param {(c: Candidate) => boolean} [tick]
      */
-    replaceUnkept(fresh) {
+    replaceUnkept(fresh, tick) {
+      if (tick) for (const c of fresh) if (tick(c)) kept.add(c.key);
       const queue = fresh.slice();
       /** @type {Candidate[]} */
       const out = [];
