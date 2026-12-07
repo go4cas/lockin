@@ -2,7 +2,7 @@
 // for Anthropic: no real API calls.
 import { describe, expect, test } from "bun:test";
 import { BOUNCER_MAX, bouncerPrompt, parseBouncerRequest, saysNothingWrong, searchesFor, smallEdit, toFindings } from "../../src/server/ai/bouncer.ts";
-import { brewPrompt, parseBrewRequest, toQuestion } from "../../src/server/ai/brewmaster.ts";
+import { brewAsk, brewPrompt, parseBrewRequest, selfFlagged, toQuestion } from "../../src/server/ai/brewmaster.ts";
 import { AiJobs } from "../../src/server/ai/jobs.ts";
 import { AiError } from "../../src/server/ai/provider.ts";
 import type { BouncerResult, BrewResult } from "../../src/shared/ai-api.ts";
@@ -121,7 +121,7 @@ describe("Bouncer: findings", () => {
   test("UI-74: the prompts ask for the note to agree with the question", () => {
     expect(bouncerPrompt({ quizTitle: "", roundTitle: "", questions: QS }, "2026-12-03").system).toMatch(/hostNote.*disagrees/);
     expect(bouncerPrompt({ quizTitle: "", roundTitle: "", questions: QS }, "2026-12-03").system).toMatch(/never send a finding whose message says it is correct/);
-    expect(brewPrompt({ quizTitle: "", roundTitle: "Pop", count: 1, types: ["text"], difficulty: "easy", familyFriendly: true, avoid: [] }).system).toMatch(/check it against its own answer and note/);
+    expect(brewPrompt({ quizTitle: "", roundTitle: "Pop", count: 1, types: ["text"], difficulty: "easy", familyFriendly: true, avoid: [] }).system).toMatch(/question, its answer and its note agree on every fact/);
   });
 });
 
@@ -173,6 +173,39 @@ describe("Brewmaster: the request and the questions", () => {
     expect(toQuestion({ ...base, text: "Q?", type: "number", value: "lots" }, all, id)).toBeNull();
     expect(toQuestion({ ...base, text: "Q?", type: "datetime", value: "13 July 1985", precision: "date" }, all, id)).toBeNull();
     expect(toQuestion({ ...base, text: "Q?", type: "text", accepted: [] }, all, id)).toBeNull();
+  });
+});
+
+describe("Brewmaster: drafts it flags itself (UI-83, Cas's one-hit wonders brew)", () => {
+  const t = (text: string, accepted: string[], note = ""): DraftQuestion => ({ id: "q-x", text, ...(note ? { note } : {}), answer: { type: "text", accepted } });
+  const c = (text: string, options: string[], note = ""): DraftQuestion => ({ id: "q-x", text, ...(note ? { note } : {}), answer: { type: "choice", options, correct: 0 } });
+  test("dropped: skip notes, false starts and the answer in the question", () => {
+    expect(selfFlagged(c("Which Dutch-born singer is known for the 1984 hit 'Karma Chameleon'?", ["Boy George", "Limahl"], "Trick question: Boy George is English, not Dutch. Skip this."))).toBe("its note says to skip it");
+    expect(selfFlagged(c("'Mambo No. 5' was a 1999 hit for which US singer?", ["Lou Bega", "Ricky Martin"], "Lou Bega is German; the question's wording is flawed. Skip."))).toBe("its note says to skip it");
+    expect(selfFlagged(t("Which Icelandic-born… no: which Swedish group sang 'Ace of Base'-style hit 'The Sign'?", ["Ace of Base"], "Skip: weak question."))).not.toBe("");
+    expect(selfFlagged(t("Which Icelandic-born… no: which Swedish group sang 'The Sign'?", ["Ace of Base"]))).toBe("a false start in the question");
+    expect(selfFlagged(t("Which Canadian-born Dutch… 'Tubthumping' by Chumbawamba says: 'I get knocked down, but I get up…' what?", ["again"]))).toBe("a false start in the question");
+    expect(selfFlagged(t("Which 1982 song by Toto's rival group Men Without Hats told you that 'We Can Dance'... what is the name of their 1982 hit?", ["The Safety Dance"]))).toBe("a false start in the question");
+    expect(selfFlagged(t("Which colourful 1979 song by The Buggles said that video killed the radio star?", ["Video Killed the Radio Star"]))).toBe("the answer is in the question");
+  });
+  test("kept: good questions, a lyric trailing off inside quotes, an apostrophe, a short answer word", () => {
+    expect(selfFlagged(t("Which one-hit wonder by Los del Río, released in 1993, started a worldwide dance craze?", ["Macarena"], "The Bayside Boys remix topped the US Billboard Hot 100 in 1996 for 14 weeks."))).toBe("");
+    expect(selfFlagged(t("Which 2006 song by Gnarls Barkley, with a title about being mad, topped the UK chart on downloads alone?", ["Crazy"]))).toBe("");
+    expect(selfFlagged(t("Chumbawamba sang 'I get knocked down, but I get up…' what?", ["again"]))).toBe("");
+    expect(selfFlagged(t("Which of Toto's hits is about a continent?", ["Africa"]))).toBe("");
+    expect(selfFlagged(t("Which band sang Rio?", ["Rio", "Duran Duran"]))).toBe("");   // "Rio" is under 4 letters: a title word, not a give-away
+    expect(selfFlagged(c("Which 1990s band's one big hit was 'Blue (Da Ba Dee)'?", ["Aqua", "Eiffel 65"], "Eiffel 65 are Italian; the song came out in 1998."))).toBe("");
+  });
+  test("the prompt asks for spares, the theme read strictly, the answer kept out and a self-check", () => {
+    expect(brewAsk(10)).toBe(13);
+    expect(brewAsk(1)).toBe(2);
+    const p = brewPrompt({ quizTitle: "", roundTitle: "One-hit wonders", count: 10, types: ["text", "choice"], difficulty: "mixed", familyFriendly: true, avoid: [] }, brewAsk(10));
+    expect(p.prompt).toContain("Write 13 questions");
+    expect(p.system).toMatch(/topic, read strictly/);
+    expect(p.system).toMatch(/must not appear in the question/);
+    expect(p.system).toMatch(/no false starts/);
+    expect(p.system).toMatch(/never advice about the question/);
+    expect(bouncerPrompt({ quizTitle: "", roundTitle: "One-hit wonders", questions: QS }, "2026-12-07").system).toMatch(/Off topic: <why/);
   });
 });
 
@@ -371,6 +404,7 @@ describe("routes", () => {
         brewed({ text: "Who had a hit with Wake Me Up Before You Go-Go?", type: "choice", options: ["Wham!", "ABC", "a-ha"], correctOption: 0 }),
         brewed({ text: "Which band sang Rio?", type: "text", accepted: ["Duran Duran"] }),                 // repeated
       ] } })
+      .reply({ json: { questions: [] } })   // UI-83: still short, so one more brew (this one finds nothing new)
       .reply({ json: { findings: [] } });
     const s = await startTestServer({ ai: { provider: fake } });
     try {
@@ -383,13 +417,16 @@ describe("routes", () => {
       expect(r.candidates.map((c) => c.question.text)).toEqual(["Which band sang Rio?", "Who had a hit with Wake Me Up Before You Go-Go?"]);
       expect(r.candidates.every((c) => /^q-[a-z0-9]{8}$/.test(c.question.id))).toBe(true);
       expect(r.candidates.map((c) => c.check.state)).toEqual(["ok", "ok"]);
-      expect(fake.calls).toHaveLength(2);
+      expect(fake.calls).toHaveLength(3);
       expect(fake.calls[0]!.webSearch).toBeUndefined();
       expect(fake.calls[0]!.prompt).toContain("Who sang Thriller?");
-      expect(fake.calls[1]!.webSearch).toBeDefined();
-      expect(fake.calls[1]!.prompt).toContain("Which band sang Rio?");
+      expect(fake.calls[0]!.prompt).toContain(`Write ${brewAsk(3)} questions`);
+      expect(fake.calls[1]!.prompt).toContain("Write 2 questions");   // the one missing, plus a spare
+      expect(fake.calls[1]!.prompt).toContain("Which band sang Rio?");   // kept ones are not repeated
+      expect(fake.calls[2]!.webSearch).toBeDefined();
+      expect(fake.calls[2]!.prompt).toContain("Which band sang Rio?");
       const spend = (await (await s.fetch("/api/ai", { cookie })).json()).spend;
-      expect(spend.byUse).toEqual([expect.objectContaining({ use: "brewmaster", calls: 2 })]);
+      expect(spend.byUse).toEqual([expect.objectContaining({ use: "brewmaster", calls: 3 })]);
     } finally { await s.stop(); }
   });
 

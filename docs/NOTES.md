@@ -1205,6 +1205,12 @@ An independent security audit of main `5c737ca` (after PR #108), commissioned by
 - **Bouncer and the host note (UI-74):** a question whose own note contradicts it must never get ✓. Bouncer now reads the note against the question and answer and reports a contradiction as wrong_answer, with a small fix of the question text where the wrong fact is in the question. Findings that say nothing is wrong are not sent (prompt) and are dropped (code, `saysNothingWrong`), so a ⚠ always names a real problem. Brewmaster is asked to check each question against its note first. Not yet tried against the real API: worth one brew on the live install.
 - **Marked wrong too (UI-80, Cas 2026-12-03):** with "Just mark them right", a group the host rejected (or a choice answer marked wrong at the lock) also shows its Wrong badge and Change, so every marked row looks the same and only answers still to mark have Accept and Reject.
 
+## Brewmaster quality (Cas, 2026-12-07, v0.4.6 live brew): UI-83
+- **Drafts it flags itself are dropped in code**, before Bouncer: a note that says skip/flawed/trick question, a false start in the question ("… no: which …", "…" outside quotes), or a typed answer of 4+ letters found as whole words in the question. A lyric that trails off inside quotes is fine.
+- **Spares and one top-up:** the first brew asks for `brewAsk(n)` (n plus about a quarter, at least one). If good drafts are still short, one more brew asks for the gap plus a spare, avoiding what was kept and dropped. No third try: the review list's "Brewmaster wrote X of Y" covers the rest. Cost: at most one extra call per brew, inside the hard cap.
+- **Theme** stays a prompt and Bouncer job (no code check can judge "one-hit wonder"). Bouncer's theme message is one sentence, "Off topic: <why>".
+- No data or schema change.
+
 ## Brew results start with the ✓ ones ticked (Cas, 2026-12-07): UI-86
 - Brewed questions Bouncer passed (✓) start ticked; ⚠ and "Not checked" ones start unticked, so a doubtful question is never added by mistake. The host can still tick or untick any, and Tick all / Untick all stay. "Brew again" keeps the ticked ones and new ✓ ones start ticked too.
 - The Open Trivia DB import shares the review list and still starts with nothing ticked (it has no check).
