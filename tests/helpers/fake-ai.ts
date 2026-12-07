@@ -8,7 +8,7 @@
 import { AiError, type AiErrorKind, type AiProvider, type AskCall, type AskResult, type AskUsage } from "../../src/server/ai/provider.ts";
 
 type Step =
-  | { kind: "ok"; text?: string; json?: unknown; usage?: Partial<AskUsage>; model?: string; delayMs?: number }
+  | { kind: "ok"; text?: string; json?: unknown; usage?: Partial<AskUsage>; model?: string; delayMs?: number; sources?: string[] }
   | { kind: "error"; error: AiErrorKind; message?: string; usage?: Partial<AskUsage> };
 
 const usageOf = (u: Partial<AskUsage> = {}): AskUsage => ({ inputTokens: u.inputTokens ?? 100, outputTokens: u.outputTokens ?? 20, webSearches: u.webSearches ?? 0 });
@@ -19,7 +19,7 @@ export class FakeAi implements AiProvider {
   private steps: Step[] = [];
 
   /** Queues the next answer. With nothing queued, the fake answers "OK". */
-  reply(r: { text?: string; json?: unknown; usage?: Partial<AskUsage>; model?: string; delayMs?: number } = {}): this {
+  reply(r: { text?: string; json?: unknown; usage?: Partial<AskUsage>; model?: string; delayMs?: number; sources?: string[] } = {}): this {
     this.steps.push({ kind: "ok", ...r });
     return this;
   }
@@ -36,6 +36,6 @@ export class FakeAi implements AiProvider {
     if (step.kind === "error") throw new AiError(step.error, step.message ?? step.error, step.usage ? usageOf(step.usage) : undefined, call.model);
     if (step.delayMs) await new Promise((r) => setTimeout(r, step.delayMs));
     const text = step.text ?? (step.json !== undefined ? JSON.stringify(step.json) : "OK");
-    return { text, ...(step.json !== undefined ? { json: step.json } : {}), usage: usageOf(step.usage), model: step.model ?? call.model };
+    return { text, ...(step.json !== undefined ? { json: step.json } : {}), usage: usageOf(step.usage), model: step.model ?? call.model, ...(step.sources ? { sources: step.sources } : {}) };
   }
 }
