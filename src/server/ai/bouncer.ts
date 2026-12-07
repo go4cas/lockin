@@ -55,7 +55,7 @@ Report these kinds of problem:
 - ambiguous: another answer could fairly be marked right too ("JFK" for "Kennedy", a nickname, a common alternative spelling, a second person or thing that also fits the question), or a multiple choice question has more than one right option. For a typed answer, list the extra answers that should be accepted.
 - out_of_date: the answer depends on when it is asked (a current holder, the latest, the most recent, someone's age, a record) and has changed, or may change before the night.
 - spelling: a spelling, grammar or punctuation mistake, or a question that is unclear about what it is asking.
-- theme: the question does not fit the round's title. Only when there is a round title.
+- theme: the question does not fit the round's title, read strictly (in a "One-hit wonders" round, an act with several hits is off topic). Only when there is a round title.
 
 Checking facts:
 - Use the web_search tool to check the facts: each question's answer, and any name, date, place or number the question or its note states. One search can cover several questions. Your own memory is not enough, however sure you are: quiz questions are often slightly wrong.
@@ -75,7 +75,7 @@ Rules:
 For each problem give:
 - questionId: the question's id.
 - kind: one of the kinds above.
-- message: one or two short, plain sentences for the quiz master saying what is wrong.
+- message: one or two short, plain sentences for the quiz master saying what is wrong. Say only this finding's problem, not your reasoning or what is fine. For theme, one short sentence in this form: Off topic: <why it doesn't fit the round>.
 - sourceUrl and sourceTitle: a page that backs up a wrong_answer or out_of_date finding; empty strings otherwise.
 - fixText: for spelling, ambiguous or out_of_date, the question text with only the problem fixed; for a wrong_answer where the wrong fact is in the question text, the question text with only that fact fixed; otherwise an empty string.
 - addAccepted: for an ambiguous typed answer, the extra answers to accept; otherwise an empty list.
