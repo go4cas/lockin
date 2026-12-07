@@ -93,6 +93,25 @@ describe("Bouncer: findings", () => {
     expect(f[1]!.fix).toEqual({ type: "answer", answer: { type: "number", value: 15 } });
   });
 
+  test("UI-85: a source the searches did not find is dropped (it came from memory); no searches, no sources", () => {
+    const two = { findings: [
+      raw({ kind: "wrong_answer", message: "a", correctAnswer: "Lincoln", sourceUrl: "https://en.wikipedia.org/wiki/Abraham_Lincoln#Death", sourceTitle: "Lincoln" }),
+      raw({ questionId: "q-cccccccc", kind: "wrong_answer", message: "15 players.", correctAnswer: "15", sourceUrl: "https://example.org/made-up" }),
+    ] };
+    const f = toFindings(two, QS, ["https://en.wikipedia.org/wiki/Abraham_Lincoln/", "https://example.org/rugby"]);
+    expect(f[0]!.source).toEqual({ title: "Lincoln", url: "https://en.wikipedia.org/wiki/Abraham_Lincoln#Death" });
+    expect(f[1]!.source).toBeNull();
+    expect(f[1]!.message).toBe("15 players.");   // the finding itself stays
+    expect(toFindings(two, QS, []).map((x) => x.source)).toEqual([null, null]);
+  });
+
+  test("UI-85: the prompt has Bouncer search for every fact, and never cite from memory", () => {
+    const { system } = bouncerPrompt({ quizTitle: "", roundTitle: "", questions: QS }, "2026-12-07");
+    expect(system).toMatch(/Use the web_search tool to check the facts/);
+    expect(system).toMatch(/Your own memory is not enough/);
+    expect(system).toMatch(/Never give a URL from memory/);
+  });
+
   test("wrong answers: the fix keeps the answer type; a 'wrong answer' that names the given answer is no finding", () => {
     const f = toFindings({ findings: [
       raw({ kind: "wrong_answer", message: "Same answer.", correctAnswer: "kennedy" }),
@@ -328,7 +347,7 @@ describe("routes", () => {
   });
 
   test("Bouncer: a check with web search and structured findings, counted under Bouncer", async () => {
-    const fake = new FakeAi().reply({ json: { findings: [raw({ questionId: "q-bbbbbbbb", kind: "wrong_answer", message: "It's Canberra.", correctOption: 1, sourceUrl: "https://example.org/canberra", sourceTitle: "Canberra" })] }, usage: { inputTokens: 2000, outputTokens: 500, webSearches: 2 } });
+    const fake = new FakeAi().reply({ json: { findings: [raw({ questionId: "q-bbbbbbbb", kind: "wrong_answer", message: "It's Canberra.", correctOption: 1, sourceUrl: "https://example.org/canberra", sourceTitle: "Canberra" })] }, usage: { inputTokens: 2000, outputTokens: 500, webSearches: 2 }, sources: ["https://example.org/canberra/", "https://example.org/sydney"] });
     const s = await startTestServer({ ai: { provider: fake } });
     try {
       const cookie = await s.signIn();

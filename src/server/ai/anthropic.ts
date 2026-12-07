@@ -26,7 +26,7 @@ export interface AnthropicOptions {
 }
 
 type Json = Record<string, unknown>;
-type Block = { type: string; text?: string };
+type Block = { type: string; text?: string; content?: unknown };
 
 const zero = (): AskUsage => ({ inputTokens: 0, outputTokens: 0, webSearches: 0 });
 const add = (a: AskUsage, b: AskUsage): AskUsage => ({
@@ -45,6 +45,20 @@ export function usageOf(body: Json): AskUsage {
     outputTokens: num(u.output_tokens),
     webSearches: num(server.web_search_requests),
   };
+}
+
+/**
+ * The URLs of the pages the reply's web searches found (UI-85). Searches made from code
+ * (dynamic filtering) come back as the same result blocks, as long as response_inclusion is
+ * left at "full".
+ */
+export function searchedUrls(content: Block[]): string[] {
+  const out: string[] = [];
+  for (const b of content) {
+    if (b.type !== "web_search_tool_result" || !Array.isArray(b.content)) continue;
+    for (const r of b.content as Json[]) if (r && r.type === "web_search_result" && typeof r.url === "string") out.push(r.url);
+  }
+  return out;
 }
 
 /** The request body for one call (exported for tests). */
@@ -127,9 +141,10 @@ export class AnthropicProvider implements AiProvider {
       if (stop === "refusal") throw new AiError("declined", "The AI declined to answer that.", usage, model);
       if (stop === "max_tokens") throw new AiError("bad_reply", "The AI's answer was too long and was cut short.", usage, model);
       const text = answerText(content);
-      if (!call.jsonShape) return { text, usage, model };
+      const sources = call.webSearch ? { sources: searchedUrls(content) } : {};
+      if (!call.jsonShape) return { text, usage, model, ...sources };
       try {
-        return { text, json: JSON.parse(text), usage, model };
+        return { text, json: JSON.parse(text), usage, model, ...sources };
       } catch {
         throw new AiError("bad_reply", "The AI's answer was not in the shape Lock-In asked for.", usage, model);
       }
