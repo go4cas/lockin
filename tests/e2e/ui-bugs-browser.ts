@@ -37,6 +37,7 @@
 // UI-47: a prize can have a picture: uploaded in Default prizes or Prizes tonight, shown on the display and phones.
 // UI-48..UI-56: the consistency review: section titles, History's head, dialog titles, nav size.
 // UI-57: the builder's left nav lists rounds only, with their titles; a question has a back link to its round.
+// UI-84: a new round or question puts the cursor in its first field.
 // UI-58: deleting a round keeps the builder working (no Arrow error), and the next round is selected.
 // UI-59: "What needs fixing" closes on a click outside it and on Escape.
 // UI-60: options that wrap in a settings card each fill their line, with the card's padding round them.
@@ -564,6 +565,19 @@ async function main() {
     await rnd.waitForTimeout(200);
     const leaveAsked = await rnd.evaluate(() => !!document.querySelector("dialog.leave-dlg[open]"));
     check(!leaveAsked, `UI-63 outline click with an unsaved change asks "Leave without saving?": ${leaveAsked}`);
+    // UI-84: a new round puts the cursor in its title, a new question in its text
+    await rnd.click('.b-side a.b-add:has-text("Add round")');
+    const roundFocus = await rnd.waitForFunction(() => document.activeElement?.id === "round-title" && (document.activeElement as HTMLInputElement).value === "", null, { timeout: 3000 }).then(() => true, () => false);
+    await rnd.keyboard.type("Typed straight in");
+    const typedRound = await rnd.evaluate(() => [...document.querySelectorAll(".b-side .b-round .b-t")].map((t) => t.textContent?.trim()).includes("Typed straight in"));
+    await rnd.click('.b-pane button.btn:has-text("+ Add question")');
+    const questionFocus = await rnd.waitForFunction(() => document.activeElement?.id === "q-text" && (document.activeElement as HTMLTextAreaElement).value === "", null, { timeout: 3000 }).then(() => true, () => false);
+    check(roundFocus && typedRound && questionFocus, `UI-84 new round focuses its title ${roundFocus} (typing lands there ${typedRound}); new question focuses its text ${questionFocus}`);
+    await rnd.click('.b-side .b-round:has-text("Typed straight in")');   // and take the round away again
+    await rnd.waitForFunction(() => (document.getElementById("round-title") as HTMLInputElement | null)?.value === "Typed straight in", null, { timeout: 5000 });
+    await rnd.click('.b-pane button:has-text("Delete round")');
+    await rnd.click("dialog.dlg[open] button.danger");
+    await rnd.waitForFunction(() => document.querySelectorAll(".b-side .b-round").length === 2, null, { timeout: 5000 });
     // UI-67: questions imported from one Open Trivia DB category name an untitled round (Open Trivia DB mocked)
     await rnd.route("https://opentdb.com/**", (route) => {
       const u = new URL(route.request().url());
