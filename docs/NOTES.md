@@ -1204,3 +1204,8 @@ An independent security audit of main `5c737ca` (after PR #108), commissioned by
 - **One night at a time on Quizzes (UI-72, Cas chose on a decision card):** the running quiz's row says "Go to tonight's night →", every other quiz shows a greyed "Open night" with no link, and a banner names the running night. Console only, from `QuizSummary.inUse`; no schema change.
 - **Bouncer and the host note (UI-74):** a question whose own note contradicts it must never get ✓. Bouncer now reads the note against the question and answer and reports a contradiction as wrong_answer, with a small fix of the question text where the wrong fact is in the question. Findings that say nothing is wrong are not sent (prompt) and are dropped (code, `saysNothingWrong`), so a ⚠ always names a real problem. Brewmaster is asked to check each question against its note first. Not yet tried against the real API: worth one brew on the live install.
 - **Marked wrong too (UI-80, Cas 2026-12-03):** with "Just mark them right", a group the host rejected (or a choice answer marked wrong at the lock) also shows its Wrong badge and Change, so every marked row looks the same and only answers still to mark have Accept and Reject.
+
+## Remove question from a Bouncer finding (Cas, 2026-12-07): UI-87
+- Each finding has **Remove question** beside Dismiss (Apply stays for findings with a small fix). It asks with the same dialog as Delete, removes the question from its round or Sudden death, drops every finding about it and stays on the round, with "Removed question N." as the note.
+- Console only; the quiz saves as after any other delete. No data or schema change.
+
