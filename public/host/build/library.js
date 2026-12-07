@@ -254,7 +254,9 @@ export function mountLibrary(root) {
     <p class="form-error" role="alert" hidden="${() => !page.error}">${() => page.error}</p>
     ${() => (page.quizzes === null ? loading("Loading quizzes")
       : page.quizzes.length === 0 ? html`<div class="empty"><p>No quizzes yet.</p><p class="muted">Make one with “New quiz”, try Lock-In with “Add demo quizzes”, or copy a quiz folder into the data folder's <code>quizzes/</code> folder.</p></div>`
-      : html`${() => { const live = runningQuiz(); return live
+      // UI-82: one root element. A branch that starts with its own reactive slot (the banner) left
+      // its old copy behind when Arrow swapped it after a duplicate or delete, so the list showed twice.
+      : html`<div class="lib-body">${() => { const live = runningQuiz(); return live
           ? html`<div class="banner running-night" role="status"><span><span class="pill active"><i></i>Running now</span> <b>${live.title}</b>. Only one night runs at a time, so the other quizzes can open a night once it ends.</span>
               <a class="go" href="/host/run">Go to tonight's night →</a></div>`
           : ""; }}
@@ -277,7 +279,7 @@ export function mountLibrary(root) {
           <tbody>${() => { const live = runningQuiz(); return ordered(page.quizzes || []).map((q) => row(q, live)); }}</tbody>
         </table>
         <p class="muted lib-none" hidden="${() => shownCount() > 0}">No quizzes match.
-          <button type="button" class="link" @click="${() => { ui.search = ""; ui.filter = "all"; ui.when = "any"; }}">Show all</button></p>`)}
+          <button type="button" class="link" @click="${() => { ui.search = ""; ui.filter = "all"; ui.when = "any"; }}">Show all</button></p></div>`)}
     <p class="muted s">A quiz that is not ready can't open a night. Duplicate, rename and delete are under ⋯. Delete asks first.</p>
     <dialog class="dlg" @close="${() => { ui.dialog = null; }}">${() => dialogBody()}</dialog>
   `(root);
