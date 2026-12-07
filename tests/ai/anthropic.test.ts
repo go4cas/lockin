@@ -1,7 +1,7 @@
 // The Anthropic provider over plain HTTPS (docs/NOTES.md "AI features": no SDK). Every test
 // uses a stand-in fetch: no real API calls.
 import { describe, expect, test } from "bun:test";
-import { ANTHROPIC_URL, ANTHROPIC_VERSION, AnthropicProvider, answerText, requestBody, usageOf } from "../../src/server/ai/anthropic.ts";
+import { ANTHROPIC_URL, ANTHROPIC_VERSION, AnthropicProvider, answerText, requestBody, searchedUrls, usageOf } from "../../src/server/ai/anthropic.ts";
 import { AiError, type AskCall } from "../../src/server/ai/provider.ts";
 
 const KEY = "sk-ant-test-0123456789abcdef";
@@ -126,6 +126,19 @@ describe("the reply", () => {
       { role: "user", content: "Three questions about space." },
       { role: "assistant", content: [{ type: "server_tool_use", id: "s1" }] },
     ]);
+  });
+
+  test("UI-85: the pages the searches found come back as sources, across paused turns", async () => {
+    const hit = (url: string) => ({ type: "web_search_result", url, title: "t", encrypted_content: "x" });
+    const first = message([{ type: "server_tool_use", id: "s1" }, { type: "web_search_tool_result", tool_use_id: "s1", content: [hit("https://en.wikipedia.org/wiki/Macarena")] }], "pause_turn", { input_tokens: 100, output_tokens: 10, server_tool_use: { web_search_requests: 1 } }, "claude-sonnet-5-5");
+    const second = message([{ type: "web_search_tool_result", content: { type: "web_search_tool_result_error", error_code: "max_uses_exceeded" } }, { type: "web_search_tool_result", content: [hit("https://www.officialcharts.com/a")] }, { type: "text", text: "Done" }], "end_turn", { input_tokens: 300, output_tokens: 40 }, "claude-sonnet-5-5");
+    const { p } = provider([reply(first), reply(second)]);
+    const r = await p.ask(call({ model: "claude-sonnet-5-5", webSearch: true }));
+    expect(r.sources).toEqual(["https://en.wikipedia.org/wiki/Macarena", "https://www.officialcharts.com/a"]);
+    expect(searchedUrls([{ type: "text", text: "x" }])).toEqual([]);
+    // A call without web search reports no sources at all (it can't tell).
+    const plain = await provider([reply(message([{ type: "text", text: "Hi" }]))]).p.ask(call());
+    expect(plain.sources).toBeUndefined();
   });
 
   test("a refusal, a cut-short answer and bad JSON are failures that still report what was billed", async () => {

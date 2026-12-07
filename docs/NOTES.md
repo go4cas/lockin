@@ -1211,3 +1211,9 @@ An independent security audit of main `5c737ca` (after PR #108), commissioned by
 - **Theme** stays a prompt and Bouncer job (no code check can judge "one-hit wonder"). Bouncer's theme message is one sentence, "Off topic: <why>".
 - No data or schema change.
 
+## Bouncer's web searches (Cas, 2026-12-07, v0.4.6 live): UI-85
+- **Evidence:** the spend table showed 0 searches for 3 Bouncer checks and 8 Brewmaster calls. The provider reads `usage.server_tool_use.web_search_requests`, the field Anthropic's web search docs name, and it is summed across paused turns; the counter path to the table is covered by tests. Bouncer's cost, about $0.017 a check on Sonnet 5.5, fits a few thousand tokens in and out with no search results. So the model made no searches: the prompt said to search "any fact you are not certain of", and it was certain.
+- **Fix:** the prompt now has Bouncer check every question's facts with web_search (one search may cover several questions) and never give a URL from memory. The Anthropic provider returns the URLs of the pages the searches found (`AskResult.sources`), and a finding's source that is not one of them is dropped; the finding stays.
+- **Cost:** a check now does make searches, up to `searchesFor(n)` (one a question, 3 to 20) at $0.01 each, which is what the "about $0.15 a round" copy already assumed. The hard cap still reserves the worst case first.
+- To confirm on the live server after the update: run one Check questions and see Searches above 0 for Bouncer.
+
