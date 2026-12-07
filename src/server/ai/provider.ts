@@ -44,6 +44,12 @@ export interface AskResult {
   usage: AskUsage;
   /** The model that answered (a fallback model when the first one declined). */
   model: string;
+  /**
+   * The pages the call's web searches found (UI-85). Set by a provider that can search, even
+   * when empty; left out by one that can't tell. A source the AI names that is not in it did
+   * not come from a search.
+   */
+  sources?: string[];
 }
 
 /**

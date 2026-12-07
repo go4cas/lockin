@@ -51,11 +51,16 @@ export function parseBouncerRequest(v: unknown): { ok: true; req: BouncerRequest
 const SYSTEM = `You are Bouncer, the question checker in Lock-In, a pub quiz app. A quiz master wrote the questions below for a quiz night in a pub. Check each one and report only real problems, so the night has no disputes.
 
 Report these kinds of problem:
-- wrong_answer: the answer given is wrong, or a fact stated in the question itself is wrong (a wrong nationality, date, name or place). Search the web to check any fact you are not certain of, and give the URL and title of a reliable page that shows the right answer.
+- wrong_answer: the answer given is wrong, or a fact stated in the question itself is wrong (a wrong nationality, date, name or place). Give the URL and title of a reliable page that shows the right answer.
 - ambiguous: another answer could fairly be marked right too ("JFK" for "Kennedy", a nickname, a common alternative spelling, a second person or thing that also fits the question), or a multiple choice question has more than one right option. For a typed answer, list the extra answers that should be accepted.
 - out_of_date: the answer depends on when it is asked (a current holder, the latest, the most recent, someone's age, a record) and has changed, or may change before the night.
 - spelling: a spelling, grammar or punctuation mistake, or a question that is unclear about what it is asking.
 - theme: the question does not fit the round's title. Only when there is a round title.
+
+Checking facts:
+- Use the web_search tool to check the facts: each question's answer, and any name, date, place or number the question or its note states. One search can cover several questions. Your own memory is not enough, however sure you are: quiz questions are often slightly wrong.
+- Leave out only questions with nothing to check: pure wordplay, sums, or a picture, sound or video you can't see or hear.
+- A sourceUrl must be a page your searches found. Never give a URL from memory.
 
 Rules:
 - Read the quiz master's note (hostNote) too. When it disagrees with the question or the answer (the note says English, the question says Australian), one of them is wrong: find out which and report it as wrong_answer. Never let a question pass whose own note contradicts it.
@@ -149,11 +154,24 @@ export function smallEdit(before: string, after: string, kind: FindingKind): boo
   return osaDistance(before, after) <= max;
 }
 
-function sourceOf(url: unknown, title: unknown): BouncerFinding["source"] {
+/** A URL as it is compared with the searched pages: no fragment, no trailing slash. */
+function pageKey(url: string): string | null {
+  let u: URL;
+  try { u = new URL(url.trim()); } catch { return null; }
+  u.hash = "";
+  return u.href.replace(/\/+$/, "");
+}
+
+/**
+ * The finding's source. With `searched` (the pages the check's web searches found, UI-85), a
+ * URL that is not one of them is dropped: it came from the AI's memory and may not exist.
+ */
+function sourceOf(url: unknown, title: unknown, searched?: Set<string>): BouncerFinding["source"] {
   if (typeof url !== "string" || url.trim() === "" || len(url) > 500) return null;
   let u: URL;
   try { u = new URL(url.trim()); } catch { return null; }
   if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  if (searched && !searched.has(pageKey(u.href) ?? "")) return null;
   const t = typeof title === "string" && title.trim() !== "" ? clip(title.trim(), 120) : u.hostname;
   return { title: t, url: u.href };
 }
@@ -236,7 +254,8 @@ export function saysNothingWrong(message: string): boolean {
  * Turns the model's answer into findings the builder can show: only questions that were sent,
  * one finding per question and kind, most important first, then in question order.
  */
-export function toFindings(json: unknown, questions: DraftQuestion[]): BouncerFinding[] {
+export function toFindings(json: unknown, questions: DraftQuestion[], searchedPages?: string[]): BouncerFinding[] {
+  const searched = searchedPages ? new Set(searchedPages.map(pageKey).filter((k): k is string => k !== null)) : undefined;
   const list = isObj(json) && Array.isArray(json.findings) ? json.findings : [];
   const order = new Map(questions.map((q, i) => [q.id, i]));
   const seen = new Set<string>();
@@ -254,7 +273,7 @@ export function toFindings(json: unknown, questions: DraftQuestion[]): BouncerFi
     if (kind === "wrong_answer" && !fix && (q.answer.type === "text" || q.answer.type === "choice") && sameAsGiven(q, f)) continue;
     if (!fix && saysNothingWrong(message)) continue;
     seen.add(`${f.questionId}:${kind}`);
-    out.push({ id: "", questionId: f.questionId, kind, message, source: sourceOf(f.sourceUrl, f.sourceTitle), fix });
+    out.push({ id: "", questionId: f.questionId, kind, message, source: sourceOf(f.sourceUrl, f.sourceTitle, searched), fix });
   }
   out.sort((a, b) => RANK[a.kind] - RANK[b.kind] || order.get(a.questionId)! - order.get(b.questionId)!);
   return out.map((f, i) => ({ ...f, id: `f${i + 1}` }));
@@ -278,5 +297,5 @@ export async function runBouncer(ai: AiService, feature: AiFeature, req: Bouncer
   const { system, prompt } = bouncerPrompt(req, today);
   const res = await ai.ask(feature, { system, prompt, jsonShape: FINDINGS_SHAPE as unknown as Record<string, unknown>, webSearch: { maxUses: searchesFor(req.questions.length) } });
   if (res.json === undefined) throw new AiError("bad_reply", "Bouncer's answer could not be read. Try again.");
-  return { checked: req.questions.length, findings: toFindings(res.json, req.questions) };
+  return { checked: req.questions.length, findings: toFindings(res.json, req.questions, res.sources) };
 }
