@@ -8,11 +8,13 @@ import { readFile } from "node:fs/promises";
 export interface MemorySources {
   procDir?: string;
   ps?: string;
+  /** How long `ps` gets before it is killed. */
+  psTimeoutMs?: number;
 }
 
 /** The process's resident memory in MB, or null when it can't be told. Never throws. */
-export async function residentMemoryMb(pid: number, { procDir = "/proc", ps = "ps" }: MemorySources = {}): Promise<number | null> {
-  const kb = await fromProc(procDir, pid) ?? await fromPs(ps, pid);
+export async function residentMemoryMb(pid: number, { procDir = "/proc", ps = "ps", psTimeoutMs = 2000 }: MemorySources = {}): Promise<number | null> {
+  const kb = await fromProc(procDir, pid) ?? await fromPs(ps, pid, psTimeoutMs);
   return kb === null ? null : kb / 1024;
 }
 
@@ -31,12 +33,17 @@ async function fromProc(procDir: string, pid: number): Promise<number | null> {
   }
 }
 
-/** `ps -o rss=` prints the figure alone, in kB. */
-async function fromPs(ps: string, pid: number): Promise<number | null> {
+/** `ps -o rss=` prints the figure alone, in kB. A `ps` that hasn't exited by the deadline is killed. */
+async function fromPs(ps: string, pid: number, timeoutMs: number): Promise<number | null> {
   try {
-    return positive((await Bun.$`${ps} -o rss= -p ${pid}`.quiet().text()).trim());
+    const proc = Bun.spawn([ps, "-o", "rss=", "-p", String(pid)], {
+      stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: timeoutMs, killSignal: "SIGKILL",
+    });
+    // the exit code first: after a kill, something ps started could still hold the output open
+    if (await proc.exited !== 0) return null;
+    return positive((await new Response(proc.stdout).text()).trim());
   } catch {
-    return null;   // no ps, or no such process
+    return null;   // no ps
   }
 }
 

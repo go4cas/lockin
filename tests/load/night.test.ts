@@ -7,7 +7,7 @@
 // LOCKIN_LOAD_TEAMS changes the team count (max 30, the quiz's maxTeams limit).
 
 import { afterAll, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { DEFAULT_QUIZ_SETTINGS, QUIZ_FORMAT, type AnswerSpec, type Question, type QuizFile } from "../../src/shared/formats.ts";
 import type { DisplayView, HistoryDetail, HostView, ServerMsg } from "../../src/shared/protocol.ts";
 import type { AnswerValue } from "../../src/shared/rules-api.ts";
@@ -56,6 +56,15 @@ const pct = (xs: number[], p: number) => {
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)]!;
 };
+
+/** Looks in /proc itself, not through the helper under test. */
+function procOffersRss(pid: number): boolean {
+  try {
+    return /^VmRSS:\s+[1-9]/m.test(readFileSync(`/proc/${pid}/status`, "utf8"));
+  } catch {
+    return false;
+  }
+}
 
 const dirs: string[] = [];
 afterAll(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
@@ -175,7 +184,7 @@ test(`load: ${TEAMS} teams play a full ${ROUNDS}×${PER_ROUND} quiz against the 
     const report = watch.check(night.all);
     const elapsed = ((Date.now() - started) / 1000).toFixed(1);
     const rss = await residentMemoryMb(night.p.proc.pid);
-    console.log([
+    const summary = [
       `[load] ${night.p.target}: ${TEAMS} teams, ${ROUNDS}x${PER_ROUND} quiz, ${elapsed} s`,
       `  answers: ${submitted} acked ok (${changes} changes), ${h.answers.length} stored, 0 dropped`,
       `  host count latency (send -> host sees it), ms: p50 ${pct(latency, 50)}, p95 ${pct(latency, 95)}, p99 ${pct(latency, 99)}, max ${Math.max(...latency)} (n=${latency.length})`,
@@ -183,9 +192,13 @@ test(`load: ${TEAMS} teams play a full ${ROUNDS}×${PER_ROUND} quiz against the 
       `  host states: ${night.host.received.filter((m) => m.t === "state").length}; display states: ${report.checked.display}; team states: ${report.checked.team}`,
       `  ${rssLine(rss)}`,
       `  privacy problems: ${report.problems.length}`,
-    ].join("\n"));
+    ].join("\n");
+    console.log(summary);
     expect(report.problems).toEqual([]);
     expect(Math.max(...latency)).toBeLessThan(1000);
+    // AC4: the report has the RSS line, with a number wherever /proc offers one. A missing figure never fails.
+    expect(summary).toContain("server RSS at end: ");
+    if (procOffersRss(night.p.proc.pid)) expect(summary).toMatch(/server RSS at end: [1-9]\d* MB/);
   } catch (e) {
     console.error(night.p?.log().slice(-4000));
     throw e;

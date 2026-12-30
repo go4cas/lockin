@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { residentMemoryMb, rssLine } from "./memory.ts";
@@ -65,6 +65,14 @@ describe("residentMemoryMb", () => {
   ])("AC3 is unknown when ps %s", async (name, body) => {
     const ps = fakePs(`ps-${name.replaceAll(" ", "-")}`, body);
     expect(await residentMemoryMb(4321, { procDir: noProc, ps })).toBeNull();
+  });
+
+  test("AC3 is unknown, and ps is killed, when ps does not exit", async () => {
+    const pidFile = join(dir, "stalled-ps.pid");
+    const ps = fakePs("ps-stalls", `echo $$ > "${pidFile}"\nexec sleep 30`);
+    expect(await residentMemoryMb(4321, { procDir: noProc, ps, psTimeoutMs: 500 })).toBeNull();
+    const psPid = Number(readFileSync(pidFile, "utf8"));
+    expect(() => process.kill(psPid, 0)).toThrow();   // no such process
   });
 
   test("AC3 is unknown when the status file has no memory line", async () => {
