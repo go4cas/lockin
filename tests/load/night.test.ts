@@ -13,6 +13,7 @@ import type { DisplayView, HistoryDetail, HostView, ServerMsg } from "../../src/
 import type { AnswerValue } from "../../src/shared/rules-api.ts";
 import { writeQuiz } from "../night/fakes.ts";
 import { PrivacyWatch } from "../helpers/privacy.ts";
+import { residentMemoryMb, rssLine } from "../helpers/memory.ts";
 import { tempDataDir } from "../helpers/process.ts";
 import { Night, ok, waitFor } from "../e2e/driver.ts";
 
@@ -173,18 +174,21 @@ test(`load: ${TEAMS} teams play a full ${ROUNDS}×${PER_ROUND} quiz against the 
 
     const report = watch.check(night.all);
     const elapsed = ((Date.now() - started) / 1000).toFixed(1);
-    const rss = (await Bun.$`ps -o rss= -p ${night.p.proc.pid}`.text()).trim();
-    console.log([
+    const rss = await residentMemoryMb(night.p.proc.pid);
+    const summary = [
       `[load] ${night.p.target}: ${TEAMS} teams, ${ROUNDS}x${PER_ROUND} quiz, ${elapsed} s`,
       `  answers: ${submitted} acked ok (${changes} changes), ${h.answers.length} stored, 0 dropped`,
       `  host count latency (send -> host sees it), ms: p50 ${pct(latency, 50)}, p95 ${pct(latency, 95)}, p99 ${pct(latency, 99)}, max ${Math.max(...latency)} (n=${latency.length})`,
       `  answer ack, ms: p50 ${pct(ackMs, 50)}, p95 ${pct(ackMs, 95)}, max ${Math.max(...ackMs)}`,
       `  host states: ${night.host.received.filter((m) => m.t === "state").length}; display states: ${report.checked.display}; team states: ${report.checked.team}`,
-      `  server RSS at end: ${Math.round(Number(rss) / 1024)} MB`,
+      `  ${rssLine(rss)}`,
       `  privacy problems: ${report.problems.length}`,
-    ].join("\n"));
+    ].join("\n");
+    console.log(summary);
     expect(report.problems).toEqual([]);
     expect(Math.max(...latency)).toBeLessThan(1000);
+    // AC4: the report has the whole RSS line. A missing figure never fails.
+    expect(summary).toMatch(/^  server RSS at end: (\d+ MB|unknown)$/m);
   } catch (e) {
     console.error(night.p?.log().slice(-4000));
     throw e;
