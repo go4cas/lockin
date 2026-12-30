@@ -1,7 +1,7 @@
 ---
 id: 001
 title: The load test works without ps
-status: in progress
+status: done
 ---
 
 # The load test works without `ps`
