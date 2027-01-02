@@ -7,7 +7,7 @@ import { rmSync } from "node:fs";
 import { COMMAND_NAMES, TEAM_COMMANDS, type HostView, type TeamView } from "../../src/shared/protocol.ts";
 import { DEFAULT_QUIZ_SETTINGS, QUIZ_FORMAT, type Question, type QuizFile } from "../../src/shared/formats.ts";
 import { writeQuiz } from "../night/fakes.ts";
-import { answersAllowed, waitForCutOff } from "../helpers/flood.ts";
+import { waitForCutOff, watchAnswers } from "../helpers/flood.ts";
 import { tempDataDir } from "../helpers/process.ts";
 import { Night, code, ok, waitFor } from "./driver.ts";
 
@@ -143,7 +143,7 @@ describe("load and failure", () => {
     const flooder = night.phones[0]!.c;
     // 2,000 answer changes as fast as the socket takes them: SA-04 answers the burst, drops the
     // rest quietly, and closes the socket once FLOOD_CUTOFF have been dropped in a row
-    const before = flooder.received.length;   // the ack for joining is not one of the answers
+    const answers = watchAnswers(flooder);
     const started = performance.now();
     const cutOff = waitForCutOff(flooder);
     cutOff.catch(() => {});   // awaited below, after the honest answers
@@ -156,9 +156,8 @@ describe("load and failure", () => {
     const ms = Date.now() - t0;
     void flood;   // the rest never get an answer: dropped, then the socket is closed
     const floodMs = (await cutOff) - started;
-    const accepted = flooder.received.slice(before).filter((m) => m.t === "ack" && m.ok).length;
-    console.log(`[hardening] flood: 2000 changes from one phone, ${accepted} accepted before it was cut off after ${Math.round(floodMs)} ms; the other 9 answers counted on the host in ${ms} ms`);
-    expect(accepted).toBeLessThanOrEqual(answersAllowed(floodMs));
+    console.log(`[hardening] flood: 2000 changes from one phone, ${answers.accepted()} accepted before it was cut off after ${Math.round(floodMs)} ms; the other 9 answers counted on the host in ${ms} ms`);
+    expect(answers.overLimit()).toBeNull();
     expect(ms).toBeLessThan(1000);
     expect(night.hostView().teams.find((t) => t.id === night.phones[0]!.teamId)).toBeTruthy();   // the team itself is kept
   }, 30_000);
@@ -176,17 +175,18 @@ describe("load and failure", () => {
         flooder.send({ t: "cmd", id: 1000 + i, name: "answer.submit", args: { questionId: qid, value: { type: "text", text: `spam ${i}` } } });
       }
     };
-    const before = flooder.received.length;   // the ack for joining is not one of the answers
-    const accepted = () => flooder.received.slice(before).filter((m) => m.t === "ack" && m.ok).length;
-    const started = performance.now();
+    const answers = watchAnswers(flooder);
     const cutOff = waitForCutOff(flooder);
     cutOff.catch(() => {});   // awaited below, after the pause
     send(0, 100);   // under FLOOD_CUTOFF, so the phone is still connected after the pause
+    // Pause only once the server has taken the burst: it may be slow to start. 18 is what the
+    // message budget surely has left after hello and join.
+    for (let i = 0; i < 18; i++) expect((await flooder.next("ack")).ok).toBe(true);
     await Bun.sleep(500);   // the pause itself: both budgets refill, as when the machine stalls
     send(100, 1900);
-    const floodMs = (await cutOff) - started;
-    expect(accepted()).toBeGreaterThan(20);
-    expect(accepted()).toBeLessThanOrEqual(answersAllowed(floodMs));
+    await cutOff;
+    expect(answers.accepted()).toBeGreaterThan(20);
+    expect(answers.overLimit()).toBeNull();
   }, 20_000);
 
   test("answer changes are limited per team, across reconnects; the team stays in and can answer again", async () => {
