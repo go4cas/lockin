@@ -7,6 +7,7 @@ import { rmSync } from "node:fs";
 import { COMMAND_NAMES, TEAM_COMMANDS, type HostView, type TeamView } from "../../src/shared/protocol.ts";
 import { DEFAULT_QUIZ_SETTINGS, QUIZ_FORMAT, type Question, type QuizFile } from "../../src/shared/formats.ts";
 import { writeQuiz } from "../night/fakes.ts";
+import { answersAllowed, waitForCutOff } from "../helpers/flood.ts";
 import { tempDataDir } from "../helpers/process.ts";
 import { Night, code, ok, waitFor } from "./driver.ts";
 
@@ -132,7 +133,7 @@ describe("roles and input", () => {
 });
 
 describe("load and failure", () => {
-  test("an answer flood from one phone is cut off and does not slow the host's counts for the others", async () => {
+  test("AC5 AC6 AC7 an answer flood from one phone is cut off and does not slow the host's counts for the others", async () => {
     const q = quiz("flood");
     const { night } = await openNight(q, 10);
     await night.cmd("quiz.start");
@@ -142,6 +143,10 @@ describe("load and failure", () => {
     const flooder = night.phones[0]!.c;
     // 2,000 answer changes as fast as the socket takes them: SA-04 answers the burst, drops the
     // rest quietly, and closes the socket once FLOOD_CUTOFF have been dropped in a row
+    const before = flooder.received.length;   // the ack for joining is not one of the answers
+    const started = performance.now();
+    const cutOff = waitForCutOff(flooder);
+    cutOff.catch(() => {});   // awaited below, after the honest answers
     const flood = Promise.all(Array.from({ length: 2000 }, (_, i) =>
       flooder.cmd("answer.submit", { questionId: qid, value: { type: "text", text: `spam ${i}` } }).catch(() => null)));
     await Bun.sleep(50);
@@ -150,13 +155,39 @@ describe("load and failure", () => {
     await waitFor<HostView>(night.host, (v) => v.current!.answered === 10, "10 answers", 5000);
     const ms = Date.now() - t0;
     void flood;   // the rest never get an answer: dropped, then the socket is closed
-    const accepted = flooder.received.filter((m) => m.t === "ack" && m.ok).length;
-    console.log(`[hardening] flood: 2000 changes from one phone, ${accepted} accepted before it was cut off; the other 9 answers counted on the host in ${ms} ms`);
-    expect(accepted).toBeLessThanOrEqual(20);
-    expect(flooder.received.some((m) => m.t === "bye" && m.reason === "protocol")).toBe(true);
+    const floodMs = (await cutOff) - started;
+    const accepted = flooder.received.slice(before).filter((m) => m.t === "ack" && m.ok).length;
+    console.log(`[hardening] flood: 2000 changes from one phone, ${accepted} accepted before it was cut off after ${Math.round(floodMs)} ms; the other 9 answers counted on the host in ${ms} ms`);
+    expect(accepted).toBeLessThanOrEqual(answersAllowed(floodMs));
     expect(ms).toBeLessThan(1000);
     expect(night.hostView().teams.find((t) => t.id === night.phones[0]!.teamId)).toBeTruthy();   // the team itself is kept
   }, 30_000);
+
+  test("AC5 a half-second pause in the middle of a flood lets more than 20 answers through, within the limits", async () => {
+    const q = quiz("flood-pause");
+    const { night } = await openNight(q, 1);
+    await night.cmd("quiz.start");
+    await night.cmd("round.start");
+    await night.cmd("question.next");
+    const qid = q.rounds[0]!.questions[0]!.id;
+    const flooder = night.phones[0]!.c;
+    const send = (from: number, count: number) => {
+      for (let i = from; i < from + count; i++) {
+        flooder.send({ t: "cmd", id: 1000 + i, name: "answer.submit", args: { questionId: qid, value: { type: "text", text: `spam ${i}` } } });
+      }
+    };
+    const before = flooder.received.length;   // the ack for joining is not one of the answers
+    const accepted = () => flooder.received.slice(before).filter((m) => m.t === "ack" && m.ok).length;
+    const started = performance.now();
+    const cutOff = waitForCutOff(flooder);
+    cutOff.catch(() => {});   // awaited below, after the pause
+    send(0, 100);   // under FLOOD_CUTOFF, so the phone is still connected after the pause
+    await Bun.sleep(500);   // the pause itself: both budgets refill, as when the machine stalls
+    send(100, 1900);
+    const floodMs = (await cutOff) - started;
+    expect(accepted()).toBeGreaterThan(20);
+    expect(accepted()).toBeLessThanOrEqual(answersAllowed(floodMs));
+  }, 20_000);
 
   test("answer changes are limited per team, across reconnects; the team stays in and can answer again", async () => {
     const q = quiz("answer-limit");
